@@ -637,6 +637,29 @@
   gap: 0.5rem;
   align-items: end;
 }
+.adm-poi-state {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+  margin: 0;
+}
+.adm-poi-row {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 0.5rem;
+  align-items: center;
+}
+.adm-poi-row .adm-btn {
+  height: 2.5rem;
+}
+.adm .adm-poi-row input {
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+.adm-poi-card code {
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 0.85em;
+}
 .adm-session-count {
   margin: 0;
   color: var(--adm-muted);

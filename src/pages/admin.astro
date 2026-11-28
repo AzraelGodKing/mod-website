@@ -207,6 +207,34 @@ const links = [
           </div>
         </section>
 
+        <section class="adm-card adm-poi-card" aria-labelledby="adm-poi-title">
+          <h2 id="adm-poi-title">POI ingest token</h2>
+          <p class="adm-muted">
+            The token poi.azraelsmods.com expects from the POI Registry server mod, read live from that Worker. The mod sends
+            it as <code>Authorization: Bearer &lt;token&gt;</code>. Put it in <code>Token</code> in the mod's
+            <code>settings.txt</code>. A <code>POI_REGISTRY_TOKEN</code> environment variable on the game server wins over that
+            file. If the mod gets HTTP 401, the token it sends does not match this one.
+          </p>
+          <p class="adm-poi-state">
+            <span class="adm-pill is-muted" id="adm-poi-pill">Checking…</span>
+            <span class="adm-tile-note" id="adm-poi-report"></span>
+          </p>
+          <div class="adm-poi-row">
+            <input
+              id="adm-poi-token"
+              type="password"
+              readonly
+              value="••••••••••••••••••••••••"
+              aria-label="POI ingest token"
+              autocomplete="off"
+              spellcheck="false"
+            />
+            <button type="button" class="adm-btn" id="adm-poi-reveal" aria-pressed="false">Show</button>
+            <button type="button" class="adm-btn" id="adm-poi-copy">Copy</button>
+          </div>
+          <p class="adm-status" id="adm-poi-status" role="status"></p>
+        </section>
+
         <div class="adm-split">
           <section class="adm-card">
             <h2>Health</h2>
@@ -1336,6 +1364,74 @@ const links = [
         }
       }
 
+      // ---- POI ingest token ----
+      // The token is only fetched when asked for, kept in memory, and hidden again after a minute.
+      const poiField = $("#adm-poi-token");
+      const poiReveal = $("#adm-poi-reveal");
+      const poiCopy = $("#adm-poi-copy");
+      const poiStatus = $("#adm-poi-status");
+      const POI_MASK = poiField.value;
+      let poiToken = null;
+      let poiHideTimer = 0;
+      function hidePoiToken() {
+        clearTimeout(poiHideTimer);
+        poiToken = null;
+        poiField.type = "password";
+        poiField.value = POI_MASK;
+        poiReveal.textContent = "Show";
+        poiReveal.setAttribute("aria-pressed", "false");
+      }
+      async function fetchPoiToken() {
+        if (poiToken) return poiToken;
+        const { token } = await call("/api/admin/poi/token", "POST", {});
+        poiToken = token;
+        clearTimeout(poiHideTimer);
+        poiHideTimer = setTimeout(hidePoiToken, 60_000);
+        return token;
+      }
+      async function loadPoi() {
+        const pill = $("#adm-poi-pill");
+        try {
+          const data = await call("/api/admin/poi");
+          pill.textContent = data.tokenSet ? "Token set" : "Token not set";
+          pill.className = `adm-pill ${data.tokenSet ? "is-ok" : "is-bad"}`;
+          $("#adm-poi-report").textContent = data.receivedAt
+            ? `Last report from the game server ${ago(data.receivedAt)}${data.stale ? " (stale)" : ""}.`
+            : "The game server has not reported yet.";
+          $("#adm-poi-report").title = data.receivedAt ? when(data.receivedAt) : "";
+          poiReveal.disabled = poiCopy.disabled = !data.tokenSet;
+        } catch (error) {
+          if (error.status === 401) return showLogin(error.message);
+          pill.textContent = "Unavailable";
+          pill.className = "adm-pill is-muted";
+          poiStatus.textContent = error.message;
+        }
+      }
+      poiReveal.addEventListener("click", async () => {
+        if (poiField.type === "text") return hidePoiToken();
+        poiStatus.textContent = "";
+        try {
+          poiField.value = await fetchPoiToken();
+          poiField.type = "text";
+          poiReveal.textContent = "Hide";
+          poiReveal.setAttribute("aria-pressed", "true");
+          poiField.select();
+        } catch (error) {
+          if (error.status === 401) return showLogin(error.message);
+          poiStatus.textContent = error.message;
+        }
+      });
+      poiCopy.addEventListener("click", async () => {
+        poiStatus.textContent = "";
+        try {
+          await navigator.clipboard.writeText(await fetchPoiToken());
+          poiStatus.textContent = "Copied. Paste it as Token in the POI Registry mod's settings.txt.";
+        } catch (error) {
+          if (error.status === 401) return showLogin(error.message);
+          poiStatus.textContent = error.message || "Could not copy. Use Show and copy it by hand.";
+        }
+      });
+
       // ---- Passkeys ----
       // WebAuthn wants ArrayBuffers; the server speaks base64url JSON.
       const toBytes = (value) =>
@@ -1526,6 +1622,7 @@ const links = [
         body.hidden = true;
         login.hidden = false;
         loaded.clear();
+        hidePoiToken();
         loginError.textContent = message;
         const state = await call("/api/admin/session").catch((error) => ({ error: error.message }));
         if (state.signedIn) return openAdmin();
@@ -1546,6 +1643,7 @@ const links = [
           render(next);
           loadPasskeys();
           loadOverview();
+          loadPoi();
           loadSessions();
           // Releases feed the tab badge and the health list, so they load straight away.
           loadTab("releases");

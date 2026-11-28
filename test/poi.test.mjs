@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { handleApi } from "../poi/src/index.ts";
+import { adminIngestStatus, handleApi } from "../poi/src/index.ts";
 import { EVENTS_KEPT, EVENTS_PER_POI, applySnapshot, diffEvents, findPlatformId, parseSnapshot } from "../poi/src/snapshot.mjs";
 import { gameVars } from "../src/data/themes.ts";
 
@@ -415,4 +415,25 @@ test("players coming and going or a new game day do not cost a KV write until th
   Object.assign(claimed.pois.find((poi) => poi.name === "bank_01"), { status: "claimed", owner: { id: "p_ab12cd", name: "PlayerOne" }, claims: 1 });
   assert.equal((await (await ingest(e, claimed, { now: later(22) })).json()).unchanged, undefined);
   assert.equal(e.POI.writes, writes + 2);
+});
+
+test("the admin status says whether the ingest token is set and never includes it", async () => {
+  const e = env();
+  const before = await adminIngestStatus(e, new Date(clock));
+  assert.deepEqual(before, { tokenSet: true, receivedAt: null, minutesSinceReport: null, stale: true });
+  const sent = tick(3_600_000);
+  assert.equal((await ingest(e, clone(), { now: sent })).status, 200);
+  const after = await adminIngestStatus(e, new Date(sent.getTime() + 5 * 60_000));
+  assert.equal(after.tokenSet, true);
+  assert.equal(after.minutesSinceReport, 5);
+  assert.ok(!JSON.stringify(after).includes("ingest-secret"));
+  assert.equal((await adminIngestStatus(env({ POI_INGEST_TOKEN: undefined }))).tokenSet, false);
+});
+
+test("the poi Worker exposes the ingest token only through the PoiAdmin entrypoint", () => {
+  const entry = readFileSync(new URL("../poi/src/worker.ts", import.meta.url), "utf8");
+  assert.match(entry, /export class PoiAdmin extends WorkerEntrypoint/);
+  assert.match(readFileSync(new URL("../poi/wrangler.jsonc", import.meta.url), "utf8"), /"main": "\.\/src\/worker\.ts"/);
+  const site = readFileSync(new URL("../wrangler.jsonc", import.meta.url), "utf8");
+  assert.match(site, /"binding": "POI_ADMIN", "service": "azraels-poi", "entrypoint": "PoiAdmin"/);
 });

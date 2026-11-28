@@ -15,6 +15,13 @@ agent (`.buildkite/deploy.env`) and `scripts/ci-deploy.sh` sets them after each 
 | `POI_INGEST_TOKEN` | Yes | The game server mod sends it as `Authorization: Bearer <token>`. Without it, `/api/poi/ingest` refuses every post. |
 | `POI_VIEW_TOKEN` | No, but set it | The page password. When set, the page shows a password form first and `/api/poi`, `/api/poi/events` and `/api/poi/history` need the login cookie or `Authorization: Bearer <token>`. When it is not set, the page is public. |
 
+To see the ingest token the page expects, open the **POI ingest token** card on the Overview
+tab of azraelsmods.com/admin (signed in). It is read live from this Worker through the
+`PoiAdmin` entrypoint in `src/worker.ts`, which has no public URL; the main site reaches it
+through the `POI_ADMIN` service binding in the root `wrangler.jsonc`. Show and Copy fetch it
+with a signed-in POST (`/api/admin/poi/token`, `no-store`), and the page hides it again after a
+minute. The card also shows when the game server last reported.
+
 Set both. The data shows where players' bases are, so the page should stay private unless
 everyone on the server is happy with it being public. To make it public later, remove
 `POI_VIEW_TOKEN` from the deploy agent and run

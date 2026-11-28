@@ -244,6 +244,12 @@ export async function handleApi(request: Request, env: Env, now = new Date()): P
   return json({ poi: id, events: poiHistory(state, id) }, 200, cache);
 }
 
+// For the /admin page on azraelsmods.com, through the PoiAdmin entrypoint in worker.ts.
+export async function adminIngestStatus(env: Env, now = new Date()) {
+  const { receivedAt, minutesSinceReport, stale } = health(await readState(env), now);
+  return { tokenSet: Boolean(env.POI_INGEST_TOKEN), receivedAt, minutesSinceReport, stale };
+}
+
 export default {
   async fetch(request, env): Promise<Response> {
     const url = new URL(request.url);
