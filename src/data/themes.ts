@@ -224,6 +224,14 @@ const looks: Record<string, ModLook> = {
     accent: "#e8913a",
     accentInk: "#1a1006",
   },
+  "k9-death-sound": {
+    mark: "Every dog goes out honking",
+    wash: "#1a1c14",
+    heroInk: "#f1f4e6",
+    heroMuted: "#c3cba6",
+    accent: "#b5d649",
+    accentInk: "#11160a",
+  },
   "drag-spread": {
     mark: "Sweep a stack across the slots",
     wash: "#161a24",
