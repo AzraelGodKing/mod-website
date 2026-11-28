@@ -6,7 +6,9 @@
 // only together with the mod.
 
 export const SCHEMA = 1;
-export const MAX_BODY_BYTES = 512 * 1024;
+// Big enough for MAX_POIS POIs as the mod writes them (about 450 bytes each, indented): an 8k map
+// lists several thousand POIs, which went past the old 512 KB and was refused with a 413.
+export const MAX_BODY_BYTES = 6 * 1024 * 1024;
 // No report for this long means the game server or the mod is off.
 export const STALE_MINUTES = 30;
 // One accepted post per this many seconds.

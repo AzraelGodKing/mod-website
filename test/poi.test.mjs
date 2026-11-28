@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { adminIngestStatus, handleApi } from "../poi/src/index.ts";
-import { EVENTS_KEPT, EVENTS_PER_POI, applySnapshot, diffEvents, findPlatformId, parseSnapshot } from "../poi/src/snapshot.mjs";
+import { EVENTS_KEPT, EVENTS_PER_POI, MAX_BODY_BYTES, applySnapshot, diffEvents, findPlatformId, parseSnapshot } from "../poi/src/snapshot.mjs";
 import { gameVars } from "../src/data/themes.ts";
 
 const fixture = JSON.parse(readFileSync(new URL("./fixtures/poi-snapshot.json", import.meta.url), "utf8"));
@@ -92,10 +92,31 @@ test("ingest stores a snapshot and GET /api/poi returns it with receivedAt and s
   assert.equal(later.stale, true);
 });
 
-test("bodies over 512 KB are refused", async () => {
+test("bodies over the size limit are refused", async () => {
   const big = clone();
-  big.padding = "x".repeat(600 * 1024);
+  big.padding = "x".repeat(MAX_BODY_BYTES + 1024);
   assert.equal((await ingest(env(), big)).status, 413);
+});
+
+test("a big world's full POI list fits under the size limit", async () => {
+  const big = clone();
+  const unclaimed = big.pois.find((p) => p.status === "unclaimed") ?? big.pois[0];
+  big.pois = Array.from({ length: 10_000 }, (_, i) => ({
+    ...unclaimed,
+    status: "unclaimed",
+    owner: null,
+    coOwners: [],
+    contested: [],
+    claims: 0,
+    claimedSince: null,
+    id: `${"a".repeat(32)}${String(i).padStart(8, "0")}`,
+    name: `rwg_tile_downtown_long_prefab_name_${i}`,
+    displayName: `A Rather Long Prefab Display Name ${i}`,
+  }));
+  // Indented like the mod writes it.
+  const body = JSON.stringify(big, null, 2);
+  assert.ok(body.length < MAX_BODY_BYTES, `${body.length} bytes`);
+  assert.equal((await ingest(env(), big)).status, 200);
 });
 
 test("schema problems give a 400 with a short reason", async () => {

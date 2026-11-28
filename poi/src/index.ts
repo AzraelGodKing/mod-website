@@ -108,7 +108,7 @@ export async function handleIngest(request: Request, env: Env, now = new Date())
     return json({ error: "Send application/json" }, 415);
   }
   const body = await readBody(request);
-  if ("tooBig" in body) return json({ error: `The body is over ${MAX_BODY_BYTES / 1024} KB` }, 413);
+  if ("tooBig" in body) return json({ error: `The body is over ${MAX_BODY_BYTES / 1024 / 1024} MB` }, 413);
   let payload: unknown;
   try {
     payload = JSON.parse(body.text);
