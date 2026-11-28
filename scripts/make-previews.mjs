@@ -25,6 +25,7 @@ const icons = {
   "drone-loot-filter": "list-filter",
   "gyro-safe": "shield-check",
   "honk-door-fix": "megaphone",
+  "k9-death-sound": "dog",
   "keep-backpacks": "backpack",
   "no-ding-sound": "bell-off",
   "quest-disconnect-fix": "unplug",

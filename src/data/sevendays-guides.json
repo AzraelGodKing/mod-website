@@ -342,7 +342,7 @@
       "Wolves, dire wolves, coyotes and zombie dogs honk a bicycle horn when they die, and make a random silly noise from the game each time they're hurt.",
       "Install it on the server and everyone hears it. Players who also install it can swap the horn for a death clip of their own."
     ],
-    "badges": ["Server", "Optional for players", "Not yet tested in game"],
+    "badges": ["Server", "Optional for players"],
     "sections": [
       {
         "id": "install",
@@ -380,7 +380,7 @@
     "notes": [
       "The server alone is enough: every player already has the horn and the silly clips in their game.",
       "Your own clip only plays on your PC and is never sent to other players.",
-      "Version 1.1.0 is built for V3.4 but hasn't been tested in game yet. Please report anything that doesn't work."
+      "Version 1.1.0 is built for V3.4 and tested in game."
     ],
     "worksWith": [],
     "avoid": [],
