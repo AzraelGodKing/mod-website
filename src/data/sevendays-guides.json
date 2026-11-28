@@ -337,6 +337,55 @@
     "avoid": [],
     "compatNotes": []
   },
+  "k9-death-sound": {
+    "overview": [
+      "Wolves, dire wolves, coyotes and zombie dogs honk a bicycle horn when they die, and make a random silly noise from the game each time they're hurt.",
+      "Install it on the server and everyone hears it. Players who also install it can swap the horn for a death clip of their own."
+    ],
+    "badges": ["Server", "Optional for players", "Not yet tested in game"],
+    "sections": [
+      {
+        "id": "install",
+        "label": "Install",
+        "features": [
+          {
+            "title": "On the server",
+            "body": "Unzip AzraelK9DeathSound into the server's Mods folder and restart. Every player hears the horn and the hurt noises, installs nothing and can leave EasyAntiCheat on."
+          },
+          {
+            "title": "On your own game (optional)",
+            "body": "Install it on your PC too, launch without EasyAntiCheat, and drop k9death.ogg, k9death.wav or k9death.mp3 into the mod folder. You hear your clip instead of the horn. Other players still hear the horn unless they add their own."
+          }
+        ]
+      },
+      {
+        "id": "sounds",
+        "label": "Sounds",
+        "features": [
+          {
+            "title": "Death",
+            "body": "A bicycle horn for wolves, dire wolves, coyotes and zombie dogs. Change bicycle_horn in Config/entityclasses.xml to use any other sound from the game."
+          },
+          {
+            "title": "Hurt",
+            "body": "A random pick from about 20 of the game's own silly clips: silly horns and gunshots, a silly explosion and chicken noises. Add or remove AudioClip lines in Config/sounds.xml to change the pool."
+          },
+          {
+            "title": "Your own clip",
+            "body": "settings.txt on your PC sets Volume (0.0 to 1.0) and MaxDistance in blocks (default 50). Restart the game after changing it."
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "The server alone is enough: every player already has the horn and the silly clips in their game.",
+      "Your own clip only plays on your PC and is never sent to other players.",
+      "Version 1.1.0 is built for V3.4 but hasn't been tested in game yet. Please report anything that doesn't work."
+    ],
+    "worksWith": [],
+    "avoid": [],
+    "compatNotes": []
+  },
   "repair-pad": {
     "overview": [
       "A powered Repair Pad that repairs your whole base. Step on it and the server repairs every damaged block in the land claim the pad sits in, most damaged first.",

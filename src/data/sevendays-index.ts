@@ -60,6 +60,11 @@ const known: Record<string, IndexInfo> = {
     installs: "server",
     short: "Stops the error spam from honking near the top of the world.",
   },
+  "k9-death-sound": {
+    category: "HUD & sound",
+    installs: "optional",
+    short: "Wolves, coyotes and zombie dogs honk a bicycle horn when they die and make silly noises when hurt.",
+  },
   "keep-backpacks": {
     category: "Gameplay",
     installs: "server",
