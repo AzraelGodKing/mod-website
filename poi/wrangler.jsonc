@@ -6,9 +6,11 @@
   //                     Without it /api/poi/ingest refuses every post.
   //   POI_VIEW_TOKEN    optional. When set, the page asks for it before showing anything and
   //                     /api/poi* needs the cookie or a Bearer header. Unset = public page.
+  // The /admin page on azraelsmods.com reads the ingest token through the PoiAdmin
+  // entrypoint (service binding POI_ADMIN in the root wrangler.jsonc). It has no public route.
   // See poi/README.md.
   "name": "azraels-poi",
-  "main": "./src/index.ts",
+  "main": "./src/worker.ts",
   "compatibility_date": "2026-10-02",
   "assets": {
     "directory": "./public",

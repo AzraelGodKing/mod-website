@@ -25,6 +25,9 @@
   // Counts clicks on the site's own Download buttons. Wrangler creates the database on the
   // first deploy without an id, and the Worker creates its table on first use.
   "d1_databases": [{ "binding": "DOWNLOADS_DB", "database_name": "azraels-mods-downloads" }],
+  // The /admin page shows the POI page's ingest token, read from the poi Worker itself so it
+  // is always the one /api/poi/ingest expects. PoiAdmin has no public URL (poi/src/worker.ts).
+  "services": [{ "binding": "POI_ADMIN", "service": "azraels-poi", "entrypoint": "PoiAdmin" }],
   "triggers": {
     "crons": ["17 * * * *"]
   },

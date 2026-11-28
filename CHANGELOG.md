@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Admin: the Overview tab has a **POI ingest token** card that shows the exact token poi.azraelsmods.com expects from the POI Registry mod, masked until you press Show, with a Copy button, whether the token is set, and when the game server last reported. The main site reads it from the poi Worker through a service binding (`POI_ADMIN`) to a `PoiAdmin` entrypoint that has no public URL; the token is only sent to a signed-in POST with `no-store` and is hidden again after a minute.
 - POI page uses fewer KV writes: a heartbeat is saved only when the stored snapshot is 20 minutes old (was 5), and players joining, leaving or being seen, or a new game day, no longer count as a change on their own. About 72 writes a day for a server that runs all day, plus one per ownership change.
 - POI map: the hover box no longer ends in "nullnull" for a POI without co-owners.
 - POI map: names are drawn after every box, so a box never covers a name and a name never sits on another POI. Each name goes below its box, inside it, or above it, whichever is free, and is left off when none is (hover or the details still show it). Names have a dark outline so they stay readable over roads and biomes.
