@@ -51,7 +51,27 @@ interface CatalogMod {
 // host, so set it to http://localhost:8787 in .dev.vars to register passkeys locally.
 // LINEAR_READ_KEY lists the open issues on mod pages; it falls back to LINEAR_API_KEY.
 // KOFI_VERIFICATION_TOKEN is the token from Ko-fi's webhook settings. Without it, /api/kofi refuses every post.
-type SiteEnv = Env & { KOFI_VERIFICATION_TOKEN?: string; LINEAR_READ_KEY?: string; LINEAR_API_KEY?: string; NEXUSMODS_API_KEY?: string; ADMIN_TOKEN?: string; ADMIN_ORIGIN?: string; DOWNLOADS_DB?: D1Database };
+// POI_ADMIN is a service binding to the PoiAdmin entrypoint of poi.azraelsmods.com. Without it,
+// the admin page cannot show the POI ingest token.
+type SiteEnv = Env & { KOFI_VERIFICATION_TOKEN?: string; LINEAR_READ_KEY?: string; LINEAR_API_KEY?: string; NEXUSMODS_API_KEY?: string; ADMIN_TOKEN?: string; ADMIN_ORIGIN?: string; DOWNLOADS_DB?: D1Database; POI_ADMIN?: PoiAdmin };
+
+interface PoiAdmin {
+  status(): Promise<{ tokenSet: boolean; receivedAt: string | null; minutesSinceReport: number | null; stale: boolean }>;
+  ingestToken(): Promise<string | null>;
+}
+
+const noPoiBinding = () => adminJson(503, { error: "The POI site is not linked. Deploy with the POI_ADMIN service binding." });
+
+// The binding fails until poi.azraelsmods.com has been deployed with the PoiAdmin entrypoint.
+async function callPoi<T>(env: SiteEnv, call: (poi: PoiAdmin) => Promise<T>): Promise<Response | { value: T }> {
+  if (!env.POI_ADMIN) return noPoiBinding();
+  try {
+    return { value: await call(env.POI_ADMIN) };
+  } catch (error) {
+    console.log(JSON.stringify({ event: "admin", result: "poi-error", error: String(error) }));
+    return adminJson(502, { error: "poi.azraelsmods.com did not answer. Deploy it again, then retry." });
+  }
+}
 
 type RefreshSource = "scheduled" | "manual" | "first-request";
 
@@ -552,6 +572,18 @@ const privateAdminRoutes: Record<string, AdminRoute> = {
     await endAllSessions(db);
     console.log(JSON.stringify({ event: "admin", result: "signed-out-everywhere" }));
     return adminJson(200, { signedIn: false }, { "set-cookie": clearedSessionCookie() });
+  },
+  "GET /api/admin/poi": async (_request, env) => {
+    const result = await callPoi(env, (poi) => poi.status());
+    return result instanceof Response ? result : adminJson(200, result.value);
+  },
+  // POST so it is never prefetched or cached, and the same-origin check applies.
+  "POST /api/admin/poi/token": async (_request, env) => {
+    const result = await callPoi(env, (poi) => poi.ingestToken());
+    if (result instanceof Response) return result;
+    if (!result.value) return adminJson(404, { error: "POI_INGEST_TOKEN is not set on poi.azraelsmods.com, so every report is refused." });
+    console.log(JSON.stringify({ event: "admin", result: "poi-token-shown" }));
+    return adminJson(200, { token: result.value });
   },
   "POST /api/admin/passkey/register-options": async (_request, _env, url, db) => {
     if (!db) return needsDb();
