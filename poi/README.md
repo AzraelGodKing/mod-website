@@ -27,7 +27,7 @@ time, and the login cookie holds a hash of the password, not the password.
 
 | Route | Who | What |
 | --- | --- | --- |
-| `POST /api/poi/ingest` | Game server | Stores a snapshot. JSON, at most 512 KB, one post per 5 seconds (429 otherwise). Answers `{ "ok": true, "stored": "<ISO time>", "pois": <n> }`; a snapshot that only differs in `generatedAt`, the game day or players' online and last-seen times, within 20 minutes of the stored one, also has `"unchanged": true` and is not written again. |
+| `POST /api/poi/ingest` | Game server | Stores a snapshot. JSON, at most 6 MB (room for 10,000 POIs), one post per 5 seconds (429 otherwise). Answers `{ "ok": true, "stored": "<ISO time>", "pois": <n> }`; a snapshot that only differs in `generatedAt`, the game day or players' online and last-seen times, within 20 minutes of the stored one, also has `"unchanged": true` and is not written again. |
 | `GET /api/poi` | Page | The snapshot plus `receivedAt` and `stale` (no report for 30 minutes). 404 with `"empty": true` before the first report. |
 | `GET /api/poi/events?limit=50` | Page | The latest ownership changes across all POIs, newest first (up to 500). |
 | `GET /api/poi/history?poi=<id>` | Page | The last 20 changes for one POI. |
