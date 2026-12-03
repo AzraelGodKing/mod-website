@@ -173,3 +173,20 @@ export async function fetchLatestRelease(tool, fetcher) {
     return null;
   }
 }
+
+/**
+ * One line per tool with its latest release, e.g. "modwright 2.2.0". Scheduled builds compare
+ * this with the live site's tools-version.txt, so a new tool release gets deployed even if its
+ * own release workflow could not start a build. Empty when any tool's release can't be read,
+ * so a GitHub outage never looks like a change.
+ * @param {(input: string, init?: RequestInit) => Promise<Response>} fetcher
+ */
+export async function toolVersionsText(fetcher) {
+  const lines = [];
+  for (const tool of TOOLS) {
+    const release = await fetchLatestRelease(tool, fetcher);
+    if (!release) return "";
+    lines.push(`${tool.slug} ${release.version}`);
+  }
+  return `${lines.join("\n")}\n`;
+}

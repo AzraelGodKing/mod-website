@@ -5,6 +5,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { NOT_READY, compareVersions, isPrivateMod } from "../src/downloads/latest.mjs";
 import { releaseNotesReader } from "./release-notes.mjs";
 import { parseSettings } from "../src/data/config-builder.mjs";
+import { toolVersionsText } from "../src/downloads/tools.mjs";
 
 export { compareVersions };
 
@@ -435,6 +436,10 @@ async function main() {
   // Scheduled builds compare this with the live copy to decide whether to deploy.
   writeFileSync(path.join(siteRoot, "public", "catalog-version.txt"), `${catalogFingerprint(text)}\n`);
   console.log(`Wrote ${hosted.length} mods to ${out}`);
+  // Same idea for Modwright and Survivor's Toolkit, whose versions live on their GitHub releases.
+  const toolVersions = await toolVersionsText((input, init) => fetch(input, { headers: init?.headers, signal: AbortSignal.timeout(8000) }));
+  writeFileSync(path.join(siteRoot, "public", "tools-version.txt"), toolVersions);
+  if (!toolVersions) console.warn("Tool releases could not be read from GitHub; scheduled builds ignore tool versions this time.");
   await saveStatsSnapshot(path.join(siteRoot, "src", "data", "stats-snapshot.json"));
 }
 

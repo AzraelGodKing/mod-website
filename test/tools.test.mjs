@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { TOOLS, fetchLatestRelease, parseToolPath, releaseFiles, toolsForGame } from "../src/downloads/tools.mjs";
+import { TOOLS, fetchLatestRelease, parseToolPath, releaseFiles, toolVersionsText, toolsForGame } from "../src/downloads/tools.mjs";
 
 const release = {
   tag_name: "v0.4.0",
@@ -106,4 +106,14 @@ test("site clicks for a tool are split by version, newest first", async () => {
     { version: "2.0.10", count: 2 },
   ]);
   assert.equal(siteVersions(TOOLS[0], null), null);
+});
+
+test("tool versions list every tool's latest release, or nothing when one can't be read", async () => {
+  const ok = async (url) => {
+    const tag = url.includes("ModWright") ? "v2.2.0" : "v0.4.0";
+    return new Response(JSON.stringify({ tag_name: tag, assets: [] }), { status: 200 });
+  };
+  assert.equal(await toolVersionsText(ok), "modwright 2.2.0\nsurvivors-toolkit 0.4.0\n");
+  const down = async (url) => (url.includes("ModWright") ? ok(url) : new Response("", { status: 503 }));
+  assert.equal(await toolVersionsText(down), "");
 });

@@ -27,6 +27,7 @@ src/data/catalog.json
 src/data/stats-snapshot.json
 public/catalog/
 public/catalog-version.txt
+public/tools-version.txt
 .catalog-sources/
 
 # Buildkite agent secrets. Examples in .buildkite/*.env.example are safe to commit.
