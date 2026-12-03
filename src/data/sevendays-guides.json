@@ -1,4 +1,65 @@
 {
+  "backpack-plus": {
+    "overview": [
+      "A 119-slot backpack shown as one 17x7 grid. Every slot is on screen at once, so there's no scrolling.",
+      "Carry capacity, Pack Mule and encumbrance are rebalanced for the bigger bag, and the backpack you drop on death holds all of it."
+    ],
+    "badges": ["Server", "Works with PROJECT Z"],
+    "sections": [
+      {
+        "id": "install",
+        "label": "Install",
+        "features": [
+          {
+            "title": "On the server",
+            "body": "Unzip ZZ_AzraelBackpackPlus into the server's Mods folder and restart. Players install nothing and can leave EasyAntiCheat on: the server sends the new backpack window when they join."
+          },
+          {
+            "title": "With PROJECT Z",
+            "body": "Keep the ZZ_ at the front of the folder name. It makes Backpack Plus load after PROJECT Z, so its bag size and window win."
+          }
+        ]
+      },
+      {
+        "id": "bag",
+        "label": "The bag",
+        "features": [
+          {
+            "title": "119 slots, no scrolling",
+            "body": "The backpack window is one 17x7 grid, 816 px wide, so it still fits next to an 8-column loot window. Filters, search, lock mode, sort and the move buttons all work as in vanilla."
+          },
+          {
+            "title": "Carry weight",
+            "body": "With no perks you can fill 42 slots before you slow down. Each Pack Mule rank adds 15 or 16 more (15, 30, 45, 61, 77), so rank 5 carries the whole bag. A full bag slows you about as much as a full vanilla bag."
+          },
+          {
+            "title": "Buffs and books",
+            "body": "Steroids, the Twitch Pack Mule buff, god mode and the books that remove encumbrance cover the whole 119 slots. The Twitch Encumbered buff leaves about a third of the bag free."
+          },
+          {
+            "title": "Death backpack",
+            "body": "The backpack you drop on death is 8x18 (144 slots), room for the full bag plus your toolbelt."
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Server only (XML). Works with or without PROJECT Z.",
+      "Inspired by AuroraGiggleFairy's BackpackPlus. Don't run both: use one or the other."
+    ],
+    "worksWith": [
+      {
+        "name": "Slot Lock Fix",
+        "note": "The window keeps vanilla's lock mode button, so locked slots stay locked."
+      },
+      {
+        "name": "Keep Backpacks",
+        "note": "Your bigger death backpack never despawns, and /mybag finds it."
+      }
+    ],
+    "avoid": [],
+    "compatNotes": []
+  },
   "blood-moon-sound": {
     "overview": [
       "Play your own clips for the blood moon, for entering a world, and for dawn and dusk. Dawn and dusk follow this world's day length, so a short day still rings at sunrise and sunset.",
@@ -216,6 +277,53 @@
     "notes": [
       "Server only (XML). Players install nothing and can leave EasyAntiCheat on.",
       "Change the costs in Config/recipes.xml and the upgrade item in Config/blocks.xml."
+    ],
+    "worksWith": [],
+    "avoid": [],
+    "compatNotes": []
+  },
+  "stress-dysentery-fix": {
+    "overview": [
+      "For PROJECT Z 3.4.2. Moderate and Severe Stress no longer give you dysentery every few seconds in a fight.",
+      "Getting hit by zombies and animals raises stress, so it looked like bleeding gave dysentery. Dysentery from food and dirty water, and every other stress effect, are unchanged."
+    ],
+    "badges": ["Server", "Needs PROJECT Z"],
+    "sections": [
+      {
+        "id": "install",
+        "label": "Install",
+        "features": [
+          {
+            "title": "On the server",
+            "body": "Unzip ZZ_AzraelStressDysenteryFix into the server's Mods folder and restart. Players install nothing and can leave EasyAntiCheat on."
+          },
+          {
+            "title": "Keep the ZZ_ name",
+            "body": "The folder has to load after PROJECT Z, so leave the ZZ_ at the front of its name."
+          }
+        ]
+      },
+      {
+        "id": "fix",
+        "label": "What changes",
+        "features": [
+          {
+            "title": "The bug",
+            "body": "PROJECT Z gives Moderate Stress a 1% chance per second, and Severe Stress 2% per second, to give you dysentery. In a long fight that adds up fast."
+          },
+          {
+            "title": "The fix",
+            "body": "Only those two rolls are removed. Stress still does everything else PROJECT Z gives it."
+          },
+          {
+            "title": "Without PROJECT Z",
+            "body": "It changes nothing and does no harm. There's no need to install it."
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Server only (XML). Built for PROJECT Z 3.4.2."
     ],
     "worksWith": [],
     "avoid": [],
