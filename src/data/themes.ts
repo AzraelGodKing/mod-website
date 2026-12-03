@@ -272,6 +272,22 @@ const looks: Record<string, ModLook> = {
     accent: "#9b7fd4",
     accentInk: "#120c1c",
   },
+  "backpack-plus": {
+    mark: "Every slot on one screen",
+    wash: "#1c1a12",
+    heroInk: "#f5f1e2",
+    heroMuted: "#cec5a2",
+    accent: "#d6b545",
+    accentInk: "#171305",
+  },
+  "stress-dysentery-fix": {
+    mark: "Stress without the stomach bug",
+    wash: "#121c1e",
+    heroInk: "#e8f4f5",
+    heroMuted: "#a9c6c9",
+    accent: "#4fb8c4",
+    accentInk: "#071214",
+  },
   "storage-backpack": {
     mark: "Pack it, carry it, unpack it",
     wash: "#1f1a14",

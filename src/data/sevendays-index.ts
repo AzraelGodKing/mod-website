@@ -25,6 +25,11 @@ export const installHints: Record<Installs, string> = {
 };
 
 const known: Record<string, IndexInfo> = {
+  "backpack-plus": {
+    category: "Gameplay",
+    installs: "server",
+    short: "A 119-slot backpack in one 17x7 grid with no scrolling, carry weight rebalanced to match.",
+  },
   "blood-moon-sound": {
     category: "HUD & sound",
     installs: "optional",
@@ -109,6 +114,11 @@ const known: Record<string, IndexInfo> = {
     category: "Crafting",
     installs: "server",
     short: "Craft the church window glass, and upgrade it to bulletproof instead of wood.",
+  },
+  "stress-dysentery-fix": {
+    category: "Fixes",
+    installs: "server",
+    short: "PROJECT Z: stress in a fight no longer gives you dysentery.",
   },
   "storage-backpack": {
     category: "Gameplay",

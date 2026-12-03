@@ -18,6 +18,7 @@ const { chromium } = require("playwright");
 
 // Lucide icon names, https://lucide.dev/icons
 const icons = {
+  "backpack-plus": "grid-3x3",
   "blood-moon-sound": "moon",
   "craft-from-chests": "package-open",
   "craftable-signs": "signpost",
@@ -36,6 +37,7 @@ const icons = {
   speedometer: "gauge",
   "stained-glass": "church",
   "storage-backpack": "package",
+  "stress-dysentery-fix": "heart-pulse",
   "turret-claim-guard": "shield-half",
   "upgrade-bench": "anvil",
   "zombie-and-animal-bait": "beef",
