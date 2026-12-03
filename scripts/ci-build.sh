@@ -22,15 +22,21 @@ export SUNHAVEN_MODS="$PWD/.catalog-sources/sunhaven"
 export SEVENDAYS_MODS="$PWD/.catalog-sources/sevendays"
 node scripts/collect-mods.mjs
 
-# A scheduled build only deploys when a mod release changed the catalog.
+# A scheduled build only deploys when a mod release changed the catalog, or a new
+# Modwright or Survivor's Toolkit release came out since the last deploy.
 if [[ "${BUILDKITE_SOURCE:-}" == "schedule" ]]; then
   live="$(curl -fsS -H 'Cache-Control: no-cache' https://azraelsmods.com/catalog-version.txt || true)"
-  if [[ "$(cat public/catalog-version.txt)" == "$live" ]]; then
-    echo "The catalog matches the live site. Nothing to deploy."
+  live_tools="$(curl -fsS -H 'Cache-Control: no-cache' https://azraelsmods.com/tools-version.txt || true)"
+  tools="$(cat public/tools-version.txt)"
+  if [[ "$(cat public/catalog-version.txt)" != "$live" ]]; then
+    echo "The catalog changed since the last deploy."
+  elif [[ -n "$tools" && "$tools" != "$live_tools" ]]; then
+    echo "A tool release changed since the last deploy."
+  else
+    echo "The catalog and tool versions match the live site. Nothing to deploy."
     buildkite-agent meta-data set catalog-changed false
     exit 0
   fi
-  echo "The catalog changed since the last deploy."
   buildkite-agent meta-data set catalog-changed true
 fi
 
