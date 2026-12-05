@@ -30,6 +30,11 @@ const known: Record<string, IndexInfo> = {
     installs: "server",
     short: "A 119-slot backpack in one 17x7 grid with no scrolling, carry weight rebalanced to match.",
   },
+  "biome-cough-sound": {
+    category: "HUD & sound",
+    installs: "client",
+    short: "Swap or mute the biome hazard cough. /cough picks any game sound or your own files.",
+  },
   "blood-moon-sound": {
     category: "HUD & sound",
     installs: "optional",

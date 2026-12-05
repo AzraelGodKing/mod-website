@@ -272,6 +272,14 @@ const looks: Record<string, ModLook> = {
     accent: "#9b7fd4",
     accentInk: "#120c1c",
   },
+  "biome-cough-sound": {
+    mark: "Cough the way you want",
+    wash: "#1d1712",
+    heroInk: "#f6efe6",
+    heroMuted: "#d2c0aa",
+    accent: "#d98c4a",
+    accentInk: "#180d04",
+  },
   "backpack-plus": {
     mark: "Every slot on one screen",
     wash: "#1c1a12",

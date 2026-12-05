@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Biome Cough Sound (HUD & sound, Client only) has its own colours, preview image, list line, guide, /cough command list and a settings.txt builder. No Linear label yet.
 - Backpack Plus (Gameplay, Server only) and Stress Dysentery Fix (Fixes, Server only) now have their own colours, a preview image and a guide like the other 7 Days to Die mods, and a short line on the list. Their pages used the plain default look before. Neither has a Linear label yet.
 - Admin: the Overview tab has a **POI ingest token** card that shows the exact token poi.azraelsmods.com expects from the POI Registry mod, masked until you press Show, with a Copy button, whether the token is set, and when the game server last reported. The main site reads it from the poi Worker through a service binding (`POI_ADMIN`) to a `PoiAdmin` entrypoint that has no public URL; the token is only sent to a signed-in POST with `no-store` and is hidden again after a minute.
 - POI page uses fewer KV writes: a heartbeat is saved only when the stored snapshot is 20 minutes old (was 5), and players joining, leaving or being seen, or a new game day, no longer count as a change on their own. About 72 writes a day for a server that runs all day, plus one per ownership change.

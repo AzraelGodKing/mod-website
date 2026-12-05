@@ -280,5 +280,51 @@
         ]
       }
     ]
+  },
+  "biome-cough-sound": {
+    "intro": "Type these in game chat. In the F1 console, type them without the /. Only you see the answer, and /cough is never sent to the server.",
+    "groups": [
+      {
+        "title": "Game chat",
+        "rows": [
+          {
+            "cmd": "/cough",
+            "does": "Open the menu."
+          },
+          {
+            "cmd": "/cough default",
+            "does": "Use the game's normal cough."
+          },
+          {
+            "cmd": "/cough mute",
+            "does": "No cough at all."
+          },
+          {
+            "cmd": "/cough custom",
+            "does": "Use your own files from the Sounds folder."
+          },
+          {
+            "cmd": "/cough sound <name>",
+            "does": "Use a sound from the game."
+          },
+          {
+            "cmd": "/cough volume <0-100>",
+            "does": "Volume of the replacement."
+          },
+          {
+            "cmd": "/cough test",
+            "does": "Play what you'd hear now."
+          },
+          {
+            "cmd": "/cough reload",
+            "does": "Re-read settings.txt and your sound files."
+          },
+          {
+            "cmd": "/cough help",
+            "does": "List the commands."
+          }
+        ]
+      }
+    ]
   }
 }
