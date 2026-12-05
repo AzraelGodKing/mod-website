@@ -770,5 +770,75 @@
     ],
     "avoid": [],
     "compatNotes": []
+  },
+  "biome-cough-sound": {
+    "overview": [
+      "Change the cough you hear in the burnt forest, desert, snow and wasteland when you don't have the weather gear for them. The plain forest has no hazard, so nothing changes there.",
+      "Type /cough in chat to keep the normal cough, mute it, pick any sound the game has loaded, or use your own .ogg, .wav or .mp3 files."
+    ],
+    "badges": [
+      "Players only"
+    ],
+    "sections": [
+      {
+        "id": "install",
+        "label": "Install",
+        "features": [
+          {
+            "title": "On each player's game",
+            "body": "Unzip AzraelBiomeCough into your Mods folder and launch without EasyAntiCheat. Only you hear the change. The server and other players need nothing."
+          }
+        ]
+      },
+      {
+        "id": "menu",
+        "label": "The /cough menu",
+        "features": [
+          {
+            "title": "Normal, mute or your files",
+            "body": "One click switches between the game's own cough, silence, and the sounds in your Sounds folder."
+          },
+          {
+            "title": "Pick a sound from the game",
+            "body": "A searchable list of every sound the game has loaded. ▶ plays it and Use makes it your cough. Looping sounds such as ambience and engines play once and stop."
+          },
+          {
+            "title": "Volume and Test",
+            "body": "Set the volume of the replacement and press Test to hear what you'd hear now."
+          },
+          {
+            "title": "Look",
+            "body": "Dark, Rust, Blue or Contrast theme, plus menu size and background opacity. Everything saves to settings.txt in the mod folder."
+          }
+        ]
+      },
+      {
+        "id": "own-sounds",
+        "label": "Your own sounds",
+        "features": [
+          {
+            "title": "Add files",
+            "body": "Put .ogg, .wav or .mp3 files in Mods/AzraelBiomeCough/Sounds. With several files, one is picked at random each time."
+          },
+          {
+            "title": "Male and female",
+            "body": "Files in Sounds/Male play only for a male character and files in Sounds/Female only for a female one. Files directly in Sounds play for both."
+          },
+          {
+            "title": "Load them",
+            "body": "In game, type /cough, then press Reload my files and Use my files."
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Short clips (1 to 3 seconds) work best. A new cough waits for the last one to finish.",
+      ".ogg is the most reliable format, and a .wav must be plain PCM.",
+      "/cough never reaches the server or other players' chat. In the F1 console, type the commands without the /.",
+      "Works with or without PROJECT Z."
+    ],
+    "worksWith": [],
+    "avoid": [],
+    "compatNotes": []
   }
 }

@@ -147,5 +147,38 @@
       "RepairsPerFrame": "Blocks repaired per frame. Lower it if a big repair causes a hitch on your server",
       "LogRuns": "Write a server log line for every pad run"
     }
+  },
+  "biome-cough-sound": {
+    "file": "mod/settings.txt",
+    "kind": "settings",
+    "intro": "The /cough menu writes this file for you; this builder is for setting it up before you launch.",
+    "after": "Put it in the mod folder on your own PC, then type  /cough reload  in game chat or restart the game.",
+    "options": {
+      "Mode": [
+        "Default",
+        "Mute",
+        "Game",
+        "Custom"
+      ],
+      "Theme": [
+        "Dark",
+        "Rust",
+        "Blue",
+        "Contrast"
+      ],
+      "OnlyBiomeHazards": [
+        "true",
+        "false"
+      ]
+    },
+    "hints": {
+      "Mode": "Default: the game's cough. Mute: nothing. Game: the sound in GameSound. Custom: your files from the Sounds folder",
+      "GameSound": "A sound name from the game's sounds.xml (easier to pick in the /cough menu)",
+      "Volume": "0.0 to 1.0. Default and Mute ignore it",
+      "OnlyBiomeHazards": "true: only swap the cough while a burnt forest, desert, snow or wasteland hazard is on you. false: swap every cough that uses the same sound",
+      "ChatCommand": "The chat command that opens the menu, without the /",
+      "UiScale": "Menu size, 0.7 to 2.0 (1.0 = normal)",
+      "Opacity": "Menu background opacity, 0.5 to 1.0"
+    }
   }
 }
