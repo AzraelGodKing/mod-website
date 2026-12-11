@@ -238,50 +238,6 @@
     "avoid": [],
     "compatNotes": []
   },
-  "stained-glass": {
-    "overview": [
-      "The stained glass panels from churches and other POIs get their own Stained Glass entry at the forge. In vanilla they are hidden as two of the eleven Glass Block shapes.",
-      "Hitting one with a hammer no longer turns it into a wood plug. It upgrades to Bulletproof Stained Glass, which keeps the look."
-    ],
-    "badges": ["Server only"],
-    "sections": [
-      {
-        "id": "craft",
-        "label": "Crafting",
-        "features": [
-          {
-            "title": "At the forge",
-            "body": "Pick the plate or the centered plate from the shape menu (hold Reload), like other variant blocks. Same cost as the vanilla Glass Block: 12 glass, 5 lead, 5 clay. With the forge-without-smelting sandbox option it is 3 crushed sand, 5 scrap lead, 1 clay."
-          },
-          {
-            "title": "Bulletproof plates",
-            "body": "The bulletproof stained plates are also in the forge's Bulletproof Glass Block shape menu, so you can craft them directly."
-          }
-        ]
-      },
-      {
-        "id": "upgrade",
-        "label": "Upgrading",
-        "features": [
-          {
-            "title": "Hammer upgrade",
-            "body": "Stained glass upgrades to Bulletproof Stained Glass for one Bulletproof Glass Block. It has the vanilla bulletproof glass HP and material and is repaired the same way."
-          },
-          {
-            "title": "Other glass",
-            "body": "Only the stained panels change. Plain business and industrial glass still upgrade to wood as in vanilla."
-          }
-        ]
-      }
-    ],
-    "notes": [
-      "Server only (XML). Players install nothing and can leave EasyAntiCheat on.",
-      "Change the costs in Config/recipes.xml and the upgrade item in Config/blocks.xml."
-    ],
-    "worksWith": [],
-    "avoid": [],
-    "compatNotes": []
-  },
   "stress-dysentery-fix": {
     "overview": [
       "For PROJECT Z 3.4.2. Moderate and Severe Stress no longer give you dysentery every few seconds in a fight.",
@@ -836,6 +792,70 @@
       ".ogg is the most reliable format, and a .wav must be plain PCM.",
       "/cough never reaches the server or other players' chat. In the F1 console, type the commands without the /.",
       "Works with or without PROJECT Z."
+    ],
+    "worksWith": [],
+    "avoid": [],
+    "compatNotes": []
+  },
+  "craftables": {
+    "overview": [
+      "One mod that makes blocks the game never lets you craft craftable. It replaces Craftable Canvas Signs and Craftable Stained Glass, with the same recipes and blocks.",
+      "Each craftable has its own on/off switch, so a server can leave out the ones it does not want."
+    ],
+    "badges": [
+      "Server only"
+    ],
+    "sections": [
+      {
+        "id": "signs",
+        "label": "Picture signs",
+        "features": [
+          {
+            "title": "Canvas and decal signs",
+            "body": "The picture signs the game only places in POIs: canvas (framed) and decal (just the picture), in wood and corrugated iron. Draw on them with the in-game sign editor."
+          },
+          {
+            "title": "Any size, one recipe",
+            "body": "You pick the size when you place it, up to 13 blocks wide. Wood: 10 wood, 10 cloth, 5 paint. Iron: 10 forged iron, 10 cloth, 5 paint."
+          },
+          {
+            "title": "Tougher",
+            "body": "10x the vanilla HP (wood 2250, iron 3000). Only the picture signs change."
+          }
+        ]
+      },
+      {
+        "id": "glass",
+        "label": "Stained glass",
+        "features": [
+          {
+            "title": "At the forge",
+            "body": "A Stained Glass entry with the plate and the centered plate (hold Reload for the shape menu). Same cost as the vanilla Glass Block: 12 glass, 5 lead, 5 clay, or 3 crushed sand, 5 scrap lead, 1 clay with the forge-without-smelting option."
+          },
+          {
+            "title": "No more wood",
+            "body": "The hammer upgrades stained glass to Bulletproof Stained Glass for one Bulletproof Glass Block, keeping the look, instead of turning it into a wood plug. The bulletproof plates are also in the Bulletproof Glass Block shape menu."
+          }
+        ]
+      },
+      {
+        "id": "switches",
+        "label": "On/off",
+        "features": [
+          {
+            "title": "Turn one off",
+            "body": "Each craftable is one include line in Config/blocks.xml and one in Config/recipes.xml. Delete or comment out both lines and restart the server; the others keep working."
+          },
+          {
+            "title": "Edit costs",
+            "body": "Each craftable's recipes and blocks are in its own folder, Config/Craftables/<Name>/."
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Server only (XML). Players install nothing and can leave EasyAntiCheat on.",
+      "Coming from Craftable Canvas Signs or Craftable Stained Glass: delete AzraelCraftableSigns and AzraelStainedGlass from the server's Mods folder first. Placed signs and glass stay."
     ],
     "worksWith": [],
     "avoid": [],
