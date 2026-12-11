@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { NOT_READY, compareVersions, isPrivateMod } from "../src/downloads/latest.mjs";
+import { NOT_READY, compareVersions, isDeprecatedMod, isPrivateMod, pageRedirectLines, replacementFor } from "../src/downloads/latest.mjs";
 import { releaseNotesReader } from "./release-notes.mjs";
 import { parseSettings } from "../src/data/config-builder.mjs";
 import { toolVersionsText } from "../src/downloads/tools.mjs";
@@ -57,7 +57,8 @@ function readCatalogEntry(file) {
   const mod = parseCatalogEntry(text);
   if (!mod) {
     const raw = parseModJson(text);
-    if (raw && isPrivateMod(raw)) console.log(`Skipping ${raw.game}/${raw.slug}: marked private`);
+    if (raw && isDeprecatedMod(raw)) console.log(`Skipping ${raw.game}/${raw.slug}: deprecated${raw.replacedBy ? `, replaced by ${raw.replacedBy}` : ""}`);
+    else if (raw && isPrivateMod(raw)) console.log(`Skipping ${raw.game}/${raw.slug}: marked private`);
     else console.warn(`Skipping ${file}: not a catalog mod.json`);
   }
   return mod;
@@ -68,6 +69,26 @@ export function catalogEntries(root) {
   const files = [];
   walk(root, files);
   return files.map((file) => ({ file, mod: readCatalogEntry(file) })).filter((entry) => entry.mod);
+}
+
+/**
+ * Deprecated mods under a repo folder that name a replacement: { "game/old": "game/new" }.
+ * Only a replacement that is itself in the catalog (listed) is kept, so a redirect never
+ * points at a page that does not exist.
+ * @param {string} root
+ * @param {Set<string>} listed "game/slug" keys of the catalog
+ */
+export function deprecatedRedirects(root, listed) {
+  const files = [];
+  walk(root, files);
+  const redirects = {};
+  for (const file of files) {
+    const replacement = replacementFor(parseModJson(readFileSync(file, "utf8")));
+    if (!replacement) continue;
+    if (listed.has(replacement.to)) redirects[replacement.from] = replacement.to;
+    else console.warn(`No redirect for ${replacement.from}: ${replacement.to} is not on the site`);
+  }
+  return redirects;
 }
 
 export function guideFromSiteMod(mod) {
@@ -430,8 +451,13 @@ async function main() {
   }
 
   hosted.sort((a, b) => a.game.localeCompare(b.game) || a.name.localeCompare(b.name));
+  // Deprecated mods: their pages and download links go to the mod that replaced them.
+  const listed = new Set(hosted.map((mod) => `${mod.game}/${mod.slug}`));
+  const redirects = Object.assign({}, ...roots.filter((root) => existsSync(root)).map((root) => deprecatedRedirects(root, listed)));
+  writeFileSync(path.join(siteRoot, "public", "_redirects"), pageRedirectLines(redirects).map((line) => `${line}\n`).join(""));
+  for (const [from, to] of Object.entries(redirects)) console.log(`Redirect ${from} -> ${to}`);
   const out = path.join(siteRoot, "src", "data", "catalog.json");
-  const text = `${JSON.stringify({ mods: hosted }, null, 2)}\n`;
+  const text = `${JSON.stringify({ mods: hosted, redirects }, null, 2)}\n`;
   writeFileSync(out, text);
   // Scheduled builds compare this with the live copy to decide whether to deploy.
   writeFileSync(path.join(siteRoot, "public", "catalog-version.txt"), `${catalogFingerprint(text)}\n`);

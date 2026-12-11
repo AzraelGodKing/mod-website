@@ -3,8 +3,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { catalogEntries, parseCatalogEntry } from "../scripts/collect-mods.mjs";
-import { isPrivateMod, latestDownloads, releaseStatus } from "../src/downloads/latest.mjs";
+import { catalogEntries, deprecatedRedirects, parseCatalogEntry } from "../scripts/collect-mods.mjs";
+import { isDeprecatedMod, isPrivateMod, latestDownloads, pageRedirectLines, releaseStatus, replacementFor } from "../src/downloads/latest.mjs";
 
 const publicMod = { game: "7-days-to-die", slug: "keep-backpacks", name: "Keep Backpacks", version: "1.0.0" };
 const privateMod = { game: "7-days-to-die", slug: "poi-registry", name: "POI Registry", version: "0.1.0", private: true };
@@ -49,4 +49,37 @@ test("the site's data modules keep private mods out of everything they hand to p
   // mods.ts and worker.ts filter the catalog with isPrivateMod; releaseStatus only ever sees that list.
   const filtered = [publicMod, privateMod].filter((mod) => !isPrivateMod(mod));
   assert.deepEqual(releaseStatus(filtered, {}).map((row) => row.key ?? `${row.game}/${row.slug}`), ["7-days-to-die/keep-backpacks"]);
+});
+
+const deprecatedMod = { game: "7-days-to-die", slug: "craftable-signs", name: "Craftable Canvas Signs", version: "1.0.0", deprecated: true, replacedBy: "craftables" };
+const replacementMod = { game: "7-days-to-die", slug: "craftables", name: "Azrael Craftables", version: "1.0.0" };
+
+test("a deprecated mod is hidden like a private one and names its replacement", () => {
+  assert.equal(isDeprecatedMod(deprecatedMod), true);
+  assert.equal(isPrivateMod(deprecatedMod), true);
+  assert.equal(parseCatalogEntry(JSON.stringify(deprecatedMod)), null);
+  assert.deepEqual(replacementFor(deprecatedMod), { from: "7-days-to-die/craftable-signs", to: "7-days-to-die/craftables" });
+  assert.equal(replacementFor({ ...deprecatedMod, replacedBy: "../evil" }), null);
+  assert.equal(replacementFor({ ...deprecatedMod, deprecated: false }), null);
+  assert.equal(replacementFor({ ...deprecatedMod, replacedBy: "craftable-signs" }), null);
+});
+
+test("deprecated mods redirect only to a replacement that is on the site", () => {
+  const root = mkdtempSync(path.join(tmpdir(), "deprecated-mods-"));
+  try {
+    const orphan = { ...deprecatedMod, slug: "stained-glass", replacedBy: "gone" };
+    for (const mod of [replacementMod, deprecatedMod, orphan]) {
+      mkdirSync(path.join(root, mod.slug), { recursive: true });
+      writeFileSync(path.join(root, mod.slug, "mod.json"), JSON.stringify(mod));
+    }
+    assert.deepEqual(catalogEntries(root).map((entry) => entry.mod.slug), ["craftables"]);
+    const redirects = deprecatedRedirects(root, new Set(["7-days-to-die/craftables"]));
+    assert.deepEqual(redirects, { "7-days-to-die/craftable-signs": "7-days-to-die/craftables" });
+    assert.deepEqual(pageRedirectLines(redirects), [
+      "/7-days-to-die/craftable-signs /7-days-to-die/craftables/ 301",
+      "/7-days-to-die/craftable-signs/ /7-days-to-die/craftables/ 301",
+    ]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
