@@ -264,14 +264,6 @@ const looks: Record<string, ModLook> = {
     accent: "#c4a574",
     accentInk: "#1a140c",
   },
-  "stained-glass": {
-    mark: "Church glass, kept",
-    wash: "#1a1424",
-    heroInk: "#f4eefa",
-    heroMuted: "#c8bcd8",
-    accent: "#9b7fd4",
-    accentInk: "#120c1c",
-  },
   "biome-cough-sound": {
     mark: "Cough the way you want",
     wash: "#1d1712",
@@ -328,8 +320,8 @@ const looks: Record<string, ModLook> = {
     accent: "#f0b429",
     accentInk: "#1a1408",
   },
-  "craftable-signs": {
-    mark: "Signs you can draw on",
+  craftables: {
+    mark: "Craft what the game won't",
     wash: "#1c1a14",
     heroInk: "#f5f0e2",
     heroMuted: "#cdc3a8",

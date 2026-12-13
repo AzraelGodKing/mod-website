@@ -45,10 +45,10 @@ const known: Record<string, IndexInfo> = {
     installs: "client",
     short: "Crafting pulls materials from chests inside your land claim.",
   },
-  "craftable-signs": {
+  craftables: {
     category: "Crafting",
     installs: "server",
-    short: "Craft the POI picture signs and draw on them.",
+    short: "Craft blocks the game never lets you craft: POI picture signs and church stained glass. Each one can be turned off.",
   },
   "drag-spread": {
     category: "Gameplay",
@@ -114,11 +114,6 @@ const known: Record<string, IndexInfo> = {
     category: "HUD & sound",
     installs: "client",
     short: "Shows your vehicle speed on the HUD in MPH or KM/H.",
-  },
-  "stained-glass": {
-    category: "Crafting",
-    installs: "server",
-    short: "Craft the church window glass, and upgrade it to bulletproof instead of wood.",
   },
   "stress-dysentery-fix": {
     category: "Fixes",

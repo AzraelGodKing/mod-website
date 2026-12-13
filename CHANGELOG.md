@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Deprecated mods: a `mod.json` with `"deprecated": true` is hidden like a private mod. When it also names `"replacedBy": "<slug>"`, its page (`/game/old-slug`, with or without the slash) 301-redirects to the replacement's page through a generated `public/_redirects`, and `/download/game/old-slug[/version]` 301-redirects to the replacement's newest download. A redirect is only made when the replacement is on the site. Redirects are also kept in `catalog.json` as `redirects`.
+- Azrael Craftables (Crafting, Server only) replaces Craftable Canvas Signs and Craftable Stained Glass on the 7 Days to Die list, with its own colours, preview image, list line and guide. The two old pages and downloads redirect to it once 7d2d_mods `main` marks them deprecated. No Linear label yet.
 - Biome Cough Sound (HUD & sound, Client only) has its own colours, preview image, list line, guide, /cough command list and a settings.txt builder. No Linear label yet.
 - Backpack Plus (Gameplay, Server only) and Stress Dysentery Fix (Fixes, Server only) now have their own colours, a preview image and a guide like the other 7 Days to Die mods, and a short line on the list. Their pages used the plain default look before. Neither has a Linear label yet.
 - Admin: the Overview tab has a **POI ingest token** card that shows the exact token poi.azraelsmods.com expects from the POI Registry mod, masked until you press Show, with a Copy button, whether the token is set, and when the game server last reported. The main site reads it from the poi Worker through a service binding (`POI_ADMIN`) to a `PoiAdmin` entrypoint that has no public URL; the token is only sent to a signed-in POST with `no-store` and is hidden again after a minute.

@@ -91,6 +91,8 @@ interface ReportMod {
 
 // collect-mods.mjs already leaves private mods out; this keeps a stale catalog.json honest too.
 const catalogMods = (catalogFile as { mods: CatalogMod[] }).mods.filter((mod) => !isPrivateMod(mod));
+// Deprecated mod -> the mod that replaced it ("game/old" -> "game/new"), from collect-mods.mjs.
+const modRedirects: Record<string, string> = (catalogFile as { redirects?: Record<string, string> }).redirects ?? {};
 
 function reportCatalog() {
   const mods: Record<string, ReportMod> = {};
@@ -325,6 +327,10 @@ async function handleDownloadRedirect(request: Request, env: SiteEnv, ctx: Execu
   const parsed = parseDownloadPath(pathname);
   if (!parsed) return new Response("Not found", { status: 404 });
   const { key, version: pinned } = parsed;
+  // A deprecated mod's download goes to the newest download of the mod that replaced it
+  // (a pinned old version too: the old mod's zips are no longer offered).
+  const replacement = modRedirects[key];
+  if (replacement) return Response.redirect(new URL(`/download/${replacement}`, request.url).href, 301);
   if (NOT_READY.has(key)) return Response.redirect(new URL("/not-ready", request.url).href, 302);
   const latest = (await currentDownloads())[key];
   if (!latest) return new Response("Not found", { status: 404 });
