@@ -373,12 +373,17 @@
           {
             "title": "Dupe-safe",
             "body": "Each pack is saved on the server under an id, and an id can unpack only once, so copying an item can't copy its contents. Unpacked records are deleted after 7 days."
+          },
+          {
+            "title": "POI resets",
+            "body": "A quest or reset that puts a POI back used to wipe a backpack placed inside it, contents and all. Now the server saves it just before the reset and gives whoever placed it a Storage Backpack (Packed) at their feet, right away or when they next join."
           }
         ]
       }
     ],
     "notes": [
       "Install on the server. Players can join without it and leave EasyAntiCheat on: the server sends the new blocks, recipe, and text when they join. Players can install it too.",
+      "Admins: sbp lost lists every backpack a POI reset saved or that came back empty, with its owner and contents (also in lost.txt in the save folder), and sbp give hands one back.",
       "Change the size in Config/loot.xml, the recipe in Config/recipes.xml, and the HP in Config/blocks.xml. Don't shrink the size on a running server: placed backpacks drop whatever no longer fits."
     ],
     "worksWith": [
@@ -836,6 +841,128 @@
       ".ogg is the most reliable format, and a .wav must be plain PCM.",
       "/cough never reaches the server or other players' chat. In the F1 console, type the commands without the /.",
       "Works with or without PROJECT Z."
+    ],
+    "worksWith": [],
+    "avoid": [],
+    "compatNotes": []
+  },
+  "boss-aura-calm": {
+    "overview": [
+      "For PROJECT Z 3.4 and 3.5. Bosses no longer warp, blur, grey out or darken your screen, and their warning sound plays once instead of over and over.",
+      "Boss damage, fear, radiation and every other boss effect stay as PROJECT Z made them."
+    ],
+    "badges": [
+      "Server",
+      "Needs PROJECT Z"
+    ],
+    "sections": [
+      {
+        "id": "install",
+        "label": "Install",
+        "features": [
+          {
+            "title": "On the server",
+            "body": "Unzip ZZ_AzraelBossAuraCalm into the server's Mods folder and restart. Players install nothing and can leave EasyAntiCheat on."
+          },
+          {
+            "title": "Keep the ZZ_ name",
+            "body": "The folder has to load after PROJECT Z, so leave the ZZ_ at the front of its name."
+          }
+        ]
+      },
+      {
+        "id": "calm",
+        "label": "What changes",
+        "features": [
+          {
+            "title": "No screen warp",
+            "body": "Every boss and mini-boss aura loses its wavy, blur, greyscale and fade-to-black effects. The Shocker's phase attack no longer warps and blurs your screen for 16 seconds, and Hot Harry's phase no longer darkens it."
+          },
+          {
+            "title": "Warning sound once",
+            "body": "The boss sound plays when you first come within 50 m of a boss, then stays quiet until you have been out of range of every boss for 30 seconds. In multiplayer it no longer repeats each time the aura drops and comes back."
+          },
+          {
+            "title": "What stays",
+            "body": "The heat, cold, smoke and radiation overlays stay, and so does everything a boss does to you."
+          },
+          {
+            "title": "New bosses too",
+            "body": "It finds the auras by their name, so newer bosses such as 3.5's Broodmother and Warden are covered without an update."
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Server only (XML). Built for PROJECT Z 3.4.x and 3.5. Without PROJECT Z it does nothing."
+    ],
+    "worksWith": [],
+    "avoid": [],
+    "compatNotes": []
+  },
+  "knuckles-driver-tweaks": {
+    "overview": [
+      "Two tools get a second job. Steel Knuckles butcher carcasses faster than a knife at a 75% yield, and the Impact Driver mines stone and ore as well as salvaging.",
+      "Requested by Kats. Works with or without PROJECT Z, and checked against V3.5."
+    ],
+    "badges": [
+      "Server",
+      "Works with PROJECT Z"
+    ],
+    "sections": [
+      {
+        "id": "install",
+        "label": "Install",
+        "features": [
+          {
+            "title": "On the server",
+            "body": "Unzip ZZ_AzraelKnucklesDriverTweaks into the server's Mods folder and restart. Players install nothing and can leave EasyAntiCheat on."
+          },
+          {
+            "title": "Keep the ZZ_ name",
+            "body": "It has to load after PROJECT Z, so leave the ZZ_ at the front of the folder name. Without PROJECT Z the server log shows one harmless \"no match\" line."
+          }
+        ]
+      },
+      {
+        "id": "knuckles",
+        "label": "Steel Knuckles",
+        "features": [
+          {
+            "title": "Messy but fast",
+            "body": "About 160 carcass damage a second, against 120 for the hunting knife and 127 for the machete."
+          },
+          {
+            "title": "75% yield",
+            "body": "All those blades make a mess, so you get 75% of the meat and hides (vanilla 100%; PROJECT Z already uses 75%)."
+          },
+          {
+            "title": "What doesn't change",
+            "body": "The Huntsman perk doesn't boost them, and leather and iron knuckles are unchanged."
+          }
+        ]
+      },
+      {
+        "id": "driver",
+        "label": "Impact Driver",
+        "features": [
+          {
+            "title": "Mining",
+            "body": "132 damage a hit on stone against 153 for a steel pickaxe, so it's a little weaker and slower. Ore and stone yield is 75% (vanilla 100%, PROJECT Z 50%)."
+          },
+          {
+            "title": "Perks and books",
+            "body": "Mother Lode adds its usual +20% per rank, Miner 69'er boosts it against stone and ore, and it counts as a mining tool for the Art of Mining books, Strength Mastery and miner armor."
+          },
+          {
+            "title": "Salvaging",
+            "body": "Works exactly as before, and Salvage Operations still boosts everything. The wrench and ratchet are unchanged."
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Server only (XML). Works with or without PROJECT Z 3.4.2; checked against V3.5."
     ],
     "worksWith": [],
     "avoid": [],

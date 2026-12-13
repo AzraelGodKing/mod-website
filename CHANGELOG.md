@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Boss Aura Calm (Fixes, Server only, needs PROJECT Z) and Butcher Knuckles and Mining Driver (Gameplay, Server only) are on the 7 Days to Die list with their own colours, preview image, list line and guide. Neither has a Linear label yet.
+- Storage Backpack guide and commands match 1.1.0: backpacks inside a POI are saved before it resets and handed back to whoever placed them, and the command list has `sbp lost` and `sbp items <id>`.
+- RimWorld: NanoHive Reforged (Base) and Wave Survival Reforged (Storyteller) have their own colours, category and list line instead of the default look and the first sentence of their description.
 - Biome Cough Sound (HUD & sound, Client only) has its own colours, preview image, list line, guide, /cough command list and a settings.txt builder. No Linear label yet.
 - Backpack Plus (Gameplay, Server only) and Stress Dysentery Fix (Fixes, Server only) now have their own colours, a preview image and a guide like the other 7 Days to Die mods, and a short line on the list. Their pages used the plain default look before. Neither has a Linear label yet.
 - Admin: the Overview tab has a **POI ingest token** card that shows the exact token poi.azraelsmods.com expects from the POI Registry mod, masked until you press Show, with a Copy button, whether the token is set, and when the game server last reported. The main site reads it from the poi Worker through a service binding (`POI_ADMIN`) to a `PoiAdmin` entrypoint that has no public URL; the token is only sent to a signed-in POST with `no-store` and is hidden again after a minute.

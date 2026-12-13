@@ -29,7 +29,7 @@ interface HubGame {
 export const hubIndex: Record<string, HubGame> = {
   rimworld: {
     categories: ["Base", "Colonists", "Events", "QoL", "Storyteller"],
-    order: ["homesteader", "stormproof", "strata", "nemesis", "deep-colony", "date-night", "niceties", "azrael", "living-world"],
+    order: ["homesteader", "stormproof", "strata", "nemesis", "deep-colony", "date-night", "niceties", "nanohive-reforged", "wave-survival-reforged", "azrael", "living-world"],
     mods: {
       homesteader: { category: "Base", short: "Pantry, orchard, dairy, wells, cool cellars and off-grid power for homestead starts." },
       stormproof: { category: "Base", short: "Protect the power grid from flares, lightning, EMP and fallout, then call the storm yourself." },
@@ -38,6 +38,8 @@ export const hubIndex: Record<string, HubGame> = {
       "deep-colony": { category: "Colonists", short: "Skill perks, trauma and therapy, apprentices, family life and faction reputation." },
       "date-night": { category: "Colonists", short: "Paint Date or Lovin on the Schedule tab: dinner, walks and stargazing." },
       niceties: { category: "QoL", short: "Small comforts: well-kept apparel, throne-room altars, hidden cryptosleep and more." },
+      "nanohive-reforged": { category: "Base", short: "A wall-mounted nanite port that repairs buildings, items and gear in range while powered." },
+      "wave-survival-reforged": { category: "Storyteller", short: "A combat run: raids on a timer that grow each wave, and daily supply pods." },
       azrael: { category: "Storyteller", short: "Series showcase: the Deep Homestead scenario and Hub health in Mod Options." },
       "living-world": { category: "Events", short: "Other settlements drift, change hands, feud and make the news." },
     },

@@ -191,7 +191,9 @@
         "title": "Server: console",
         "rows": [
           { "cmd": "sbp", "does": "List stored backpacks, newest first. active is still packed, used was unpacked in the last 7 days.", "admin": true },
-          { "cmd": "sbp give <player> <id>", "does": "Drop a packed backpack with that id at an online player. Brings back a lost one; a used id is made active again. The id is in the server log.", "admin": true }
+          { "cmd": "sbp lost", "does": "Lost backpacks: every one a POI reset saved, and every Packed backpack placed without its contents, with id, owner, where and what was inside. sbp lost all also shows ones unpacked since. The same list is in <save>/AzraelStorageBackpack/lost.txt.", "admin": true },
+          { "cmd": "sbp items <id>", "does": "What's inside a stored backpack (still packed, or unpacked in the last 7 days).", "admin": true },
+          { "cmd": "sbp give <player> <id>", "does": "Drop a packed backpack with that id at an online player (name or entity id). Brings back a lost one; a used id is made active again. Says why if it fails.", "admin": true }
         ]
       }
     ]

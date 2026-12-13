@@ -64,6 +64,14 @@ const looks: Record<string, ModLook> = {
     accent: "#d4b46a",
     accentInk: "#1a140c",
   },
+  "nanohive-reforged": {
+    mark: "Nanites keep it mended",
+    wash: "#0e1a1c",
+    heroInk: "#e6f7f6",
+    heroMuted: "#a8cbc8",
+    accent: "#4fd1c0",
+    accentInk: "#06120f",
+  },
   stormproof: {
     mark: "Hold the grid",
     wash: "#101820",
@@ -79,6 +87,14 @@ const looks: Record<string, ModLook> = {
     heroMuted: "#3d5c74",
     accent: "#1d4e89",
     accentInk: "#f7fbff",
+  },
+  "wave-survival-reforged": {
+    mark: "Hold out, wave after wave",
+    wash: "#1c1010",
+    heroInk: "#f6eae6",
+    heroMuted: "#d0b2aa",
+    accent: "#e0603e",
+    accentInk: "#1a0904",
   },
   "birthday-reminder": {
     mark: "Don't miss a birthday",
@@ -287,6 +303,22 @@ const looks: Record<string, ModLook> = {
     heroMuted: "#cec5a2",
     accent: "#d6b545",
     accentInk: "#171305",
+  },
+  "boss-aura-calm": {
+    mark: "Bosses without the screen warp",
+    wash: "#1a1220",
+    heroInk: "#f3ecf6",
+    heroMuted: "#c8b6d0",
+    accent: "#b07cd6",
+    accentInk: "#140a1a",
+  },
+  "knuckles-driver-tweaks": {
+    mark: "Two tools, a second job",
+    wash: "#1e1814",
+    heroInk: "#f4eee6",
+    heroMuted: "#cfc0ac",
+    accent: "#c9824a",
+    accentInk: "#170d05",
   },
   "stress-dysentery-fix": {
     mark: "Stress without the stomach bug",
