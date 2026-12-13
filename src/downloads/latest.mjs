@@ -11,7 +11,34 @@ export const NOT_READY = new Set(["rimworld/azrael", "rimworld/living-world"]);
  * @param {any} mod
  */
 export function isPrivateMod(mod) {
-  return mod?.private === true || mod?.hidden === true;
+  return mod?.private === true || mod?.hidden === true || isDeprecatedMod(mod);
+}
+
+/**
+ * A mod.json with `"deprecated": true` was merged into another mod. It is hidden like a private
+ * mod, and when it names `"replacedBy": "<slug>"` (same game) its page and download links
+ * redirect there (see deprecatedRedirects in scripts/collect-mods.mjs).
+ * @param {any} mod
+ */
+export function isDeprecatedMod(mod) {
+  return mod?.deprecated === true;
+}
+
+/**
+ * "game/old-slug" -> "game/new-slug" for a deprecated mod.json that names a replacement, else null.
+ * @param {any} mod
+ */
+export function replacementFor(mod) {
+  if (!isDeprecatedMod(mod) || typeof mod.replacedBy !== "string" || !/^[a-z0-9][a-z0-9-]*$/.test(mod.replacedBy)) return null;
+  if (typeof mod.game !== "string" || typeof mod.slug !== "string" || mod.replacedBy === mod.slug) return null;
+  return { from: `${mod.game}/${mod.slug}`, to: `${mod.game}/${mod.replacedBy}` };
+}
+
+/** The _redirects lines for deprecated mod pages. @param {Record<string, string>} redirects */
+export function pageRedirectLines(redirects) {
+  return Object.entries(redirects)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .flatMap(([from, to]) => [`/${from} /${to}/ 301`, `/${from}/ /${to}/ 301`]);
 }
 
 const MANIFEST_TTL_SECONDS = 300;
