@@ -20,6 +20,7 @@ const { chromium } = require("playwright");
 const icons = {
   "backpack-plus": "grid-3x3",
   "blood-moon-sound": "moon",
+  "boss-aura-calm": "eye-off",
   "craft-from-chests": "package-open",
   craftables: "paintbrush",
   "drag-spread": "grid-2x2-plus",
@@ -29,6 +30,7 @@ const icons = {
   "biome-cough-sound": "wind",
   "k9-death-sound": "dog",
   "keep-backpacks": "backpack",
+  "knuckles-driver-tweaks": "pickaxe",
   "no-ding-sound": "bell-off",
   "quest-disconnect-fix": "unplug",
   "remove-any-entity": "skull",

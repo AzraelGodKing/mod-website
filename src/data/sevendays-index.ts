@@ -40,6 +40,11 @@ const known: Record<string, IndexInfo> = {
     installs: "optional",
     short: "Server posts blood moon alerts to Discord and chat. Players can add custom sounds, a countdown and warnings.",
   },
+  "boss-aura-calm": {
+    category: "Fixes",
+    installs: "server",
+    short: "Bosses stop warping and greying your screen, and their warning sound plays once.",
+  },
   "craft-from-chests": {
     category: "Crafting",
     installs: "client",
@@ -74,6 +79,11 @@ const known: Record<string, IndexInfo> = {
     category: "HUD & sound",
     installs: "optional",
     short: "Wolves, coyotes and zombie dogs honk a bicycle horn when they die and make silly noises when hurt.",
+  },
+  "knuckles-driver-tweaks": {
+    category: "Gameplay",
+    installs: "server",
+    short: "Steel Knuckles butcher fast at 75% yield, and the Impact Driver mines stone and ore.",
   },
   "keep-backpacks": {
     category: "Gameplay",

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Boss Aura Calm (Fixes, Server only, needs PROJECT Z) and Butcher Knuckles and Mining Driver (Gameplay, Server only) are on the 7 Days to Die list with their own colours, preview image, list line and guide. Neither has a Linear label yet.
+- Storage Backpack guide and commands match 1.1.0: backpacks inside a POI are saved before it resets and handed back to whoever placed them, and the command list has `sbp lost` and `sbp items <id>`.
+- RimWorld: NanoHive Reforged (Base) and Wave Survival Reforged (Storyteller) have their own colours, category and list line instead of the default look and the first sentence of their description.
 - Deprecated mods: a `mod.json` with `"deprecated": true` is hidden like a private mod. When it also names `"replacedBy": "<slug>"`, its page (`/game/old-slug`, with or without the slash) 301-redirects to the replacement's page through a generated `public/_redirects`, and `/download/game/old-slug[/version]` 301-redirects to the replacement's newest download. A redirect is only made when the replacement is on the site. Redirects are also kept in `catalog.json` as `redirects`.
 - Azrael Craftables (Crafting, Server only) replaces Craftable Canvas Signs and Craftable Stained Glass on the 7 Days to Die list, with its own colours, preview image, list line and guide. The two old pages and downloads redirect to it once 7d2d_mods `main` marks them deprecated. No Linear label yet.
 - Biome Cough Sound (HUD & sound, Client only) has its own colours, preview image, list line, guide, /cough command list and a settings.txt builder. No Linear label yet.
