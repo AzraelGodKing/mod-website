@@ -1,12 +1,10 @@
 ---
-import "../styles/fonts.css";
-import "../styles/site.css";
-import cormorant600 from "../assets/fonts/cormorant-garamond-latin-600-normal.woff2?url";
-import fraunces from "../assets/fonts/fraunces-latin-opsz-normal.woff2?url";
+import "../styles/app.css";
+import CommandPalette from "../components/vue/CommandPalette.vue";
+import ThemeToggle from "../components/vue/ThemeToggle.vue";
 import outfit from "../assets/fonts/outfit-latin-wght-normal.woff2?url";
 import redHat from "../assets/fonts/red-hat-text-latin-wght-normal.woff2?url";
 import { games } from "../data/games";
-import { gameVars, themeColor } from "../data/themes";
 import { KOFI_URL, SUBDOMAINS } from "../data/links.mjs";
 
 interface Props {
@@ -41,15 +39,27 @@ const fullTitle = title === siteName || title.endsWith(` · ${siteName}`) ? titl
 const canonical = new URL(here === "/" ? "/" : here, Astro.site);
 const imageUrl = image ? new URL(image.src, Astro.site).href : undefined;
 const gameName = games.find((entry) => entry.slug === game)?.name;
-// Preload only the fonts the first screen of this page draws with, so text
-// shows in its own face without waiting on the stylesheet.
-const preloads =
-  game === "sun-haven" ? [fraunces, outfit] : game === "7-days-to-die" ? [] : [cormorant600, redHat];
+// Every page draws its first screen with these two.
+const preloads = [outfit, redHat];
+// Cloudflare Web Analytics: no cookies. Set PUBLIC_CF_BEACON_TOKEN at build to turn it on.
+const beaconToken = import.meta.env.PUBLIC_CF_BEACON_TOKEN;
+const navLinks = [
+  ...games.map((entry) => ({ href: `/${entry.slug}`, label: entry.name, game: entry.slug })),
+  { href: "/requests", label: "Requests", game: undefined },
+];
+const currentFor = (link: { href: string; game?: string }) =>
+  link.game ? (link.game === game ? (here === link.href ? "page" : "true") : undefined) : here === link.href ? "page" : undefined;
 ---
 
-<html lang="en">
+<html lang="en" data-theme="dark">
   <head>
     <meta charset="utf-8" />
+    {!admin && <script is:inline>
+      // Before first paint, so a light-mode visitor never sees a dark flash.
+      try {
+        if (localStorage.getItem("theme") === "light") document.documentElement.dataset.theme = "light";
+      } catch {}
+    </script>}
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" href="/favicon.ico" sizes="32x32" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
@@ -57,7 +67,7 @@ const preloads =
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content={description} />
     <meta name="generator" content={Astro.generator} />
-    <meta name="theme-color" content={themeColor(home || admin ? undefined : game)} />
+    <meta name="theme-color" content="#0a0b0f" />
     {(admin || noindex) && <meta name="robots" content="noindex, nofollow" />}
     <title>{fullTitle}</title>
     {!(admin || noindex) && <link rel="canonical" href={canonical.href} />}
@@ -75,54 +85,113 @@ const preloads =
     {!admin && gameName && <link rel="alternate" type="application/rss+xml" title={`Azrael's Mods: ${gameName} releases`} href={`/${game}/feed.xml`} />}
     {!admin && feed && <link rel="alternate" type="application/rss+xml" title={feed.title} href={feed.href} />}
     {preloads.map((href) => <link rel="preload" href={href} as="font" type="font/woff2" crossorigin />)}
+    {
+      !admin && (
+        <script type="speculationrules" is:inline set:html={JSON.stringify({
+          prefetch: [
+            {
+              where: { and: [{ href_matches: "/*" }, { not: { href_matches: ["/download/*", "/api/*", "/admin", "/admin/*", "/badge/*", "/*.xml", "/*.json"] } }] },
+              eagerness: "moderate",
+            },
+          ],
+        })} />
+      )
+    }
     <slot name="head" />
   </head>
   <body
-    class:list={[game === "rimworld" && "rw-site", (home || admin) && "entry-site", admin && "admin-site"]}
-    style={gameVars(game)}
+    class:list={["min-h-dvh", game === "rimworld" && "rw-site", (home || admin) && "entry-site", admin && "admin-site"]}
+    data-game={home || admin ? undefined : game}
   >
     <a class="skip-link" href="#main">Skip to content</a>
-    <header>
-      <a href="/">Azrael's Mods</a>
-      <nav aria-label="Games">
-        {
-          games.map((entry) => (
-            <a
-              href={`/${entry.slug}`}
-              aria-current={
-                entry.slug === game ? (here === `/${entry.slug}` ? "page" : "true") : undefined
-              }
-            >
-              {entry.name}
-            </a>
-          ))
-        }
-      </nav>
+    <header class="site-header tw">
+      <div class="mx-auto flex max-w-[76rem] flex-wrap items-center gap-x-6 gap-y-2 px-5 py-3">
+        <a href="/" class="flex items-center gap-2.5 font-display text-[1.05rem] font-semibold tracking-tight text-ink no-underline">
+          <img src="/favicon.svg" alt="" width="28" height="28" class="size-7 rounded-md" />
+          <span>Azrael's Mods</span>
+        </a>
+        <nav aria-label="Main" class="order-3 -mx-1 flex w-full gap-1 overflow-x-auto md:order-none md:w-auto">
+          {
+            navLinks.map((link) => (
+              <a
+                href={link.href}
+                aria-current={currentFor(link)}
+                class="nav-link whitespace-nowrap rounded-lg px-3 py-1.5 text-[0.92rem] font-semibold text-ink-soft no-underline transition-colors hover:bg-panel-2 hover:text-ink"
+              >
+                {link.label}
+              </a>
+            ))
+          }
+        </nav>
+        <div class="ml-auto flex items-center gap-2">
+          {!admin && <CommandPalette client:load game={game} />}
+          {/* The admin dashboard has one (dark) look. */}
+          {!admin && <ThemeToggle client:idle />}
+          {
+            !admin && (
+              <a
+                href={KOFI_URL}
+                rel="me"
+                class="hidden items-center rounded-lg bg-brand px-3 py-1.5 text-[0.88rem] font-bold text-brand-ink no-underline transition hover:brightness-110 sm:inline-flex"
+              >
+                Support
+              </a>
+            )
+          }
+        </div>
+      </div>
     </header>
-    <main id="main" tabindex="-1">
+    <main id="main" tabindex="-1" class:list={[home && "is-home"]}>
       <slot />
     </main>
     {
       !admin && (
-        <footer class="site-footer">
-          <nav aria-label="Source code">
-            <span>Source on GitHub:</span>
-            {games.map((entry) => (
-              <a href={entry.repo}>{entry.name}</a>
-            ))}
-          </nav>
-          <nav aria-label="More from Azrael">
-            <span>More:</span>
-            {Object.values(SUBDOMAINS).map((entry) => (
-              <a href={entry.href}>{entry.label}</a>
-            ))}
-          </nav>
-          <p>
-            Found a bug? Use “Report a problem” on any mod page. Want something new? <a href="/requests">Request a mod or feature</a>.
-          </p>
-          <p class="footer-kofi">
-            Enjoying the mods? <a href={KOFI_URL} rel="me">Support me on Ko-fi</a> · <a href="/donors">Supporters</a>
-          </p>
+        <footer class="site-footer tw mt-16 border-t border-line bg-raised text-ink-soft">
+          <div class="mx-auto grid max-w-[76rem] gap-10 px-5 py-12 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">
+            <div class="max-w-xs">
+              <a href="/" class="flex items-center gap-2.5 font-display text-lg font-semibold text-ink no-underline">
+                <img src="/favicon.svg" alt="" width="28" height="28" class="size-7 rounded-md" />
+                Azrael's Mods
+              </a>
+              <p class="mt-3 text-sm leading-relaxed text-muted">
+                Free mods for RimWorld, Sun Haven and 7 Days to Die. Found a bug? Use “Report a problem” on any mod page.
+              </p>
+              <a
+                href={KOFI_URL}
+                rel="me"
+                class="mt-4 inline-flex rounded-lg bg-brand px-3.5 py-2 text-sm font-bold text-brand-ink no-underline transition hover:brightness-110"
+              >
+                Support me on Ko-fi
+              </a>
+            </div>
+            <nav aria-label="Games" class="footer-col">
+              <h2 class="mb-3 text-xs font-bold tracking-[0.14em] text-faint uppercase">Games</h2>
+              <ul class="space-y-2 text-sm">
+                {games.map((entry) => (
+                  <li><a class="no-underline hover:text-ink" href={`/${entry.slug}`}>{entry.name}</a></li>
+                ))}
+                <li><a class="no-underline hover:text-ink" href="/feed.xml">Release feed (RSS)</a></li>
+              </ul>
+            </nav>
+            <nav aria-label="Source code" class="footer-col">
+              <h2 class="mb-3 text-xs font-bold tracking-[0.14em] text-faint uppercase">Source on GitHub</h2>
+              <ul class="space-y-2 text-sm">
+                {games.map((entry) => (
+                  <li><a class="no-underline hover:text-ink" href={entry.repo}>{entry.name}</a></li>
+                ))}
+              </ul>
+            </nav>
+            <nav aria-label="More from Azrael" class="footer-col">
+              <h2 class="mb-3 text-xs font-bold tracking-[0.14em] text-faint uppercase">More</h2>
+              <ul class="space-y-2 text-sm">
+                <li><a class="no-underline hover:text-ink" href="/requests">Request a mod or feature</a></li>
+                <li><a class="no-underline hover:text-ink" href="/donors">Supporters</a></li>
+                {Object.values(SUBDOMAINS).map((entry) => (
+                  <li><a class="no-underline hover:text-ink" href={entry.href}>{entry.label}</a></li>
+                ))}
+              </ul>
+            </nav>
+          </div>
         </footer>
       )
     }
@@ -183,5 +252,13 @@ const preloads =
           .catch(() => {});
       })();
     </script>
+    {beaconToken && (
+      <script
+        is:inline
+        defer
+        src="https://static.cloudflareinsights.com/beacon.min.js"
+        data-cf-beacon={JSON.stringify({ token: beaconToken })}
+      ></script>
+    )}
   </body>
 </html>

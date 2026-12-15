@@ -1,11 +1,12 @@
 ---
 import Base from "../layouts/Base.astro";
-import StoreCounts from "../components/StoreCounts.astro";
 import { games } from "../data/games";
 import { hubInfo } from "../data/hub-index";
 import { mods as allMods, modsForGame, notesFor, previewFor, recentlyUpdated, uploadedOn } from "../data/mods";
 import { indexInfo } from "../data/sevendays-index";
 import { plainText } from "../../scripts/release-notes.mjs";
+import { statsSnapshot } from "../data/stats-snapshot";
+import { formatStat, statValues } from "../data/stat-values.mjs";
 
 const rooms: Record<string, { title: string; line: string }> = {
   rimworld: {
@@ -40,20 +41,6 @@ const structuredData = {
   },
 };
 
-// Every mod, for the search box. Small enough to ship with the page.
-const searchIndex = allMods.map((mod) => {
-  const info = infoFor(mod);
-  return {
-    n: mod.name,
-    g: gameName(mod.game),
-    u: `/${mod.game}/${mod.slug}`,
-    c: info.category,
-    s: info.short,
-    // Words the visitor might type that are not in the name: the slug and the description.
-    k: `${mod.slug} ${mod.description}`.toLowerCase(),
-  };
-});
-
 const recent = recentlyUpdated(6).map((mod) => {
   const notes = notesFor(mod);
   const first = notes?.notes[0];
@@ -65,6 +52,25 @@ const recent = recentlyUpdated(6).map((mod) => {
     note: first ? plainText(first) : infoFor(mod).short,
   };
 });
+
+// Download totals the build already knows; the browser swaps in live numbers.
+const gameTotals = Object.fromEntries(games.map((game) => [game.slug, statValues(statsSnapshot, "game", game.slug)?.total ?? null]));
+const knownTotals = Object.values(gameTotals).filter((value): value is number => typeof value === "number");
+const siteTotal = knownTotals.length ? knownTotals.reduce((sum, value) => sum + value, 0) : null;
+const latest = recent[0]?.updated;
+
+// Up to four mods with pictures per game card.
+const featured = (slug: string) =>
+  modsForGame(slug)
+    .map((mod) => ({ mod, thumb: previewFor(mod)?.thumb }))
+    .filter((entry) => entry.thumb)
+    .slice(0, 4);
+
+const examples = [
+  "How do I set up Zombie and Animal Bait on a server?",
+  "What does Strata conflict with?",
+  "How do I open The Vault?",
+];
 ---
 
 <Base
@@ -73,60 +79,169 @@ const recent = recentlyUpdated(6).map((mod) => {
   home
 >
   <script slot="head" type="application/ld+json" set:html={JSON.stringify(structuredData).replace(/</g, "\\u003c")} />
-  <div class="entry">
-    <section class="entry-hero">
-      <div class="entry-copy">
-        <p class="entry-kicker">The workshop</p>
-        <h1>Azrael's Mods</h1>
-        <p class="entry-lede">
-          Mods for three games. Downloads sit alongside Steam, Thunderstore, and Nexus.
-        </p>
-        <p class="entry-total"><span>{total}</span> mods across three catalogs</p>
-        <div class="entry-search" id="entry-search">
-          <label for="entry-search-input" class="sr-only">Search all mods</label>
-          <input
-            id="entry-search-input"
-            type="search"
-            placeholder="Search every game's mods…  ( / )"
-            autocomplete="off"
-            aria-controls="entry-search-results"
-            aria-describedby="entry-search-count"
-          />
-          <p class="sr-only" id="entry-search-count" role="status" aria-live="polite"></p>
-          <ul class="entry-search-results" id="entry-search-results" hidden></ul>
+  <div class="home tw -mb-16">
+    <section class="relative overflow-hidden border-b border-line">
+      <div aria-hidden="true" class="home-aurora pointer-events-none absolute inset-0"></div>
+      <div class="relative mx-auto grid max-w-[76rem] gap-12 px-6 pt-20 pb-16 lg:grid-cols-[1.35fr_1fr] lg:items-center lg:pt-28 lg:pb-24">
+        <div>
+          <p class="inline-flex items-center gap-2 rounded-full border border-line bg-panel/70 px-3 py-1 text-[0.8rem] font-semibold text-ink-soft">
+            <span class="size-1.5 rounded-full bg-emerald-400"></span>
+            {total} free mods across three games{latest && <> · updated <time datetime={latest.iso}>{latest.label}</time></>}
+          </p>
+          <h1 class="mt-6 font-display text-[clamp(2.4rem,5.6vw,4.1rem)] leading-[1.02] font-bold tracking-[-0.04em] text-ink">
+            Mods for the games you <span class="home-gradient">can't stop playing.</span>
+          </h1>
+          <p class="mt-6 max-w-xl text-lg leading-relaxed text-ink-soft">
+            Free mods for <span data-game="rimworld" class="font-semibold text-game-text">RimWorld</span>, <span data-game="sun-haven" class="font-semibold text-game-text">Sun Haven</span> and <span data-game="7-days-to-die" class="font-semibold text-game-text">7 Days to Die</span>. Direct downloads next to Steam, Thunderstore and Nexus, with guides, changelogs and a helper that answers from the docs.
+          </p>
+          <div class="mt-8 flex flex-wrap gap-3">
+            <a href="#games" class="inline-flex items-center gap-2 rounded-xl bg-ink px-5 py-3 font-semibold text-bg no-underline transition hover:opacity-90">
+              Browse the mods <span aria-hidden="true">→</span>
+            </a>
+            <button type="button" data-ask class="inline-flex items-center gap-2 rounded-xl border border-line bg-panel px-5 py-3 font-semibold text-ink transition hover:border-faint">
+              <span aria-hidden="true" class="text-brand">✦</span> Ask the mods
+            </button>
+          </div>
+        </div>
+        <dl class="grid grid-cols-2 gap-3 self-center">
+          <div class="col-span-2 rounded-2xl border border-line bg-panel/80 p-6 shadow-[var(--shadow)] backdrop-blur">
+            <dt class="text-xs font-bold tracking-[0.14em] text-faint uppercase">Downloads</dt>
+            <dd class="mt-2 font-display text-5xl font-bold tracking-tight text-ink" id="home-total">{formatStat(siteTotal)}</dd>
+            <dd class="mt-1 text-sm text-muted">This site, Thunderstore and Nexus combined</dd>
+          </div>
+          {
+            games.map((game) => (
+              <div class="rounded-2xl border border-line bg-panel/80 p-4 backdrop-blur last:col-span-2 sm:last:col-span-1" data-game={game.slug}>
+                <dt class="text-sm font-semibold text-ink-soft">{game.name}</dt>
+                <dd class="mt-1 flex items-baseline gap-1.5">
+                  <span class="font-display text-2xl font-bold text-game-text">{modsForGame(game.slug).length}</span>
+                  <span class="text-sm text-muted">mods</span>
+                </dd>
+              </div>
+            ))
+          }
+          <div class="hidden rounded-2xl border border-dashed border-line p-4 sm:block">
+            <dt class="text-sm font-semibold text-ink-soft">Open source</dt>
+            <dd class="mt-1 text-sm text-muted">Every mod is on GitHub</dd>
+          </div>
+        </dl>
+      </div>
+    </section>
+
+    <section id="games" class="mx-auto max-w-[76rem] scroll-mt-24 px-6 py-20" aria-labelledby="games-title">
+      <div class="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p class="text-sm font-bold tracking-[0.14em] text-brand uppercase">Catalogs</p>
+          <h2 id="games-title" class="mt-2 font-display text-3xl font-bold tracking-tight text-ink sm:text-4xl">Pick a game</h2>
+        </div>
+        <p class="max-w-md text-ink-soft">Each catalog has filters, install notes and one-click downloads. 7 Days to Die servers can grab a single zip for the server and one for players.</p>
+      </div>
+      <div class="mt-10 grid gap-5 lg:grid-cols-3">
+        {
+          games.map((game) => {
+            const room = rooms[game.slug];
+            const mods = modsForGame(game.slug);
+            return (
+              <article data-game={game.slug} class="game-card group relative flex flex-col overflow-hidden rounded-2xl border border-line bg-panel shadow-[var(--shadow)] transition hover:-translate-y-0.5 hover:border-[color-mix(in_oklab,var(--game)_45%,var(--line))]">
+                <div aria-hidden="true" class="h-1 bg-game"></div>
+                <div class="flex flex-1 flex-col p-6">
+                  <p class="text-sm font-bold tracking-[0.12em] text-game-text uppercase">{game.name}</p>
+                  <h3 class="mt-2 font-display text-2xl font-bold tracking-tight text-ink">{room?.title ?? game.name}</h3>
+                  <p class="mt-2 text-[0.95rem] leading-relaxed text-ink-soft">{room?.line}</p>
+                  <ul class="mt-5 grid grid-cols-4 gap-2" aria-label={`Some ${game.name} mods`}>
+                    {featured(game.slug).map(({ mod, thumb }) => (
+                      <li>
+                        <a href={`/${game.slug}/${mod.slug}`} title={mod.name} class="block overflow-hidden rounded-lg border border-line">
+                          <img src={thumb} alt={mod.name} width="96" height="60" loading="lazy" decoding="async" class="aspect-[8/5] w-full object-cover transition group-hover:scale-[1.02]" />
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                  <div class="mt-6 flex items-end justify-between gap-4 border-t border-line pt-5">
+                    <dl class="flex gap-6" data-stat-scope="game" data-stat-key={game.slug}>
+                      <div>
+                        <dt class="text-xs text-faint">Mods</dt>
+                        <dd class="font-display text-xl font-bold text-ink">{mods.length}</dd>
+                      </div>
+                      <div>
+                        <dt class="text-xs text-faint">Downloads</dt>
+                        <dd class="font-display text-xl font-bold text-ink" data-field="total">{formatStat(gameTotals[game.slug])}</dd>
+                      </div>
+                    </dl>
+                    <a href={`/${game.slug}`} class="inline-flex items-center gap-1.5 rounded-lg bg-game px-3.5 py-2 text-sm font-bold text-game-ink no-underline transition hover:brightness-110">
+                      Open catalog <span aria-hidden="true">→</span>
+                    </a>
+                  </div>
+                </div>
+              </article>
+            );
+          })
+        }
+      </div>
+    </section>
+
+    <section class="border-y border-line bg-raised" aria-labelledby="ask-title">
+      <div class="mx-auto grid max-w-[76rem] gap-10 px-6 py-20 lg:grid-cols-2 lg:items-center">
+        <div>
+          <p class="text-sm font-bold tracking-[0.14em] text-brand uppercase">New</p>
+          <h2 id="ask-title" class="mt-2 font-display text-3xl font-bold tracking-tight text-ink sm:text-4xl">Ask the mods</h2>
+          <p class="mt-4 max-w-lg text-lg leading-relaxed text-ink-soft">
+            Stuck on a setting, a command or a compatibility question? Ask in plain words. The answer comes only from the mod guides, FAQs and changelogs on this site, with links to the page it used.
+          </p>
+          <ul class="mt-6 space-y-2 text-ink-soft">
+            <li class="flex gap-2"><span aria-hidden="true" class="text-brand">✓</span> Works from any page: press <kbd class="rounded border border-line bg-panel-2 px-1.5 text-sm">Ctrl K</kbd></li>
+            <li class="flex gap-2"><span aria-hidden="true" class="text-brand">✓</span> On a mod page it answers about that mod first</li>
+            <li class="flex gap-2"><span aria-hidden="true" class="text-brand">✓</span> No account, no tracking</li>
+          </ul>
+        </div>
+        <div class="rounded-2xl border border-line bg-panel p-3 shadow-[var(--shadow)]">
+          <button type="button" data-ask class="flex w-full items-center gap-3 rounded-xl border border-line bg-raised px-4 py-4 text-left text-muted transition hover:border-faint">
+            <span aria-hidden="true" class="text-brand">✦</span>
+            <span>Ask anything about the mods…</span>
+          </button>
+          <p class="px-2 pt-4 pb-2 text-xs font-bold tracking-[0.14em] text-faint uppercase">Try</p>
+          <ul class="space-y-1">
+            {examples.map((example) => (
+              <li>
+                <button type="button" data-ask={example} class="w-full rounded-lg px-3 py-2.5 text-left text-[0.95rem] text-ink-soft transition hover:bg-panel-2 hover:text-ink">
+                  “{example}”
+                </button>
+              </li>
+            ))}
+          </ul>
         </div>
       </div>
-      <nav class="entry-ledger" aria-label="Catalogs">
-        {
-          games.map((game) => (
-            <a href={`/${game.slug}`}>
-              <span>{game.name}</span>
-              <span>{modsForGame(game.slug).length}</span>
-            </a>
-          ))
-        }
-      </nav>
     </section>
-    <div class="entry-rule" aria-hidden="true"></div>
+
     {
       recent.length > 0 && (
-        <section class="entry-recent" aria-labelledby="entry-recent-title">
-          <div class="entry-recent-head">
-            <h2 id="entry-recent-title">Recently updated</h2>
-            <a href="/feed.xml" class="entry-feed">RSS feed</a>
+        <section class="mx-auto max-w-[76rem] px-6 py-20" aria-labelledby="recent-title">
+          <div class="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <p class="text-sm font-bold tracking-[0.14em] text-brand uppercase">Changelog</p>
+              <h2 id="recent-title" class="mt-2 font-display text-3xl font-bold tracking-tight text-ink sm:text-4xl">Recently updated</h2>
+            </div>
+            <a href="/feed.xml" class="text-sm font-semibold text-ink-soft hover:text-ink">RSS feed →</a>
           </div>
-          <ol>
+          <ol class="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {recent.map((entry) => (
-              <li>
-                <a href={`/${entry.mod.game}/${entry.mod.slug}#changelog`}>
-                  {entry.thumb ? <img src={entry.thumb} alt="" width="60" height="38" loading="lazy" decoding="async" /> : <span class="entry-recent-tile" aria-hidden="true">{entry.mod.name.charAt(0)}</span>}
-                  <span class="entry-recent-text">
-                    <span class="entry-recent-meta">
+              <li data-game={entry.mod.game}>
+                <a
+                  href={`/${entry.mod.game}/${entry.mod.slug}#changelog`}
+                  class="flex h-full gap-4 rounded-2xl border border-line bg-panel p-4 no-underline transition hover:border-faint"
+                >
+                  {entry.thumb ? (
+                    <img src={entry.thumb} alt="" width="88" height="56" loading="lazy" decoding="async" class="h-14 w-[88px] shrink-0 rounded-lg object-cover" />
+                  ) : (
+                    <span aria-hidden="true" class="grid h-14 w-[88px] shrink-0 place-items-center rounded-lg bg-panel-2 font-display text-xl font-bold text-muted">{entry.mod.name.charAt(0)}</span>
+                  )}
+                  <span class="min-w-0">
+                    <span class="block text-xs font-semibold text-game-text">
                       {entry.game} · v{entry.mod.version}
                       {entry.updated && <> · <time datetime={entry.updated.iso}>{entry.updated.label}</time></>}
                     </span>
-                    <strong>{entry.mod.name}</strong>
-                    <span class="entry-recent-note">{entry.note}</span>
+                    <strong class="mt-0.5 block font-display text-[1.05rem] font-semibold text-ink">{entry.mod.name}</strong>
+                    <span class="mt-1 line-clamp-2 block text-sm text-muted">{entry.note}</span>
                   </span>
                 </a>
               </li>
@@ -135,145 +250,21 @@ const recent = recentlyUpdated(6).map((mod) => {
         </section>
       )
     }
-    <div class="entry-doors">
-      {
-        games.map((game) => {
-          const room = rooms[game.slug];
-          const mods = modsForGame(game.slug);
-          return (
-            <article class={`door door-${game.slug}`} id={game.slug}>
-              <a class="door-face" href={`/${game.slug}`}>
-                <p class="door-kicker">{game.name}</p>
-                <h2>
-                  {game.slug === "sun-haven" ? (
-                    <>
-                      A little <em>brighter.</em>
-                    </>
-                  ) : (
-                    room?.title ?? game.name
-                  )}
-                </h2>
-                <p>{room?.line}</p>
-                <span class="door-count">
-                  <span>{mods.length}</span>
-                  mods
-                </span>
-                <StoreCounts game={game.slug} variant="room" />
-                <span class="door-go">Open the catalog</span>
-              </a>
-              <nav class="door-index" aria-label={`${game.name} mods`}>
-                {mods.map((mod) => (
-                  <a href={`/${game.slug}/${mod.slug}`}>{mod.name}</a>
-                ))}
-              </nav>
-            </article>
-          );
-        })
-      }
-    </div>
-    <p class="entry-close">Each catalog opens the mod page, the download, and the workshop links.</p>
   </div>
-  <script is:inline type="application/json" id="entry-search-index" set:html={JSON.stringify(searchIndex).replace(/</g, "\\u003c")} />
-  <script is:inline>
-    (() => {
-      const input = document.getElementById("entry-search-input");
-      const list = document.getElementById("entry-search-results");
-      const count = document.getElementById("entry-search-count");
-      const data = JSON.parse(document.getElementById("entry-search-index")?.textContent || "[]");
-      if (!input || !list) return;
-      const score = (mod, words) => {
-        let total = 0;
-        const name = mod.n.toLowerCase();
-        for (const word of words) {
-          if (name.startsWith(word)) total += 6;
-          else if (name.includes(word)) total += 4;
-          else if (mod.c.toLowerCase().includes(word) || mod.g.toLowerCase().includes(word)) total += 2;
-          else if (mod.k.includes(word)) total += 1;
-          else return 0;
-        }
-        return total;
-      };
-      let active = -1;
-      const items = () => [...list.querySelectorAll("a")];
-      const highlight = (index) => {
-        const links = items();
-        active = links.length ? (index + links.length) % links.length : -1;
-        links.forEach((link, at) => link.setAttribute("aria-current", at === active ? "true" : "false"));
-        links[active]?.scrollIntoView({ block: "nearest" });
-      };
-      const render = () => {
-        const words = input.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
-        active = -1;
-        if (words.length === 0) {
-          list.hidden = true;
-          list.replaceChildren();
-          count.textContent = "";
-          return;
-        }
-        const hits = data
-          .map((mod) => ({ mod, score: score(mod, words) }))
-          .filter((hit) => hit.score > 0)
-          .sort((a, b) => b.score - a.score || a.mod.n.localeCompare(b.mod.n))
-          .slice(0, 8);
-        list.hidden = false;
-        count.textContent = hits.length ? `${hits.length} mods found` : "No mods found";
-        if (hits.length === 0) {
-          const empty = document.createElement("li");
-          empty.className = "entry-search-empty";
-          empty.textContent = "No mods match. Try another word.";
-          list.replaceChildren(empty);
-          return;
-        }
-        list.replaceChildren(
-          ...hits.map(({ mod }) => {
-            const li = document.createElement("li");
-            const a = document.createElement("a");
-            a.href = mod.u;
-            const meta = document.createElement("span");
-            meta.className = "entry-search-meta";
-            meta.textContent = `${mod.g} · ${mod.c}`;
-            const name = document.createElement("strong");
-            name.textContent = mod.n;
-            const short = document.createElement("span");
-            short.className = "entry-search-short";
-            short.textContent = mod.s;
-            a.append(meta, name, short);
-            li.append(a);
-            return li;
-          }),
-        );
-      };
-      input.addEventListener("input", render);
-      input.addEventListener("keydown", (event) => {
-        if (event.key === "ArrowDown") {
-          event.preventDefault();
-          highlight(active + 1);
-        } else if (event.key === "ArrowUp") {
-          event.preventDefault();
-          highlight(active - 1);
-        } else if (event.key === "Enter") {
-          const link = items()[active] ?? items()[0];
-          if (link) {
-            event.preventDefault();
-            location.href = link.href;
-          }
-        } else if (event.key === "Escape") {
-          input.value = "";
-          render();
-        }
+  <script>
+    // "Ask the mods" buttons open the quick search in ask mode (CommandPalette.vue).
+    for (const button of document.querySelectorAll<HTMLElement>("[data-ask]")) {
+      button.addEventListener("click", () => {
+        const query = button.dataset.ask || "";
+        document.dispatchEvent(new CustomEvent("palette:open", { detail: { mode: "ask", query, autoAsk: Boolean(query) } }));
       });
-      document.addEventListener("keydown", (event) => {
-        if (event.key !== "/" || event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return;
-        event.preventDefault();
-        input.focus();
-      });
-      // /?q=words opens with that search, for links from the 404 page and search engines.
-      const query = new URLSearchParams(location.search).get("q");
-      if (query) {
-        input.value = query;
-        render();
-        input.focus();
-      }
-    })();
+    }
+    // Live download totals: the game cards update themselves; the big number adds them up.
+    document.addEventListener("stats:loaded", (event) => {
+      const games = (event as CustomEvent).detail?.games ?? {};
+      const totals = Object.values(games).map((game: any) => game?.total).filter((value): value is number => typeof value === "number");
+      const cell = document.getElementById("home-total");
+      if (cell && totals.length) cell.textContent = totals.reduce((sum, value) => sum + value, 0).toLocaleString("en-US");
+    });
   </script>
 </Base>

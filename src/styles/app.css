@@ -1,0 +1,493 @@
+/* The site's one stylesheet entry.
+   Layers, lowest to highest: Tailwind's theme, the older page styles (site.css),
+   the design-system layer below, then Tailwind utilities, so a utility class
+   on new markup always wins over an older rule. */
+@layer theme, legacy, revamp, utilities;
+
+@import "tailwindcss/theme.css" layer(theme);
+@import "./fonts.css" layer(legacy);
+@import "./site.css" layer(legacy);
+@import "tailwindcss/utilities.css" layer(utilities);
+
+@custom-variant light (&:where([data-theme="light"], [data-theme="light"] *));
+
+@theme inline {
+  --font-sans: "Red Hat Text", ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+  --font-display: Outfit, ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+  --color-bg: var(--bg);
+  --color-raised: var(--raised);
+  --color-panel: var(--panel);
+  --color-panel-2: var(--panel-2);
+  --color-line: var(--line);
+  --color-line-soft: var(--line-soft);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-muted: var(--muted);
+  --color-faint: var(--faint);
+  --color-brand: var(--brand);
+  --color-brand-ink: var(--brand-ink);
+  --color-game: var(--game);
+  --color-game-ink: var(--game-ink);
+  --color-game-text: var(--game-text);
+}
+
+/* ---- Design tokens ----------------------------------------------------- */
+:root {
+  color-scheme: dark;
+  --font-body: "Red Hat Text", ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+  --font-display: Outfit, ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+
+  --bg: #0a0b0f;
+  --raised: #0f1116;
+  --panel: #13161d;
+  --panel-2: #191d26;
+  --line: #262b36;
+  --line-soft: #1b1f28;
+  --ink: #eceef3;
+  --ink-soft: #c4c9d4;
+  --muted: #949bab;
+  --faint: #7b8292;
+  --shadow: 0 1px 0 rgb(255 255 255 / 0.03) inset, 0 12px 32px -12px rgb(0 0 0 / 0.6);
+
+  --brand: #9d8cff;
+  --brand-ink: #0c0a1a;
+  --pill-server: #8fb7e0;
+  --pill-client: #9ccf7c;
+  --pill-optional: #c9a4e8;
+
+  /* Each game section sets these; the home page and shared pages use the brand. */
+  --game: var(--brand);
+  --game-ink: var(--brand-ink);
+}
+
+/* Derived from --game, so they are declared again wherever --game changes. */
+:root,
+[data-game] {
+  /* Accent for small text: lighter than the accent so it reads on the dark panels. */
+  --game-text: color-mix(in oklab, var(--game) 78%, white);
+  --glow: color-mix(in oklab, var(--game) 22%, transparent);
+}
+[data-theme="light"],
+[data-theme="light"] [data-game] {
+  --game-text: color-mix(in oklab, var(--game) 80%, black);
+  --glow: color-mix(in oklab, var(--game) 14%, transparent);
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f6f7f9;
+  --raised: #ffffff;
+  --panel: #ffffff;
+  --panel-2: #f0f2f5;
+  --line: #dfe2e8;
+  --line-soft: #eceef2;
+  --ink: #12141a;
+  --ink-soft: #343a46;
+  --muted: #555d6c;
+  --faint: #6b7280;
+  --shadow: 0 1px 2px rgb(16 24 40 / 0.05), 0 12px 32px -16px rgb(16 24 40 / 0.18);
+  --brand: #5b45e0;
+  --brand-ink: #ffffff;
+  --pill-server: #1f5f9e;
+  --pill-client: #2f6f1f;
+  --pill-optional: #7a3fb0;
+}
+
+[data-game="rimworld"] {
+  --game: #e0b263;
+  --game-ink: #1a1307;
+}
+[data-game="sun-haven"] {
+  --game: #4fd18b;
+  --game-ink: #06190e;
+}
+[data-game="7-days-to-die"] {
+  --game: #ff7a45;
+  --game-ink: #1d0b03;
+}
+[data-theme="light"] [data-game="rimworld"] {
+  --game: #9a6a14;
+  --game-ink: #ffffff;
+}
+[data-theme="light"] [data-game="sun-haven"] {
+  --game: #177a45;
+  --game-ink: #ffffff;
+}
+[data-theme="light"] [data-game="7-days-to-die"] {
+  --game: #c2410c;
+  --game-ink: #ffffff;
+}
+
+/* Cross-page fades, with no script (browsers without support just navigate). */
+@view-transition {
+  navigation: auto;
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 180ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
+/* ---- Design-system layer: maps the older page styles onto the tokens ---- */
+@layer revamp {
+  /* Tailwind's full reset (preflight) would undo the older page styles, so the
+     new parts of the site get a small reset of their own. */
+  :where(.tw) :where(ul, ol) {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  :where(.tw) :where(p, h1, h2, h3, h4, dl, dd, figure, blockquote) {
+    margin: 0;
+  }
+  :where(.tw) :where(button) {
+    font: inherit;
+    color: inherit;
+    background: none;
+    border: 0 solid;
+    padding: 0;
+    cursor: pointer;
+  }
+  :where(.tw) :where(input, select, textarea) {
+    font: inherit;
+    color: inherit;
+    border: 0 solid;
+    border-radius: 0;
+    background: transparent;
+  }
+  :where(.tw) :where(input:focus-visible) {
+    outline: none;
+  }
+  :where(.tw) :where(img, svg) {
+    display: block;
+  }
+  :where(.tw) :where(img) {
+    max-width: 100%;
+  }
+  :where(.tw) :where(a) {
+    color: inherit;
+  }
+  :where(.tw) *,
+  :where(.tw) ::before,
+  :where(.tw) ::after {
+    box-sizing: border-box;
+  }
+
+  body {
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  main {
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  body.entry-site main,
+  main.is-home {
+    max-width: none;
+    padding: 0;
+  }
+
+  html {
+    background: var(--bg);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    --paper: var(--bg);
+    --card: var(--panel);
+    --rule: var(--line);
+    --link: var(--game-text);
+    --bar: var(--raised);
+    --bar-ink: var(--ink);
+    --bar-mark: var(--game);
+    --muted: var(--muted);
+    --font: var(--font-body);
+    --radius: 10px;
+    --accent: var(--game);
+    --accent-ink: var(--game-ink);
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-body);
+    font-feature-settings: "kern", "liga", "calt";
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    letter-spacing: -0.015em;
+  }
+
+  ::selection {
+    background: color-mix(in oklab, var(--game) 35%, transparent);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--game);
+    outline-offset: 2px;
+  }
+
+  main {
+    max-width: 76rem;
+  }
+
+  /* Game lists, the home page and every mod page share these. */
+  .zd-hub,
+  .zd-hub.ml-rimworld,
+  .zd-hub.ml-sunhaven {
+    --ml-page:
+      radial-gradient(900px 380px at 80% -10%, var(--glow), transparent 65%),
+      var(--bg);
+    --ml-ink: var(--ink);
+    --ml-soft: var(--ink-soft);
+    --ml-desc: var(--muted);
+    --ml-muted: var(--muted);
+    --ml-faint: var(--faint);
+    --ml-line: var(--line);
+    --ml-line-soft: var(--line-soft);
+    --ml-field: var(--raised);
+    --ml-panel: var(--panel);
+    --ml-head: var(--panel-2);
+    --ml-hover: color-mix(in oklab, var(--game) 6%, var(--panel));
+    --ml-hot: var(--game);
+    --ml-hot-2: color-mix(in oklab, var(--game) 85%, white);
+    --ml-hot-ink: var(--game-ink);
+    --ml-strip: linear-gradient(90deg, transparent, color-mix(in oklab, var(--game) 60%, transparent), transparent);
+    --ml-font: var(--font-body);
+    --ml-display: var(--font-display);
+    --ml-case: none;
+    --ml-radius: 12px;
+    font-family: var(--font-body);
+  }
+
+  .zd-hub .zd-hero,
+  .ml-sunhaven .zd-hero {
+    max-width: 46rem;
+    background: none;
+  }
+
+  .zd-hub .zd-hero h1,
+  .ml-rimworld .zd-hero h1,
+  .ml-sunhaven .zd-hero h1 {
+    font-family: var(--font-display);
+    font-size: clamp(2.4rem, 5.5vw, 3.75rem);
+    font-weight: 700;
+    letter-spacing: -0.035em;
+    line-height: 1.02;
+    text-transform: none;
+  }
+
+  .ml-sunhaven .zd-hero h1 em {
+    color: var(--game-text);
+    font-style: normal;
+    font-weight: inherit;
+  }
+
+  .zd-hub .zd-kicker,
+  .ml-sunhaven .zd-kicker {
+    color: var(--game-text);
+  }
+
+  .ml-sunhaven .zd-hero p {
+    color: var(--ink-soft);
+  }
+
+  .zd-hub .zd-name strong,
+  .ml-rimworld .zd-name strong,
+  .ml-sunhaven .zd-name strong {
+    font-family: var(--font-display);
+    font-size: 1.08rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    text-transform: none;
+  }
+
+  .zd-hub .zd-list {
+    overflow: hidden;
+    border-radius: var(--ml-radius);
+    box-shadow: var(--shadow);
+  }
+
+  .zd-hub .zd-head {
+    border-radius: 0;
+  }
+
+  .zd-hub .zd-chip,
+  .zd-hub .zd-search,
+  .zd-hub .zd-sort {
+    border-radius: 999px;
+  }
+
+  .zd-hub .zd-search,
+  .zd-hub .zd-sort {
+    border-radius: 10px;
+  }
+
+  .zd-hub .zd-hazard {
+    background: var(--ml-strip);
+    height: 1px;
+  }
+
+  /* "Installs on" pills. */
+  .zd-side.is-server,
+  .zd-details .zd-side.is-server {
+    color: var(--pill-server);
+  }
+  .zd-side.is-client,
+  .zd-details .zd-side.is-client {
+    color: var(--pill-client);
+  }
+  .zd-side.is-optional,
+  .zd-details .zd-side.is-optional {
+    color: var(--pill-optional);
+  }
+  .zd-details .zd-side.is-both {
+    color: var(--game-text);
+  }
+
+  .guide-page .rw-hero {
+    background: transparent;
+  }
+
+  /* Every page section sits on the site background. */
+  body.rw-site,
+  body.entry-site,
+  .rw-hub,
+  .sh-hub {
+    background: var(--bg);
+    color: var(--ink);
+  }
+
+  /* Mod pages: one calm background, the mod's own colour as the accent. */
+  .guide-page {
+    --wash: var(--bg);
+    --hero-ink: var(--ink);
+    --hero-muted: var(--ink-soft);
+    --card: var(--panel);
+    --accent-text: color-mix(in oklab, var(--accent) 60%, var(--ink));
+    background:
+      radial-gradient(900px 420px at 90% -10%, color-mix(in oklab, var(--accent) 20%, transparent), transparent 62%),
+      var(--bg);
+    color: var(--ink);
+    font-family: var(--font-body);
+  }
+
+  .guide-page h1,
+  .guide-page .rw-section > h2,
+  .guide-page .rw-feature h3,
+  .guide-page .rw-faq h3,
+  .guide-page .report h2,
+  .guide-page .zd-config h2 {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
+    text-transform: none;
+  }
+
+  .guide-page h1 {
+    font-size: clamp(2.4rem, 5.5vw, 3.6rem);
+    font-weight: 700;
+    letter-spacing: -0.035em;
+    line-height: 1.02;
+  }
+
+  .guide-page .rw-kicker,
+  .guide-page .rw-kicker a,
+  .guide-page .rw-tagline,
+  .guide-page .rw-feature-tag {
+    color: var(--accent-text);
+  }
+
+  .guide-page .rw-tabs button,
+  .guide-page .rw-pills span,
+  .guide-page .rw-feature,
+  .guide-page .rw-stats,
+  .guide-page .rw-faq article,
+  .guide-page .rw-actions a,
+  .guide-page .rw-actions .rw-report {
+    border-radius: 10px;
+  }
+
+  .guide-page .rw-feature,
+  .guide-page .rw-faq article,
+  .guide-page .rw-stats {
+    background: var(--panel);
+    border-color: var(--line);
+    box-shadow: var(--shadow);
+  }
+
+  .guide-page .rw-actions .rw-report {
+    margin-left: 0;
+  }
+  .guide-page .rw-actions .rw-ask {
+    color: var(--accent-text);
+  }
+
+  .guide-page .rw-actions a,
+  .guide-page .rw-actions .rw-report {
+    text-transform: none;
+    letter-spacing: 0;
+    font-size: 0.95rem;
+  }
+}
+
+/* ---- Site shell (header, footer) --------------------------------------- */
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  background: color-mix(in oklab, var(--bg) 78%, transparent);
+  backdrop-filter: saturate(1.4) blur(14px);
+  -webkit-backdrop-filter: saturate(1.4) blur(14px);
+  border-bottom: 1px solid color-mix(in oklab, var(--line) 70%, transparent);
+}
+
+.nav-link[aria-current] {
+  color: var(--ink);
+  background: color-mix(in oklab, var(--game) 14%, transparent);
+  box-shadow: inset 0 -2px 0 var(--game);
+}
+
+/* ---- Home ---------------------------------------------------------------- */
+.home-aurora {
+  background:
+    radial-gradient(600px 320px at 12% 10%, color-mix(in oklab, #ff7a45 16%, transparent), transparent 70%),
+    radial-gradient(640px 360px at 55% -10%, color-mix(in oklab, var(--brand) 22%, transparent), transparent 70%),
+    radial-gradient(560px 320px at 95% 30%, color-mix(in oklab, #4fd18b 12%, transparent), transparent 70%);
+  mask-image: linear-gradient(to bottom, black 55%, transparent);
+}
+
+.home-aurora::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(to right, color-mix(in oklab, var(--ink) 5%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in oklab, var(--ink) 5%, transparent) 1px, transparent 1px);
+  background-size: 56px 56px;
+  mask-image: radial-gradient(ellipse at 50% 0%, black 30%, transparent 75%);
+}
+
+.home-gradient {
+  background: linear-gradient(100deg, #ffb37a, var(--brand) 55%, #6fe0a6);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+[data-theme="light"] .home-gradient {
+  background-image: linear-gradient(100deg, #c2410c, var(--brand) 55%, #177a45);
+}
+
+.home a:visited {
+  color: inherit;
+}

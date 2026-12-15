@@ -1,17 +1,17 @@
 :root {
-  --paper: #f6f1e8;
-  --ink: #1c1915;
+  --paper: var(--ink);
+  --ink: var(--panel-2);
   --muted: #5c5348;
   --link: #6b3a1f;
-  --bar: #1c1915;
-  --bar-ink: #f6f1e8;
-  --bar-mark: #e2b15a;
+  --bar: var(--panel-2);
+  --bar-ink: var(--ink);
+  --bar-mark: var(--game-text);
   --rule: #d9d0c3;
   --card: #fffaf3;
   --accent: #6b3a1f;
   --accent-ink: #fffaf3;
   --radius: 2px;
-  --font: Georgia, "Iowan Old Style", Palatino, serif;
+  --font: var(--font-body);
   --wash: var(--card);
   --hero-ink: var(--ink);
   --hero-muted: var(--muted);
@@ -25,43 +25,6 @@ body {
   background: var(--paper);
 }
 
-body > header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.75rem 1.75rem;
-  padding: 1rem 1.5rem;
-  background: var(--bar);
-  color: var(--bar-ink);
-  border-bottom: 1px solid var(--rule);
-}
-
-body > header > a,
-body > header > a:visited {
-  color: var(--bar-ink);
-  font-weight: 700;
-  text-decoration: none;
-}
-
-body > header nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem 1.25rem;
-}
-
-body > header nav a,
-body > header nav a:visited {
-  color: var(--bar-ink);
-  font-weight: 700;
-  text-decoration: none;
-}
-
-body > header nav a[aria-current],
-body > header nav a[aria-current]:visited {
-  color: var(--bar-mark);
-  border-bottom: 2px solid var(--bar-mark);
-}
-
 .skip-link {
   position: absolute;
   top: 0.5rem;
@@ -69,7 +32,7 @@ body > header nav a[aria-current]:visited {
   z-index: 100;
   padding: 0.5rem 0.9rem;
   background: var(--bar-mark);
-  color: #1c1915;
+  color: var(--panel-2);
   font-weight: 700;
   transform: translateY(-200%);
 }
@@ -80,44 +43,6 @@ body > header nav a[aria-current]:visited {
 
 main:focus {
   outline: none;
-}
-
-.site-footer {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 0.5rem 2rem;
-  padding: 1.25rem 1.5rem 1.75rem;
-  background: var(--bar);
-  color: var(--bar-ink);
-  font-size: 0.9rem;
-}
-
-.site-footer a,
-.site-footer a:visited {
-  color: var(--bar-mark);
-}
-
-.site-footer nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem 1rem;
-}
-
-.site-footer p {
-  margin: 0;
-}
-
-body.rw-site .site-footer,
-body.entry-site .site-footer {
-  background: transparent;
-  border-top: 1px solid #2d251f;
-  color: #b9ab98;
-}
-
-body.rw-site .site-footer a,
-body.entry-site .site-footer a {
-  color: #e8c98a;
 }
 
 main {
@@ -314,10 +239,10 @@ button:focus-visible {
   padding: 0 0 3rem;
   background:
     radial-gradient(1100px 480px at 6% -12%, color-mix(in srgb, #8b1a2b 32%, transparent), transparent 58%),
-    radial-gradient(900px 420px at 94% 0%, color-mix(in srgb, #c9a15b 16%, transparent), transparent 52%),
-    #110e0c;
-  color: #f4ece1;
-  font-family: "Red Hat Text", "Segoe UI", sans-serif;
+    radial-gradient(900px 420px at 94% 0%, color-mix(in srgb, var(--game-text) 16%, transparent), transparent 52%),
+    var(--bg);
+  color: var(--ink);
+  font-family: var(--font-body);
   font-weight: 400;
   line-height: 1.6;
 }
@@ -331,8 +256,8 @@ button:focus-visible {
 .rw-hero {
   position: relative;
   padding: 3.5rem 0 2.5rem;
-  background: #181310;
-  border-bottom: 1px solid #2d251f;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
   overflow: hidden;
 }
 
@@ -343,7 +268,7 @@ button:focus-visible {
   bottom: 0;
   left: 0;
   height: 1px;
-  background: linear-gradient(90deg, transparent, #c9a15b, transparent);
+  background: linear-gradient(90deg, transparent, var(--game-text), transparent);
 }
 
 .rw-hero-layout {
@@ -354,7 +279,7 @@ button:focus-visible {
 
 .rw-kicker {
   margin: 0 0 0.75rem;
-  color: #c9a15b;
+  color: var(--game-text);
   font-size: 0.7rem;
   font-weight: 700;
   letter-spacing: 0.28em;
@@ -364,7 +289,7 @@ button:focus-visible {
 .rw-hero h1 {
   max-width: 16ch;
   margin: 0 0 0.75rem;
-  font-family: "Cormorant Garamond", Palatino, serif;
+  font-family: var(--font-display);
   font-size: clamp(2.5rem, 6vw, 4.2rem);
   font-weight: 600;
   letter-spacing: -0.02em;
@@ -374,7 +299,7 @@ button:focus-visible {
 .rw-tagline {
   max-width: 46ch;
   margin: 0 0 0.5rem;
-  color: #e8c98a;
+  color: var(--game-text);
   font-size: 1.1rem;
   font-weight: 600;
 }
@@ -382,19 +307,19 @@ button:focus-visible {
 .rw-intro {
   max-width: 54ch;
   margin: 0;
-  color: #a89882;
+  color: var(--muted);
 }
 
 .rw-stats {
-  background: color-mix(in srgb, #1c1612 92%, transparent);
-  border: 1px solid #3d3229;
+  background: color-mix(in srgb, var(--panel-2) 92%, transparent);
+  border: 1px solid var(--line);
   padding: 1.1rem 1.1rem 0.9rem;
 }
 
 .rw-stat-label {
   display: block;
   margin-bottom: 0.25rem;
-  color: #a89882;
+  color: var(--muted);
   font-size: 0.65rem;
   font-weight: 700;
   letter-spacing: 0.16em;
@@ -408,27 +333,9 @@ button:focus-visible {
 }
 
 body.rw-site {
-  background: #110e0c;
-  color: #f4ece1;
-  font-family: "Red Hat Text", "Segoe UI", sans-serif;
-}
-
-body.rw-site > header {
-  background: #181310;
-  color: #f4ece1;
-  border-bottom-color: #2d251f;
-  font-family: "Red Hat Text", "Segoe UI", sans-serif;
-}
-
-body.rw-site > header > a {
-  font-family: "Cormorant Garamond", Palatino, serif;
-  font-size: 1.45rem;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-}
-
-body.rw-site > header nav a[aria-current] {
-  border-bottom-color: #c9a15b;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-body);
 }
 
 .rw-kicker a,
@@ -438,14 +345,14 @@ body.rw-site > header nav a[aria-current] {
 }
 
 .rw-kicker a:hover {
-  color: #e8c98a;
+  color: var(--game-text);
 }
 
 .rw-poster {
   margin: 1.75rem 0 0;
   overflow: hidden;
-  border: 1px solid color-mix(in srgb, var(--accent) 55%, #2d251f);
-  background: #181310;
+  border: 1px solid color-mix(in srgb, var(--accent) 55%, var(--line));
+  background: var(--bg);
 }
 
 .rw-poster img {
@@ -494,8 +401,8 @@ body.rw-site > header nav a[aria-current] {
 .rw-actions a:visited,
 .rw-actions .rw-report {
   padding: 0.6rem 0.9rem;
-  border: 1px solid #3d3229;
-  color: #f4ece1;
+  border: 1px solid var(--line);
+  color: var(--ink);
   font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.08em;
@@ -505,8 +412,8 @@ body.rw-site > header nav a[aria-current] {
 
 .rw-actions a:hover,
 .rw-actions .rw-report:hover {
-  border-color: #c9a15b;
-  color: #e8c98a;
+  border-color: var(--game-text);
+  color: var(--game-text);
 }
 
 /* Report a problem sits at the end of the row, a quieter button beside the links. */
@@ -519,50 +426,50 @@ body.rw-site > header nav a[aria-current] {
 
 .rw-actions a.download,
 .rw-actions a.download:visited {
-  background: #c9a15b;
-  border-color: #c9a15b;
-  color: #1a140c;
+  background: var(--game-text);
+  border-color: var(--game-text);
+  color: var(--game-ink);
 }
 
 .rw-actions a.download:hover {
-  background: #e8c98a;
-  border-color: #e8c98a;
-  color: #1a140c;
+  background: var(--game-text);
+  border-color: var(--game-text);
+  color: var(--game-ink);
 }
 
 .rw-mod .report {
   margin-top: 2.75rem;
   padding: 1.25rem 1.15rem 1.4rem;
-  background: #1c1612;
-  border: 1px solid #2d251f;
-  color: #a89882;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  color: var(--muted);
 }
 
 .rw-mod .report h2 {
   margin: 0 0 0.35rem;
-  color: #f4ece1;
-  font-family: "Cormorant Garamond", Palatino, serif;
+  color: var(--ink);
+  font-family: var(--font-display);
   font-size: 2rem;
   font-weight: 600;
 }
 
 .rw-mod .report p,
 .rw-mod .report label {
-  color: #a89882;
+  color: var(--muted);
 }
 
 .rw-mod #report-form input,
 .rw-mod #report-form textarea {
-  background: #181310;
-  color: #f4ece1;
-  border-color: #3d3229;
-  font-family: "Red Hat Text", "Segoe UI", sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+  border-color: var(--line);
+  font-family: var(--font-body);
 }
 
 .rw-mod #report-form button {
-  background: #c9a15b;
-  color: #1a140c;
-  font-family: "Red Hat Text", "Segoe UI", sans-serif;
+  background: var(--game-text);
+  color: var(--game-ink);
+  font-family: var(--font-body);
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -645,7 +552,7 @@ body.rw-site > header nav a[aria-current] {
 .rw-section > h2,
 .rw-feature h3,
 .rw-faq h3 {
-  font-family: "Cormorant Garamond", Palatino, serif;
+  font-family: var(--font-display);
   font-weight: 600;
   letter-spacing: -0.02em;
 }
@@ -666,7 +573,7 @@ body.rw-site > header nav a[aria-current] {
   border: 1px solid color-mix(in srgb, var(--accent) 50%, transparent);
   background: transparent;
   color: var(--hero-ink);
-  font: 700 0.72rem "Red Hat Text", "Segoe UI", sans-serif;
+  font: 700 0.72rem var(--font-body);
   letter-spacing: 0.06em;
   text-transform: uppercase;
   padding: 0.45rem 0.7rem;
@@ -709,7 +616,7 @@ body.rw-site > header nav a[aria-current] {
 
 .rw-feature-tag {
   color: var(--accent);
-  font-family: "Red Hat Text", "Segoe UI", sans-serif;
+  font-family: var(--font-body);
   font-size: 0.65rem;
   font-weight: 700;
   letter-spacing: 0.08em;
@@ -735,7 +642,7 @@ body.rw-site > header nav a[aria-current] {
   margin: 0;
   padding: 0;
   list-style: none;
-  border-top: 1px solid color-mix(in srgb, var(--accent, #c9a45c) 28%, transparent);
+  border-top: 1px solid color-mix(in srgb, var(--accent, var(--game-text)) 28%, transparent);
 }
 
 .rw-compat li {
@@ -744,11 +651,11 @@ body.rw-site > header nav a[aria-current] {
   gap: 0.2rem 1.25rem;
   align-items: baseline;
   padding: 0.7rem 0;
-  border-bottom: 1px solid color-mix(in srgb, var(--accent, #c9a45c) 28%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--accent, var(--game-text)) 28%, transparent);
 }
 
 .rw-compat-name {
-  color: var(--hero-ink, #f3e9d8);
+  color: var(--hero-ink, var(--ink));
   font-weight: 700;
 }
 
@@ -756,22 +663,22 @@ body.rw-site > header nav a[aria-current] {
 .rw-compat-name a:visited {
   color: inherit;
   text-decoration: underline;
-  text-decoration-color: color-mix(in srgb, var(--accent, #c9a45c) 55%, transparent);
+  text-decoration-color: color-mix(in srgb, var(--accent, var(--game-text)) 55%, transparent);
   text-underline-offset: 0.2em;
 }
 
 .rw-compat-name a:hover {
-  color: var(--accent, #c9a45c);
+  color: var(--accent, var(--game-text));
   text-decoration-color: currentColor;
 }
 
 .rw-compat-avoid .rw-compat-name::before {
   content: "✕ ";
-  color: var(--accent, #c9a45c);
+  color: var(--accent, var(--game-text));
 }
 
 .rw-compat-note {
-  color: var(--hero-muted, #a89882);
+  color: var(--hero-muted, var(--muted));
   font-size: 0.95rem;
 }
 
@@ -781,8 +688,8 @@ body.rw-site > header nav a[aria-current] {
 
 .rw-compat-label {
   margin: 0 0 0.5rem;
-  color: var(--accent, #c9a45c);
-  font: 700 0.7rem "Red Hat Text", "Segoe UI", sans-serif;
+  color: var(--accent, var(--game-text));
+  font: 700 0.7rem var(--font-body);
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
@@ -846,7 +753,7 @@ body.rw-site > header nav a[aria-current] {
   padding: 0 0 3rem;
   background: #faf5ea;
   color: #2a2119;
-  font-family: Outfit, "Segoe UI", sans-serif;
+  font-family: var(--font-body);
 }
 
 .sh-hub.guide-page {
@@ -854,7 +761,7 @@ body.rw-site > header nav a[aria-current] {
     radial-gradient(980px 440px at 8% -12%, color-mix(in srgb, var(--accent) 28%, transparent), transparent 58%),
     var(--wash);
   color: var(--hero-ink);
-  font-family: Outfit, "Segoe UI", sans-serif;
+  font-family: var(--font-body);
 }
 
 .sh-hub.guide-page h1,
@@ -862,7 +769,7 @@ body.rw-site > header nav a[aria-current] {
 .sh-hub.guide-page .rw-feature h3,
 .sh-hub.guide-page .rw-faq h3,
 .sh-hub.guide-page .report h2 {
-  font-family: Fraunces, Georgia, serif;
+  font-family: var(--font-display);
 }
 
 .sh-hub.guide-page .rw-tabs button,
@@ -879,24 +786,24 @@ body.rw-site > header nav a[aria-current] {
   --ml-page:
     radial-gradient(520px 280px at 88% 0%, rgba(80, 120, 60, 0.28), transparent 70%),
     radial-gradient(640px 320px at 10% 8%, rgba(176, 48, 32, 0.24), transparent 68%),
-    #12100e;
-  --ml-ink: #f2ebe3;
-  --ml-soft: #cbbba8;
-  --ml-desc: #b9a998;
-  --ml-muted: #a89888;
-  --ml-faint: #988878;
-  --ml-line: #3a3028;
-  --ml-line-soft: #2a231f;
-  --ml-field: #1a1614;
-  --ml-panel: #171311;
-  --ml-head: #201a17;
-  --ml-hover: #221b17;
-  --ml-hot: #e07a3d;
-  --ml-hot-2: #f0954f;
-  --ml-hot-ink: #1a140c;
-  --ml-strip: repeating-linear-gradient(-45deg, #e07a3d 0 10px, #1a140c 10px 20px);
-  --ml-font: Bahnschrift, "Segoe UI", "Arial Narrow", sans-serif;
-  --ml-display: Bahnschrift, "Segoe UI", "Arial Narrow", sans-serif;
+    var(--bg);
+  --ml-ink: var(--ink);
+  --ml-soft: var(--muted);
+  --ml-desc: var(--muted);
+  --ml-muted: var(--muted);
+  --ml-faint: var(--muted);
+  --ml-line: var(--line);
+  --ml-line-soft: var(--line);
+  --ml-field: var(--bg);
+  --ml-panel: var(--bg);
+  --ml-head: var(--panel-2);
+  --ml-hover: var(--panel-2);
+  --ml-hot: var(--game);
+  --ml-hot-2: var(--game);
+  --ml-hot-ink: var(--game-ink);
+  --ml-strip: repeating-linear-gradient(-45deg, var(--game) 0 10px, var(--game-ink) 10px 20px);
+  --ml-font: var(--font-display);
+  --ml-display: var(--font-display);
   --ml-case: uppercase;
   --ml-radius: 0;
   margin: -1.5rem -1.5rem -4rem;
@@ -909,25 +816,25 @@ body.rw-site > header nav a[aria-current] {
 .zd-hub.ml-rimworld {
   --ml-page:
     radial-gradient(1100px 480px at 6% -12%, color-mix(in srgb, #8b1a2b 32%, transparent), transparent 58%),
-    radial-gradient(900px 420px at 94% 0%, color-mix(in srgb, #c9a15b 16%, transparent), transparent 52%),
-    #110e0c;
-  --ml-ink: #f4ece1;
-  --ml-soft: #d6c8b4;
-  --ml-desc: #b8a994;
-  --ml-muted: #a3927c;
-  --ml-faint: #8a7a66;
-  --ml-line: #2d251f;
-  --ml-line-soft: #241d18;
-  --ml-field: #181310;
-  --ml-panel: #15110e;
-  --ml-head: #1c1612;
-  --ml-hover: #201913;
-  --ml-hot: #c9a15b;
-  --ml-hot-2: #dcb56e;
-  --ml-hot-ink: #181310;
-  --ml-strip: linear-gradient(90deg, transparent, #c9a15b, transparent);
-  --ml-font: "Red Hat Text", "Segoe UI", sans-serif;
-  --ml-display: "Cormorant Garamond", Palatino, serif;
+    radial-gradient(900px 420px at 94% 0%, color-mix(in srgb, var(--game-text) 16%, transparent), transparent 52%),
+    var(--bg);
+  --ml-ink: var(--ink);
+  --ml-soft: var(--muted);
+  --ml-desc: var(--muted);
+  --ml-muted: var(--muted);
+  --ml-faint: var(--muted);
+  --ml-line: var(--line);
+  --ml-line-soft: var(--line);
+  --ml-field: var(--bg);
+  --ml-panel: var(--bg);
+  --ml-head: var(--panel-2);
+  --ml-hover: var(--panel-2);
+  --ml-hot: var(--game-text);
+  --ml-hot-2: var(--game-text);
+  --ml-hot-ink: var(--bg);
+  --ml-strip: linear-gradient(90deg, transparent, var(--game-text), transparent);
+  --ml-font: var(--font-body);
+  --ml-display: var(--font-display);
   --ml-case: none;
   --ml-radius: 2px;
 }
@@ -949,8 +856,8 @@ body.rw-site > header nav a[aria-current] {
   --ml-hot-2: #c96a1a;
   --ml-hot-ink: #fffaf0;
   --ml-strip: linear-gradient(90deg, #fbd396, #e8a34f, #fbd396);
-  --ml-font: Outfit, "Segoe UI", sans-serif;
-  --ml-display: Fraunces, Georgia, serif;
+  --ml-font: var(--font-body);
+  --ml-display: var(--font-display);
   --ml-case: none;
   --ml-radius: 10px;
 }
@@ -1018,7 +925,7 @@ body.rw-site > header nav a[aria-current] {
     radial-gradient(720px 320px at 92% -8%, color-mix(in srgb, var(--accent) 32%, transparent), transparent 62%),
     var(--wash);
   color: var(--hero-ink);
-  font-family: Bahnschrift, "Segoe UI", "Arial Narrow", sans-serif;
+  font-family: var(--font-display);
 }
 
 .zd-hub.guide-page h1,
@@ -1027,7 +934,7 @@ body.rw-site > header nav a[aria-current] {
 .zd-hub.guide-page .rw-faq h3,
 .zd-hub.guide-page .report h2,
 .zd-hub.guide-page .zd-config h2 {
-  font-family: Bahnschrift, "Segoe UI", "Arial Narrow", sans-serif;
+  font-family: var(--font-display);
   letter-spacing: 0.03em;
 }
 
@@ -1374,7 +1281,7 @@ body.rw-site > header nav a[aria-current] {
   display: -webkit-box;
   overflow: hidden;
   color: var(--ml-desc);
-  font-family: "Segoe UI", sans-serif;
+  font-family: var(--font-body);
   font-size: 0.86rem;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -1410,7 +1317,7 @@ body.rw-site > header nav a[aria-current] {
 }
 
 .zd-side.is-both {
-  color: #e8b85a;
+  color: var(--game-text);
 }
 
 .zd-side.is-optional {
@@ -1481,7 +1388,7 @@ body.rw-site > header nav a[aria-current] {
 }
 
 .zd-details .zd-side.is-both {
-  color: color-mix(in srgb, #e8b85a 50%, var(--hero-ink));
+  color: color-mix(in srgb, var(--game-text) 50%, var(--hero-ink));
 }
 
 .zd-details .zd-side.is-optional {
@@ -1864,420 +1771,14 @@ body.rw-site > header nav a[aria-current] {
 }
 
 body.entry-site {
-  background: #110e0c;
-  color: #f4ece1;
-}
-
-body.entry-site > header {
-  background: transparent;
-  border-bottom: 1px solid #2d251f;
-  font-family: "Red Hat Text", "Segoe UI", sans-serif;
-}
-
-body.entry-site > header > a,
-body.entry-site > header > a:visited {
-  color: #f4ece1;
-  font-family: "Cormorant Garamond", Palatino, serif;
-  font-size: 1.45rem;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-}
-
-body.entry-site > header nav a,
-body.entry-site > header nav a:visited {
-  color: #f4ece1;
-  font-weight: 600;
-}
-
-body.entry-site > header nav a:hover {
-  color: #e8c98a;
+  background: var(--bg);
+  color: var(--ink);
 }
 
 body.entry-site main {
   max-width: none;
   margin: 0;
   padding: 0;
-}
-
-.entry {
-  background:
-    radial-gradient(1100px 480px at 8% -10%, rgba(139, 26, 43, 0.28), transparent 58%),
-    radial-gradient(900px 420px at 92% 0%, rgba(201, 161, 91, 0.14), transparent 52%),
-    #110e0c;
-}
-
-.entry-hero {
-  display: grid;
-  gap: 2rem;
-  max-width: 76rem;
-  margin: 0 auto;
-  padding: 4.25rem 1.5rem 3rem;
-  align-items: end;
-}
-
-.entry-kicker,
-.door-kicker {
-  margin: 0 0 0.85rem;
-  font-family: "Red Hat Text", "Segoe UI", sans-serif;
-  font-size: 0.72rem;
-  font-weight: 700;
-  letter-spacing: 0.28em;
-  text-transform: uppercase;
-}
-
-.entry-kicker {
-  color: #c9a15b;
-}
-
-.entry-hero h1 {
-  max-width: 12ch;
-  margin: 0;
-  font-family: "Cormorant Garamond", Palatino, serif;
-  font-size: clamp(3.6rem, 9vw, 6.6rem);
-  font-weight: 600;
-  letter-spacing: -0.03em;
-  line-height: 0.9;
-}
-
-.entry-lede {
-  max-width: 34rem;
-  margin: 1.15rem 0 0;
-  color: #a89882;
-  font-family: "Red Hat Text", "Segoe UI", sans-serif;
-  font-size: 1.15rem;
-  line-height: 1.55;
-}
-
-.entry-total {
-  margin: 1.5rem 0 0;
-  color: #cbbba8;
-  font-family: "Red Hat Text", "Segoe UI", sans-serif;
-  font-size: 0.78rem;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-}
-
-.entry-total span {
-  margin-right: 0.4rem;
-  color: #e8c98a;
-  font-family: "Cormorant Garamond", Palatino, serif;
-  font-size: 2rem;
-  font-weight: 600;
-  letter-spacing: 0;
-  text-transform: none;
-}
-
-.entry-ledger {
-  display: flex;
-  flex-direction: column;
-  border: 1px solid #3d3229;
-  background: rgba(24, 19, 16, 0.72);
-}
-
-.entry-ledger a,
-.entry-ledger a:visited {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: 0.85rem 1rem;
-  border-bottom: 1px solid #2d251f;
-  color: #f4ece1;
-  font-family: "Red Hat Text", "Segoe UI", sans-serif;
-  font-size: 0.92rem;
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.entry-ledger a:last-child {
-  border-bottom: 0;
-}
-
-.entry-ledger a span:last-child {
-  color: #c9a15b;
-  font-family: "Cormorant Garamond", Palatino, serif;
-  font-size: 1.7rem;
-  font-weight: 600;
-  line-height: 1;
-}
-
-.entry-ledger a:hover {
-  background: #221c18;
-  color: #fff6e4;
-}
-
-.entry-rule {
-  height: 1px;
-  background: linear-gradient(90deg, transparent, #c9a15b, transparent);
-}
-
-.entry-doors {
-  display: grid;
-  grid-template-columns: 1fr;
-}
-
-.door {
-  display: flex;
-  flex-direction: column;
-}
-
-.door-face {
-  display: flex;
-  flex-direction: column;
-  padding: 2rem 1.6rem 1.2rem;
-  color: inherit;
-  text-decoration: none;
-}
-
-.door-face:visited {
-  color: inherit;
-}
-
-.door-face h2 {
-  margin: 0;
-  font-size: clamp(2.3rem, 4vw, 3.35rem);
-  line-height: 0.98;
-}
-
-.door-face p {
-  max-width: 36ch;
-  margin: 0.9rem 0 0;
-  font-family: "Red Hat Text", "Segoe UI", sans-serif;
-  font-size: 1rem;
-  line-height: 1.55;
-}
-
-.door-count {
-  display: flex;
-  align-items: baseline;
-  gap: 0.45rem;
-  padding-top: 1.75rem;
-  font-family: "Red Hat Text", "Segoe UI", sans-serif;
-  font-size: 0.72rem;
-  font-weight: 700;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-}
-
-.door-count span {
-  font-size: 2.6rem;
-  font-weight: 600;
-  letter-spacing: -0.03em;
-  line-height: 1;
-  text-transform: none;
-}
-
-.door-go {
-  display: inline-block;
-  margin-top: 0.85rem;
-  font-family: "Red Hat Text", "Segoe UI", sans-serif;
-  font-size: 0.75rem;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-}
-
-.door-go::after {
-  content: " →";
-}
-
-.door-index {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem 0.9rem;
-  padding: 0.35rem 1.6rem 1.6rem;
-}
-
-.door-index a,
-.door-index a:visited {
-  font-family: "Red Hat Text", "Segoe UI", sans-serif;
-  font-size: 0.84rem;
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.door-rimworld {
-  background: #181310;
-  color: #f4ece1;
-  box-shadow: inset 0 1px 0 #c9a15b;
-}
-
-.door-rimworld .door-kicker,
-.door-rimworld .door-count,
-.door-rimworld .door-count span,
-.door-rimworld .door-go {
-  color: #c9a15b;
-}
-
-.door-rimworld .door-face h2 {
-  font-family: "Cormorant Garamond", Palatino, serif;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-}
-
-.door-rimworld .door-face p {
-  color: #a89882;
-}
-
-.door-rimworld .door-index a,
-.door-rimworld .door-index a:visited {
-  color: #e8c98a;
-}
-
-.door-rimworld .door-face:hover {
-  background: #221c18;
-}
-
-.door-rimworld .door-index a:hover {
-  color: #fff6e4;
-}
-
-.door-sun-haven {
-  background:
-    radial-gradient(520px 280px at 78% 118%, rgba(180, 83, 9, 0.35), transparent 65%),
-    linear-gradient(#fde8c8, #f6c56b);
-  color: #2a2119;
-}
-
-.door-sun-haven .door-kicker,
-.door-sun-haven .door-count,
-.door-sun-haven .door-go {
-  color: #9a5418;
-}
-
-.door-sun-haven .door-count span,
-.door-sun-haven h2 em {
-  color: #b45309;
-  font-style: italic;
-  font-weight: 560;
-}
-
-.door-sun-haven .door-count span {
-  font-family: Fraunces, Georgia, serif;
-  font-style: normal;
-  font-weight: 700;
-}
-
-.door-sun-haven .door-face h2 {
-  font-family: Fraunces, Georgia, serif;
-  font-weight: 700;
-  letter-spacing: -0.03em;
-}
-
-.door-sun-haven .door-face p {
-  color: #5c4a38;
-}
-
-.door-sun-haven .door-index a,
-.door-sun-haven .door-index a:visited {
-  color: #7a3e12;
-}
-
-.door-sun-haven .door-face:hover {
-  background: linear-gradient(rgba(255, 248, 236, 0.28), rgba(255, 248, 236, 0.08));
-}
-
-.door-sun-haven .door-index a:hover {
-  color: #4a240c;
-}
-
-.door-7-days-to-die {
-  background:
-    radial-gradient(420px 220px at 88% 0%, rgba(224, 122, 61, 0.2), transparent 70%),
-    #12100e;
-  color: #f2ebe3;
-}
-
-.door-7-days-to-die::before {
-  content: "";
-  display: block;
-  height: 0.45rem;
-  background: repeating-linear-gradient(-45deg, #e07a3d 0 10px, #1a140c 10px 20px);
-}
-
-.door-7-days-to-die .door-kicker,
-.door-7-days-to-die .door-count,
-.door-7-days-to-die .door-count span,
-.door-7-days-to-die .door-go {
-  color: #e07a3d;
-  font-family: Bahnschrift, "Segoe UI", "Arial Narrow", sans-serif;
-}
-
-.door-7-days-to-die .door-face h2 {
-  font-family: Bahnschrift, "Segoe UI", "Arial Narrow", sans-serif;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-.door-7-days-to-die .door-face p,
-.door-7-days-to-die .door-index {
-  font-family: "Segoe UI", sans-serif;
-}
-
-.door-7-days-to-die .door-face p {
-  color: #cbbba8;
-}
-
-.door-7-days-to-die .door-index a,
-.door-7-days-to-die .door-index a:visited {
-  color: #e7c49a;
-  font-family: Bahnschrift, "Segoe UI", "Arial Narrow", sans-serif;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-.door-7-days-to-die .door-face:hover {
-  background: rgba(255, 244, 230, 0.04);
-}
-
-.door-7-days-to-die .door-index a:hover {
-  color: #fff1dc;
-}
-
-.entry-close {
-  margin: 0;
-  padding: 1.2rem 1.5rem 2.2rem;
-  color: #a89882;
-  font-family: "Red Hat Text", "Segoe UI", sans-serif;
-  font-size: 0.88rem;
-  text-align: center;
-}
-
-.door-face:focus-visible,
-.door-index a:focus-visible {
-  outline: 2px solid currentColor;
-  outline-offset: 3px;
-}
-
-@media (min-width: 900px) {
-  .entry-hero {
-    grid-template-columns: minmax(0, 1.4fr) minmax(16rem, 22rem);
-  }
-}
-
-@media (min-width: 1000px) {
-  .entry-doors {
-    grid-template-columns: 1.15fr 1fr 0.95fr;
-    min-height: 34rem;
-  }
-
-  .door + .door {
-    box-shadow: inset 1px 0 0 rgba(255, 248, 236, 0.08);
-  }
-}
-
-@media (max-width: 999px) {
-  .door + .door {
-    box-shadow: inset 0 1px 0 rgba(255, 248, 236, 0.08);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .door-face {
-    transition: none;
-  }
 }
 
 .counts {
@@ -2309,7 +1810,7 @@ body.entry-site main {
 
 .counts-room {
   margin-top: 0.85rem;
-  font-family: "Red Hat Text", "Segoe UI", sans-serif;
+  font-family: var(--font-body);
   font-size: 0.95rem;
 }
 
@@ -2322,8 +1823,8 @@ body.entry-site main {
   flex-direction: column;
   gap: 0.35rem;
   padding-top: 0.75rem;
-  border-top: 1px solid #3d3229;
-  color: #f4ece1;
+  border-top: 1px solid var(--line);
+  color: var(--ink);
 }
 
 .rw-stats .counts div {
@@ -2331,12 +1832,12 @@ body.entry-site main {
 }
 
 .rw-stats .counts dt {
-  color: #a89882;
+  color: var(--muted);
   opacity: 1;
 }
 
 .zd-hero .counts dd {
-  color: #e07a3d;
+  color: var(--game);
 }
 
 .plain-page {
@@ -2492,7 +1993,7 @@ body.entry-site main {
   border-radius: 3px;
   background: transparent;
   color: var(--hero-ink);
-  font: 600 0.7rem "Red Hat Text", "Segoe UI", sans-serif;
+  font: 600 0.7rem var(--font-body);
   cursor: pointer;
 }
 
@@ -3039,184 +2540,6 @@ details[open].zd-setting-help .zd-more {
   outline-offset: 2px;
 }
 
-/* ---- Home: search every game and recent releases ---- */
-.entry-search {
-  position: relative;
-  max-width: 34rem;
-  margin-top: 1.5rem;
-  font-family: "Red Hat Text", "Segoe UI", sans-serif;
-}
-
-.entry-search input {
-  box-sizing: border-box;
-  width: 100%;
-  padding: 0.75rem 0.9rem;
-  border: 1px solid #3d3229;
-  border-radius: 2px;
-  background: rgba(15, 12, 10, 0.85);
-  color: #f4ece1;
-  font: 1rem "Red Hat Text", "Segoe UI", sans-serif;
-}
-
-.entry-search input:focus-visible {
-  outline: 2px solid #c9a15b;
-  outline-offset: 2px;
-}
-
-.entry-search-results {
-  position: absolute;
-  z-index: 5;
-  top: calc(100% + 0.35rem);
-  right: 0;
-  left: 0;
-  max-height: 24rem;
-  margin: 0;
-  padding: 0;
-  overflow-y: auto;
-  border: 1px solid #3d3229;
-  background: #181310;
-  list-style: none;
-  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
-}
-
-.entry-search-results a,
-.entry-search-results a:visited {
-  display: grid;
-  gap: 0.15rem;
-  padding: 0.65rem 0.9rem;
-  border-bottom: 1px solid #2d251f;
-  color: #f4ece1;
-  text-decoration: none;
-}
-
-.entry-search-results li:last-child a {
-  border-bottom: 0;
-}
-
-.entry-search-results a:hover,
-.entry-search-results a[aria-current="true"] {
-  background: #241d18;
-}
-
-.entry-search-meta {
-  color: #c9a15b;
-  font-size: 0.7rem;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-}
-
-.entry-search-short,
-.entry-search-empty {
-  color: #a89882;
-  font-size: 0.88rem;
-  line-height: 1.4;
-}
-
-.entry-search-empty {
-  padding: 0.75rem 0.9rem;
-}
-
-.entry-recent {
-  max-width: 76rem;
-  margin: 0 auto;
-  padding: 2rem 1.5rem 0.5rem;
-  font-family: "Red Hat Text", "Segoe UI", sans-serif;
-}
-
-.entry-recent-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 1rem;
-  margin-bottom: 1rem;
-}
-
-.entry-recent h2 {
-  margin: 0;
-  color: #f4ece1;
-  font-family: "Cormorant Garamond", Palatino, serif;
-  font-size: 1.9rem;
-  font-weight: 600;
-}
-
-.entry-feed,
-.entry-feed:visited {
-  color: #c9a15b;
-  font-size: 0.8rem;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-}
-
-.entry-recent ol {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
-  gap: 0.75rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.entry-recent li a,
-.entry-recent li a:visited {
-  display: flex;
-  gap: 0.8rem;
-  height: 100%;
-  box-sizing: border-box;
-  padding: 0.8rem;
-  border: 1px solid #2d251f;
-  background: rgba(24, 19, 16, 0.72);
-  color: #f4ece1;
-  text-decoration: none;
-}
-
-.entry-recent li a:hover {
-  border-color: #5a4a3a;
-  background: #221c18;
-}
-
-.entry-recent img,
-.entry-recent-tile {
-  flex: 0 0 60px;
-  width: 60px;
-  height: 38px;
-  border-radius: 2px;
-  object-fit: cover;
-}
-
-.entry-recent-tile {
-  display: grid;
-  place-items: center;
-  background: #2d251f;
-  color: #c9a15b;
-  font-weight: 700;
-}
-
-.entry-recent-text {
-  display: grid;
-  gap: 0.2rem;
-  min-width: 0;
-}
-
-.entry-recent-meta {
-  color: #c9a15b;
-  font-size: 0.7rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.entry-recent-note {
-  display: -webkit-box;
-  overflow: hidden;
-  color: #a89882;
-  font-size: 0.85rem;
-  line-height: 1.4;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
-
 /* ---- RimWorld mod list checker ---- */
 .zd-hero-link a,
 .zd-kicker a {
@@ -3466,7 +2789,7 @@ details[open].zd-setting-help .zd-more {
 }
 
 .zd-since select option {
-  color: #1a140c;
+  color: var(--game-ink);
   background: #fff;
 }
 
