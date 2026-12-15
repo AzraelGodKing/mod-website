@@ -464,6 +464,25 @@ const links = [
           </div>
         </details>
         <details class="adm-history-table" open>
+          <summary>Per mod</summary>
+          <div class="adm-table-wrap">
+            <table class="adm-table">
+              <thead>
+                <tr>
+                  <th scope="col" class="is-left">Mod</th>
+                  <th scope="col" class="is-num">Today</th>
+                  <th scope="col" class="is-num">Yesterday</th>
+                  <th scope="col" class="is-num">Last 7 days</th>
+                  <th scope="col" class="is-num">Steam subscribers, 7 days</th>
+                </tr>
+              </thead>
+              <tbody id="adm-permod-rows">
+                <tr><td colspan="5" class="adm-muted">Loading…</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </details>
+        <details class="adm-history-table" open>
           <summary>Today, hour by hour</summary>
           <div class="adm-table-wrap">
             <table class="adm-table">
@@ -1667,6 +1686,7 @@ const links = [
             })
             .reverse(),
         );
+        renderPerMod();
         const hours = historyData.today.hours;
         const hourRows = $("#adm-hour-rows");
         if (!hours.length) return emptyRow(hourRows, 5, "No readings yet today. The first one is taken on the hour.");
@@ -1689,6 +1709,46 @@ const links = [
             .reverse(),
         );
       }
+      // Each mod's downloads (site + stores) today, yesterday and over the last seven days.
+      function renderPerMod() {
+        const tbody = $("#adm-permod-rows");
+        const count = historyData.days.length;
+        const sum = (values, from) => {
+          let total = null;
+          for (let at = Math.max(0, from); at < count; at += 1) if (typeof values[at] === "number") total = (total ?? 0) + values[at];
+          return total;
+        };
+        const rows = historyKeys().map((key) => {
+          const mod = historyData.mods[key];
+          const total = addUp(mod.site, mod.store);
+          return {
+            key,
+            name: names[key] ?? key,
+            game: gameNames[key.split("/")[0]] ?? key.split("/")[0],
+            today: total[count - 1],
+            yesterday: count > 1 ? total[count - 2] : null,
+            week: sum(total, count - 7),
+            steam: sum(mod.steam, count - 7),
+          };
+        });
+        if (!rows.length) return emptyRow(tbody, 5, "No readings for these mods yet.");
+        rows.sort((a, b) => (b.week ?? -1) - (a.week ?? -1) || (b.today ?? -1) - (a.today ?? -1) || a.name.localeCompare(b.name));
+        tbody.replaceChildren(
+          ...rows.map((entry) => {
+            const row = document.createElement("tr");
+            const th = document.createElement("th");
+            th.scope = "row";
+            th.className = "is-left";
+            th.textContent = entry.name;
+            const game = document.createElement("span");
+            game.className = "adm-tile-note";
+            game.textContent = ` · ${entry.game}`;
+            th.append(game);
+            row.append(th, cell(gain(entry.today), "is-num"), cell(gain(entry.yesterday), "is-num"), cell(gain(entry.week), "is-num"), cell(gain(entry.steam), "is-num"));
+            return row;
+          }),
+        );
+      }
       async function loadHistory() {
         try {
           historyData = await call(dailyUrl(historyDays));
@@ -1698,6 +1758,7 @@ const links = [
           if (error.status === 401) return showLogin(error.message);
           emptyRow($("#adm-history-rows"), 5, error.message);
           emptyRow($("#adm-hour-rows"), 5, error.message);
+          emptyRow($("#adm-permod-rows"), 5, error.message);
           for (const plot of document.querySelectorAll("[data-chart-plot]")) plot.textContent = error.message;
         }
       }
