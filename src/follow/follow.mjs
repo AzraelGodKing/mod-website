@@ -147,6 +147,49 @@ export async function stopFollows(db, token) {
   return Number(result.meta?.changes ?? 0);
 }
 
+/**
+ * Admin: every follower (one webhook or DM user), with what it follows. The token is the id
+ * the admin page removes it by; the webhook's secret part is never sent.
+ * @param {D1Database} db
+ */
+export async function listFollowers(db) {
+  await ensureTable(db);
+  const { results } = await db
+    .prepare("SELECT kind, target, token, mod_key, confirmed, created_at, last_version FROM mod_follows ORDER BY created_at")
+    .all();
+  /** @type {Map<string, any>} */
+  const byToken = new Map();
+  for (const row of results ?? []) {
+    const token = String(row.token);
+    const entry =
+      byToken.get(token) ??
+      byToken
+        .set(token, {
+          id: token,
+          kind: String(row.kind),
+          where: describeTarget(String(row.kind), String(row.target)),
+          confirmed: false,
+          since: String(row.created_at),
+          pinged: false,
+          mods: [],
+        })
+        .get(token);
+    entry.mods.push(String(row.mod_key));
+    if (Number(row.confirmed) === 1) entry.confirmed = true;
+    if (row.last_version) entry.pinged = true;
+  }
+  return [...byToken.values()].sort((a, b) => b.since.localeCompare(a.since));
+}
+
+/** Admin: stop one follower, or just one mod of it. @param {D1Database} db */
+export async function removeFollower(db, token, modKey) {
+  await ensureTable(db);
+  const result = modKey
+    ? await db.prepare("DELETE FROM mod_follows WHERE token = ?1 AND mod_key = ?2").bind(token, modKey).run()
+    : await db.prepare("DELETE FROM mod_follows WHERE token = ?1").bind(token).run();
+  return Number(result.meta?.changes ?? 0);
+}
+
 /** Admin: confirmed followers per mod, split by kind. @param {D1Database} db */
 export async function followCounts(db) {
   await ensureTable(db);

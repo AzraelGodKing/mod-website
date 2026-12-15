@@ -36,9 +36,9 @@ import { deleteRequest, handleRequests, listAll as listRequests, updateRequest }
 import { dailyGains, recordReading } from "./downloads/daily.mjs";
 import { trending } from "./downloads/trending.mjs";
 import { checkGameBuilds, confirmMods, gameBuilds, modChecks, modStatuses, unconfirmMod, updateBuild } from "./gamewatch/watch.mjs";
-import { followCounts, handleFollow, notifyFollowers } from "./follow/follow.mjs";
+import { deliver, followCounts, followsFor, handleFollow, listFollowers, notifyFollowers, removeFollower } from "./follow/follow.mjs";
 import { deleteReview, handleReviews, listNotes, reviewTotals, setNoteStatus } from "./reviews/reviews.mjs";
-import { handlePacks, topPacks } from "./packs/packs.mjs";
+import { deletePack, handlePacks, topPacks } from "./packs/packs.mjs";
 import { downloadHistory, isBot, modTrend, recordDownload, recordStoreDay, siteCounts, siteDownloadLog, withSiteCounts } from "./downloads/count.mjs";
 
 interface CatalogMod {
@@ -309,6 +309,17 @@ async function gameWatch(env: SiteEnv) {
   const [builds, checks, latest] = await Promise.all([gameBuilds(db), modChecks(db), currentDownloads()]);
   return { games: builds, mods: modStatuses(builds, checks, statsRoster, latest), checks };
 }
+// Reads every game's Steam build and remembers how the check went, for the admin Health card.
+async function runBuildCheck(env: SiteEnv, db: D1Database, log?: (message: string) => void) {
+  const warnings: string[] = [];
+  const changed = await checkGameBuilds(db, (input, init) => fetch(input, init as RequestInit), (message) => {
+    warnings.push(message);
+    log?.(message);
+  });
+  await env.STATS.put("watch:last", JSON.stringify({ at: new Date().toISOString(), warnings, changed: changed.length }));
+  return { changed, warnings };
+}
+
 async function handleGameWatch(request: Request, env: SiteEnv): Promise<Response> {
   if (request.method !== "GET" && request.method !== "HEAD") return new Response("Method not allowed", { status: 405, headers: { allow: "GET, HEAD" } });
   const { games: builds, mods } = await gameWatch(env).catch(() => ({ games: {}, mods: {} }));
@@ -611,12 +622,34 @@ const privateAdminRoutes: Record<string, AdminRoute> = {
       const tool = TOOLS.find((item) => item.slug === entry.slug);
       Object.assign(entry, { site: tool ? siteVersions(tool, log) : null });
     }
+    // What is waiting on the admin, and how the hourly jobs last went.
+    const [requests, notes, watch, watchLast, followLast, trendingNow] = await Promise.all([
+      db ? listRequests(db).catch(() => []) : [],
+      db ? listNotes(db).catch(() => []) : [],
+      gameWatch(env).catch(() => ({ games: {}, mods: {} as Record<string, string> })),
+      env.STATS.get("watch:last", "json"),
+      env.STATS.get("follow:last", "json"),
+      env.STATS.get<{ updatedAt?: string }>(TRENDING_KEY, "json"),
+    ]);
+    const unchecked: Record<string, number> = {};
+    for (const [key, state] of Object.entries(watch.mods as Record<string, string>)) {
+      if (state === "unchecked") unchecked[key.split("/")[0]] = (unchecked[key.split("/")[0]] ?? 0) + 1;
+    }
     return adminJson(200, {
       sessions,
       password: !!env.ADMIN_TOKEN,
       database: !!db,
       nexusKey: !!env.NEXUSMODS_API_KEY,
+      turnstile: !!env.TURNSTILE_SECRET,
+      ai: !!env.AI,
+      discordBot: !!env.DISCORD_BOT_TOKEN,
       tools,
+      todo: {
+        requests: requests.filter((entry: { status: string }) => entry.status === "pending").length,
+        notes: notes.filter((entry: { status: string }) => entry.status === "pending").length,
+        unchecked,
+      },
+      jobs: { watch: watchLast, follow: followLast, trending: trendingNow?.updatedAt ?? null },
     });
   },
   "GET /api/admin/donors": async (_request, env, _url, db) =>
@@ -657,8 +690,47 @@ const privateAdminRoutes: Record<string, AdminRoute> = {
   // Players tab: review notes to approve, game patches and mod checks, followers and packs.
   "GET /api/admin/players": async (_request, env, _url, db) => {
     if (!db) return needsDb();
-    const [notes, totals, follows, packs, watch] = await Promise.all([listNotes(db), reviewTotals(db), followCounts(db), topPacks(db), gameWatch(env)]);
-    return adminJson(200, { notes, totals, follows, packs, watch, discordDm: !!env.DISCORD_BOT_TOKEN });
+    const [notes, totals, follows, packs, watch, followers] = await Promise.all([
+      listNotes(db),
+      reviewTotals(db),
+      followCounts(db),
+      topPacks(db),
+      gameWatch(env),
+      listFollowers(db),
+    ]);
+    return adminJson(200, { notes, totals, follows, packs, watch, followers, discordDm: !!env.DISCORD_BOT_TOKEN });
+  },
+  "POST /api/admin/packs/delete": async (request, _env, _url, db) => {
+    if (!db) return needsDb();
+    const body = await readJson<{ id?: string }>(request);
+    return (await deletePack(db, String(body?.id ?? ""))) ? adminJson(200, { removed: true }) : adminJson(404, { error: "That pack no longer exists." });
+  },
+  // Sends one test message to a follower, to check its webhook or DM still works.
+  "POST /api/admin/followers/test": async (request, env, _url, db) => {
+    if (!db) return needsDb();
+    const body = await readJson<{ id?: string }>(request);
+    const id = String(body?.id ?? "");
+    const found = /^[0-9a-f]{32}$/.test(id) ? await followsFor(db, id) : null;
+    if (!found) return adminJson(404, { error: "That follower no longer exists." });
+    const result = await deliver(env, found.kind, found.target, {
+      username: "Azrael's Mods",
+      allowed_mentions: { parse: [] },
+      content: "Test message from Azrael's Mods: update pings reach this channel.",
+    });
+    return result === "sent"
+      ? adminJson(200, { sent: true })
+      : adminJson(502, { error: result === "gone" ? "Discord says this webhook or DM no longer works. Remove it." : "Discord didn't answer. Try again in a minute." });
+  },
+  // { id } stops a follower everywhere; { id, mod } stops just that mod.
+  "POST /api/admin/followers/remove": async (request, _env, _url, db) => {
+    if (!db) return needsDb();
+    const body = await readJson<{ id?: string; mod?: string }>(request);
+    const id = String(body?.id ?? "");
+    if (!/^[0-9a-f]{32}$/.test(id)) return adminJson(400, { error: "That follower no longer exists." });
+    const removed = await removeFollower(db, id, body?.mod ? String(body.mod) : undefined);
+    if (!removed) return adminJson(404, { error: "That follower no longer exists." });
+    console.log(JSON.stringify({ event: "admin", result: "follower-removed", rows: removed }));
+    return adminJson(200, { removed });
   },
   "POST /api/admin/reviews": async (request, _env, _url, db) => {
     if (!db) return needsDb();
@@ -695,9 +767,7 @@ const privateAdminRoutes: Record<string, AdminRoute> = {
   },
   "POST /api/admin/watch/check": async (_request, _env, _url, db) => {
     if (!db) return needsDb();
-    const warnings: string[] = [];
-    const changed = await checkGameBuilds(db, (input, init) => fetch(input, init as RequestInit), (message) => warnings.push(message));
-    return adminJson(200, { changed, warnings });
+    return adminJson(200, await runBuildCheck(env, db));
   },
   "GET /api/admin/sessions": async (request, _env, _url, db) =>
     db ? adminJson(200, { sessions: await listSessions(db, sessionToken(request)) }) : needsDb(),
@@ -858,8 +928,8 @@ export default {
     if (env.DOWNLOADS_DB) {
       const db = env.DOWNLOADS_DB;
       ctx.waitUntil(
-        checkGameBuilds(db, (input, init) => fetch(input, init as RequestInit), (message) => console.warn(`[watch] ${message}`))
-          .then((changed) => {
+        runBuildCheck(env, db, (message) => console.warn(`[watch] ${message}`))
+          .then(({ changed }) => {
             if (changed.length) console.log(JSON.stringify({ event: "watch", result: "new-build", games: changed.map((entry) => entry.game) }));
           })
           .catch((error) => console.error(JSON.stringify({ event: "watch", result: "error", error: String(error) }))),
@@ -869,6 +939,11 @@ export default {
     ctx.waitUntil(
       currentDownloads()
         .then((latest) => notifyFollowers(env, latest, describeMod, compareVersions))
+        .then(async ({ sent }) => {
+          const before = await env.STATS.get<{ lastSentAt?: string; lastSent?: number }>("follow:last", "json");
+          const now = new Date().toISOString();
+          await env.STATS.put("follow:last", JSON.stringify({ at: now, lastSentAt: sent ? now : (before?.lastSentAt ?? null), lastSent: sent || (before?.lastSent ?? 0) }));
+        })
         .catch((error) => console.error(JSON.stringify({ event: "follow", result: "error", error: String(error) }))),
     );
     // Re-embeds the Ask the mods text after a deploy changed it (nothing to do otherwise).

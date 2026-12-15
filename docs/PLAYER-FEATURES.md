@@ -38,7 +38,9 @@ For DMs the token is only ever sent in Discord, never to the browser, so the con
 
 The hourly cron compares live download versions with the ones it saw last hour (`follow:seen` in KV)
 and messages every confirmed follower once per new version. Every message has a stop link. A deleted
-webhook or a closed DM removes the follow. Table: `mod_follows`.
+webhook or a closed DM removes the follow. /admin → Players → Discord followers lists every webhook or DM
+(only the last digits of a webhook are shown) with its mods: Remove stops it, a mod's × stops just that mod.
+Table: `mod_follows`.
 
 ## Player reviews
 

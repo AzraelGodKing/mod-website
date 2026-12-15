@@ -51,6 +51,9 @@ const links = [
   ["Live downloads API", "/api/downloads"],
   ["downloads.json", "https://downloads.azraelsmods.com/downloads.json"],
   ["Kat's RICS upload", "https://kats.azraelsmods.com/upload"],
+  ...games.map((game) => [`${game.name} follow page`, `/${game.slug}/follow/`]),
+  ["Trending API", "/api/trending"],
+  ["Game patch API", "/api/game-watch"],
   ["Website repo", "https://github.com/AzraelGodKing/mod-website"],
   ...games.map((game) => [`${game.name} repo`, game.repo]),
 ];
@@ -117,6 +120,7 @@ const links = [
             <button type="button" role="tab" id={`tab-${id}`} aria-controls={`panel-${id}`} data-tab={id}>
               {label}
               {id === "releases" && <span class="adm-badge" id="adm-release-badge" hidden></span>}
+              {(id === "requests" || id === "players") && <span class="adm-badge" id={`adm-${id}-badge`} hidden></span>}
             </button>
           ))
         }
@@ -245,6 +249,12 @@ const links = [
         </section>
 
         <div class="adm-split">
+          <section class="adm-card">
+            <h2>Waiting on you</h2>
+            <ul class="adm-checks adm-todo" id="adm-todo">
+              <li><span class="adm-dot"></span>Checking…</li>
+            </ul>
+          </section>
           <section class="adm-card">
             <h2>Health</h2>
             <ul class="adm-checks" id="adm-checks">
@@ -644,6 +654,30 @@ const links = [
           </div>
         </section>
 
+        <section class="adm-card">
+          <h2>Discord followers</h2>
+          <p class="adm-muted">
+            Every webhook or DM that gets update pings, with the mods it follows. Remove stops it straight away; the
+            player can follow again from a game's follow page. Click a mod's × to stop just that one.
+          </p>
+          <div class="adm-table-wrap">
+            <table class="adm-table is-left adm-followers-table">
+              <thead>
+                <tr>
+                  <th scope="col">Pings go to</th>
+                  <th scope="col">Follows</th>
+                  <th scope="col">Since</th>
+                  <th scope="col">Status</th>
+                  <th scope="col"><span class="sr-only">Actions</span></th>
+                </tr>
+              </thead>
+              <tbody id="adm-followers">
+                <tr><td colspan="5" class="adm-muted">Loading…</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
         <div class="adm-split">
           <section class="adm-card">
             <h2>Thumbs and Discord followers</h2>
@@ -675,10 +709,11 @@ const links = [
                     <th scope="col">Game</th>
                     <th scope="col" class="is-num">Mods</th>
                     <th scope="col" class="is-num">Opened</th>
+                    <th scope="col"><span class="sr-only">Actions</span></th>
                   </tr>
                 </thead>
                 <tbody id="adm-packs">
-                  <tr><td colspan="4" class="adm-muted">Loading…</td></tr>
+                  <tr><td colspan="5" class="adm-muted">Loading…</td></tr>
                 </tbody>
               </table>
             </div>
@@ -1283,6 +1318,7 @@ const links = [
         const tbody = $("#adm-requests");
         try {
           const { requests } = await call("/api/admin/requests");
+          setBadge("requests", requests.filter((request) => request.status === "pending").length);
           if (requests.length === 0) return emptyRow(tbody, 7, "No requests yet.");
           tbody.replaceChildren(
             ...requests.map((request) => {
@@ -1506,7 +1542,7 @@ const links = [
           );
         $("#adm-packs-note").textContent = `${format(packs.total)} ${packs.total === 1 ? "pack" : "packs"} shared so far. The most opened:`;
         const packBody = $("#adm-packs");
-        if (packs.packs.length === 0) return emptyRow(packBody, 4, "No packs yet.");
+        if (packs.packs.length === 0) return emptyRow(packBody, 5, "No packs yet.");
         packBody.replaceChildren(
           ...packs.packs.map((pack) => {
             const row = document.createElement("tr");
@@ -1516,7 +1552,57 @@ const links = [
             link.href = `/p/${pack.id}`;
             link.textContent = pack.name || pack.id;
             name.append(link);
-            row.append(name, cell(gameNames[pack.game] ?? pack.game), cell(format(pack.mods), "is-num"), cell(format(pack.views), "is-num"));
+            const action = document.createElement("td");
+            action.append(
+              button("Delete", () => {
+                if (confirm(`Delete the pack "${pack.name || pack.id}"? Its link stops working.`)) playersAction("/api/admin/packs/delete", { id: pack.id }, "Pack deleted.");
+              }),
+            );
+            row.append(name, cell(gameNames[pack.game] ?? pack.game), cell(format(pack.mods), "is-num"), cell(format(pack.views), "is-num"), action);
+            return row;
+          }),
+        );
+      }
+      function renderFollowers() {
+        const tbody = $("#adm-followers");
+        const followers = playersData.followers ?? [];
+        if (followers.length === 0) return emptyRow(tbody, 5, "Nobody follows a mod yet.");
+        tbody.replaceChildren(
+          ...followers.map((entry) => {
+            const row = document.createElement("tr");
+            const where = document.createElement("th");
+            where.scope = "row";
+            where.textContent = entry.where;
+            const modsCell = document.createElement("td");
+            const chips = document.createElement("span");
+            chips.className = "adm-chips";
+            for (const key of entry.mods) {
+              const chip = document.createElement("span");
+              chip.className = "adm-chip";
+              chip.textContent = names[key] ?? key;
+              const x = document.createElement("button");
+              x.type = "button";
+              x.className = "adm-chip-x";
+              x.textContent = "×";
+              x.setAttribute("aria-label", `Stop pings about ${names[key] ?? key} to ${entry.where}`);
+              x.addEventListener("click", () => playersAction("/api/admin/followers/remove", { id: entry.id, mod: key }, `Stopped ${names[key] ?? key} for ${entry.where}.`));
+              chip.append(x);
+              chips.append(chip);
+            }
+            modsCell.append(chips);
+            const pill = document.createElement("span");
+            pill.className = `adm-pill is-${entry.confirmed ? "ok" : "warn"}`;
+            pill.textContent = entry.confirmed ? (entry.pinged ? "Active, pinged" : "Active") : "Not confirmed";
+            const stateCell = document.createElement("td");
+            stateCell.append(pill);
+            const action = document.createElement("td");
+            action.append(
+              button("Test", () => playersAction("/api/admin/followers/test", { id: entry.id }, `Test message sent to ${entry.where}.`)),
+              button("Remove", () => {
+                if (confirm(`Stop every ping to ${entry.where}?`)) playersAction("/api/admin/followers/remove", { id: entry.id }, `Removed ${entry.where}.`);
+              }),
+            );
+            row.append(where, modsCell, timeCell(entry.since), stateCell, action);
             return row;
           }),
         );
@@ -1527,6 +1613,10 @@ const links = [
           renderWatch();
           renderNotes();
           renderModPlayers();
+          renderFollowers();
+          const waitingNotes = playersData.notes.filter((entry) => entry.status === "pending").length;
+          const waitingMods = Object.values(playersData.watch.mods).filter((state) => state === "unchecked").length;
+          setBadge("players", waitingNotes + waitingMods);
         } catch (error) {
           loaded.delete("players");
           if (error.status === 401) return showLogin(error.message);
@@ -1823,6 +1913,48 @@ const links = [
           }),
         );
       }
+      // ---- Waiting on you: review notes, mod requests, mods to check after a patch ----
+      function setBadge(id, count) {
+        const badge = $(`#adm-${id}-badge`);
+        if (!badge) return;
+        badge.hidden = !count;
+        badge.textContent = String(count);
+      }
+      function renderTodo(todo) {
+        const items = [];
+        const add = (count, text, tab, prefix = "") => count && items.push({ text: `${prefix}${format(count)} ${text}`, tab });
+        add(todo.notes, todo.notes === 1 ? "review note to approve" : "review notes to approve", "players");
+        add(todo.requests, todo.requests === 1 ? "mod request to answer" : "mod requests to answer", "requests");
+        for (const [game, count] of Object.entries(todo.unchecked ?? {})) {
+          add(count, `${count === 1 ? "mod" : "mods"} not checked on the current patch`, "players", `${gameNames[game] ?? game}: `);
+        }
+        setBadge("requests", todo.requests ?? 0);
+        setBadge("players", (todo.notes ?? 0) + Object.values(todo.unchecked ?? {}).reduce((sum, value) => sum + value, 0));
+        const list = $("#adm-todo");
+        if (items.length === 0) {
+          const item = document.createElement("li");
+          const dot = document.createElement("span");
+          dot.className = "adm-dot is-ok";
+          item.append(dot, document.createTextNode("Nothing waiting. All caught up."));
+          return list.replaceChildren(item);
+        }
+        list.replaceChildren(
+          ...items.map((entry) => {
+            const item = document.createElement("li");
+            const dot = document.createElement("span");
+            dot.className = "adm-dot is-warn";
+            const link = document.createElement("a");
+            link.href = `#${entry.tab}`;
+            link.textContent = entry.text;
+            link.addEventListener("click", (event) => {
+              event.preventDefault();
+              showTab(entry.tab);
+            });
+            item.append(dot, link);
+            return item;
+          }),
+        );
+      }
       async function loadOverview() {
         try {
           const data = await call("/api/admin/overview");
@@ -1832,6 +1964,23 @@ const links = [
           $("#adm-sessions").textContent = format(data.sessions);
           $("#adm-sessions-label").textContent = data.sessions === 1 ? "active session" : "active sessions";
           renderToolReleases(data.tools);
+          setCheck("turnstile", data.turnstile, data.turnstile ? "Turnstile secret set (reports, requests, reviews, follows)" : "No TURNSTILE_SECRET: reports, requests, reviews and follows are refused");
+          setCheck("ai", data.ai, data.ai ? "Workers AI bound (Ask the mods)" : "No AI binding: Ask the mods answers 503");
+          setCheck("discord", data.discordBot ? true : null, data.discordBot ? "Discord bot set: players can follow by DM" : "No DISCORD_BOT_TOKEN: follows use webhooks only (optional)");
+          const jobs = data.jobs ?? {};
+          if (jobs.watch) {
+            const problems = jobs.watch.warnings?.length ?? 0;
+            setCheck("watch", problems ? false : true, problems ? `Steam build check ${ago(jobs.watch.at)} had problems: ${jobs.watch.warnings.join("; ")}` : `Steam build check ran ${ago(jobs.watch.at)}`);
+          } else setCheck("watch", null, "Steam build check hasn't run yet (hourly)");
+          setCheck(
+            "follow",
+            jobs.follow ? true : null,
+            jobs.follow
+              ? `Follow pings checked ${ago(jobs.follow.at)}${jobs.follow.lastSentAt ? `; last sent ${jobs.follow.lastSent} ${ago(jobs.follow.lastSentAt)}` : "; none sent yet"}`
+              : "Follow pings haven't run yet (hourly)",
+          );
+          setCheck("trending", jobs.trending ? true : null, jobs.trending ? `Trending rows updated ${ago(jobs.trending)}` : "Trending rows not worked out yet");
+          renderTodo(data.todo ?? {});
         } catch (error) {
           if (error.status === 401) return showLogin(error.message);
           setCheck("overview", false, error.message);
