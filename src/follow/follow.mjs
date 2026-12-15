@@ -15,7 +15,8 @@ import { hostnameSet, readLimited, turnstileCheck } from "../report/handle.mjs";
 
 const SITE = "https://azraelsmods.com";
 const DISCORD_API = "https://discord.com/api/v10";
-const MAX_MODS = 40;
+// Enough for every mod on the site.
+const MAX_MODS = 200;
 const BODY_MAX = 8192;
 const SEEN_KEY = "follow:seen";
 // A run sends at most this many messages; the rest wait for the next hour.
@@ -76,16 +77,19 @@ const newToken = () => [...crypto.getRandomValues(new Uint8Array(16))].map((byte
 
 /**
  * Saves the follows. A target keeps one token for all its mods, so one link stops them all.
+ * With replace, `mods` is the whole list for `game` (each game's follow page is separate), and
+ * that game's mods left off it are unfollowed. Other games' follows are left alone.
  * @param {D1Database} db
- * @param {{ kind: "webhook" | "dm", target: string, mods: string[], confirmed: boolean }} input
+ * @param {{ kind: "webhook" | "dm", target: string, mods: string[], confirmed: boolean, replace?: boolean, game?: string }} input
  */
 export async function addFollows(db, input, now = new Date()) {
   await ensureTable(db);
   const existing = await db.prepare("SELECT token FROM mod_follows WHERE kind = ?1 AND target = ?2 LIMIT 1").bind(input.kind, input.target).first();
   const token = existing ? String(existing.token) : newToken();
   const mods = input.mods.slice(0, MAX_MODS);
-  await db.batch(
-    mods.map((key) =>
+  if (!mods.length && !input.replace) return { token, added: 0 };
+  await db.batch([
+    ...mods.map((key) =>
       db
         .prepare(
           `INSERT INTO mod_follows (kind, target, mod_key, token, confirmed, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
@@ -93,8 +97,40 @@ export async function addFollows(db, input, now = new Date()) {
         )
         .bind(input.kind, input.target, key, token, input.confirmed ? 1 : 0, now.toISOString()),
     ),
-  );
+    // replace: the list is the whole set, so mods left off it are unfollowed.
+    ...(input.replace
+      ? [
+          db
+            .prepare("DELETE FROM mod_follows WHERE kind = ?1 AND target = ?2 AND mod_key LIKE ?4 AND mod_key NOT IN (SELECT value FROM json_each(?3))")
+            .bind(input.kind, input.target, JSON.stringify(mods), input.game ? `${input.game}/%` : "%"),
+        ]
+      : []),
+  ]);
   return { token, added: mods.length };
+}
+
+/**
+ * The follower behind a token (from any ping's link), and what it follows.
+ * @param {D1Database} db
+ */
+export async function followsFor(db, token) {
+  await ensureTable(db);
+  const { results } = await db.prepare("SELECT kind, target, mod_key, confirmed FROM mod_follows WHERE token = ?1 ORDER BY mod_key").bind(token).all();
+  const rows = results ?? [];
+  if (!rows.length) return null;
+  return {
+    kind: String(rows[0].kind),
+    target: String(rows[0].target),
+    confirmed: rows.some((row) => Number(row.confirmed) === 1),
+    mods: rows.map((row) => String(row.mod_key)),
+  };
+}
+
+/** How a follower is shown on the manage page, without the secret part of a webhook. */
+export function describeTarget(kind, target) {
+  if (kind === "dm") return `Direct messages to Discord user ${target}`;
+  const id = target.match(/webhooks\/(\d+)\//)?.[1] ?? "";
+  return `Webhook ${id ? `…${id.slice(-6)}` : ""}`.trim();
 }
 
 /** @param {D1Database} db */
@@ -154,7 +190,7 @@ export function updateMessage(release, token, site = SITE) {
       {
         title: `${release.name} ${release.version} is out`,
         url: `${site}/${release.key}/#changelog`,
-        description: `A new version of ${release.name} (${release.gameName}) is up.\n[See what changed](${site}/${release.key}/#changelog) · [Stop these pings](${site}/api/follow/stop?t=${token})`,
+        description: `A new version of ${release.name} (${release.gameName}) is up.\n[See what changed](${site}/${release.key}/#changelog) · [Pick which mods ping you](${site}/${release.key.split("/")[0]}/follow/?t=${token}) · [Stop all pings](${site}/api/follow/stop?t=${token})`,
         color: 0xc9a15b,
       },
     ],
@@ -270,7 +306,22 @@ export async function handleFollow(request, env, url, describe, fetchImpl = fetc
     const removed = await stopFollows(db, token);
     return page(200, "Pings stopped", removed ? "You won't get any more update pings from Azrael's Mods." : "There was nothing left to stop.");
   }
-  if (path !== "/api/follow") return json(404, { error: "Not found." });
+  if (path === "/api/follow/manage") {
+    const game = url.searchParams.get("game") ?? "";
+    if (request.method === "GET" || request.method === "HEAD") {
+      const token = url.searchParams.get("t") ?? "";
+      const found = /^[0-9a-f]{32}$/.test(token) ? await followsFor(db, token) : null;
+      if (!found) return json(404, { error: "That manage link has expired. Follow again below." });
+      return json(200, {
+        kind: found.kind,
+        where: describeTarget(found.kind, found.target),
+        confirmed: found.confirmed,
+        mods: found.mods.filter((key) => !game || key.startsWith(`${game}/`)),
+        otherGames: found.mods.some((key) => game && !key.startsWith(`${game}/`)),
+      });
+    }
+  }
+  if (path !== "/api/follow" && path !== "/api/follow/manage") return json(404, { error: "Not found." });
   if (request.method !== "POST") return json(405, { error: "Use the Follow button on a mod page." });
 
   const hostnames = hostnameSet(env.TURNSTILE_HOSTNAMES);
@@ -292,7 +343,20 @@ export async function handleFollow(request, env, url, describe, fetchImpl = fetc
   } catch {
     return json(400, { error: "Use the Follow button on a mod page." });
   }
-  const mods = [...new Set((Array.isArray(payload.mods) ? payload.mods : []).map(String))].filter((key) => describe(key)).slice(0, MAX_MODS);
+  // Each game's follow page sends only that game's mods, and replaces that game's list.
+  const game = typeof payload.game === "string" && /^[a-z0-9-]{1,40}$/.test(payload.game) ? payload.game : "";
+  const mods = [...new Set((Array.isArray(payload.mods) ? payload.mods : []).map(String))]
+    .filter((key) => describe(key) && (!game || key.startsWith(`${game}/`)))
+    .slice(0, MAX_MODS);
+  if (path === "/api/follow/manage") {
+    // The token from a ping's link proves who this is, so no Turnstile here.
+    const manageToken = String(payload.t ?? "");
+    const found = /^[0-9a-f]{32}$/.test(manageToken) ? await followsFor(db, manageToken) : null;
+    if (!found || !game) return json(404, { error: "That manage link has expired. Follow again below." });
+    await addFollows(db, { kind: found.kind, target: found.target, mods, confirmed: found.confirmed, replace: true, game });
+    console.log(JSON.stringify({ event: "follow", result: "managed", mods: mods.length }));
+    return json(200, { ok: true, mods, message: mods.length ? `Saved. You follow ${mods.length} ${mods.length === 1 ? "mod" : "mods"} here.` : "Saved. No pings for this game any more." });
+  }
   if (mods.length === 0) return json(400, { error: "Pick a mod to follow." });
   const kind = payload.kind === "dm" ? "dm" : "webhook";
   const target = kind === "dm" ? cleanUserId(payload.target) : cleanWebhook(payload.target);
@@ -314,7 +378,7 @@ export async function handleFollow(request, env, url, describe, fetchImpl = fetc
   const names = mods.map((key) => describe(key)?.name).filter(Boolean);
   const list = names.length > 3 ? `${names.slice(0, 3).join(", ")} and ${names.length - 3} more` : names.join(", ");
   if (kind === "webhook") {
-    const saved = await addFollows(db, { kind, target, mods, confirmed: true });
+    const saved = await addFollows(db, { kind, target, mods, confirmed: true, replace: !!game, game });
     const result = await deliver(
       env,
       "webhook",
@@ -322,7 +386,7 @@ export async function handleFollow(request, env, url, describe, fetchImpl = fetc
       {
         username: "Azrael's Mods",
         allowed_mentions: { parse: [] },
-        content: `This channel now gets a message when ${list} ${names.length === 1 ? "gets" : "get"} a new version. [Stop these pings](${SITE}/api/follow/stop?t=${saved.token})`,
+        content: `This channel now gets a message when ${list} ${names.length === 1 ? "gets" : "get"} a new version. [Change which mods](${SITE}/${game || mods[0].split("/")[0]}/follow/?t=${saved.token}) · [Stop all pings](${SITE}/api/follow/stop?t=${saved.token})`,
       },
       fetchImpl,
     );
@@ -331,9 +395,9 @@ export async function handleFollow(request, env, url, describe, fetchImpl = fetc
       return json(400, { error: "Discord didn't accept that webhook. Check the link, or make a new webhook and try again." });
     }
     console.log(JSON.stringify({ event: "follow", result: "webhook", mods: mods.length }));
-    return json(200, { ok: true, kind, message: "Done. Check the channel: a message from Azrael's Mods is there." });
+    return json(200, { ok: true, kind, token: saved.token, message: "Done. Check the channel: a message from Azrael's Mods is there, with a link to change your picks later." });
   }
-  const saved = await addFollows(db, { kind, target, mods, confirmed: false });
+  const saved = await addFollows(db, { kind, target, mods, confirmed: false, replace: !!game, game });
   const result = await deliver(
     env,
     "dm",
