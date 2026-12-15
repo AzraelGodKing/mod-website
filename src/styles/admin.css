@@ -987,3 +987,30 @@
   align-items: center;
   gap: 0.4rem;
 }
+.adm-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+.adm-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.1rem 0.15rem 0.1rem 0.5rem;
+  border: 1px solid var(--adm-line);
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+.adm-chip-x {
+  padding: 0 0.3rem;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  opacity: 0.6;
+  cursor: pointer;
+}
+.adm-chip-x:hover,
+.adm-chip-x:focus-visible {
+  opacity: 1;
+}

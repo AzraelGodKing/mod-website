@@ -644,6 +644,30 @@ const links = [
           </div>
         </section>
 
+        <section class="adm-card">
+          <h2>Discord followers</h2>
+          <p class="adm-muted">
+            Every webhook or DM that gets update pings, with the mods it follows. Remove stops it straight away; the
+            player can follow again from a game's follow page. Click a mod's × to stop just that one.
+          </p>
+          <div class="adm-table-wrap">
+            <table class="adm-table is-left adm-followers-table">
+              <thead>
+                <tr>
+                  <th scope="col">Pings go to</th>
+                  <th scope="col">Follows</th>
+                  <th scope="col">Since</th>
+                  <th scope="col">Status</th>
+                  <th scope="col"><span class="sr-only">Actions</span></th>
+                </tr>
+              </thead>
+              <tbody id="adm-followers">
+                <tr><td colspan="5" class="adm-muted">Loading…</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
         <div class="adm-split">
           <section class="adm-card">
             <h2>Thumbs and Discord followers</h2>
@@ -1521,12 +1545,56 @@ const links = [
           }),
         );
       }
+      function renderFollowers() {
+        const tbody = $("#adm-followers");
+        const followers = playersData.followers ?? [];
+        if (followers.length === 0) return emptyRow(tbody, 5, "Nobody follows a mod yet.");
+        tbody.replaceChildren(
+          ...followers.map((entry) => {
+            const row = document.createElement("tr");
+            const where = document.createElement("th");
+            where.scope = "row";
+            where.textContent = entry.where;
+            const modsCell = document.createElement("td");
+            const chips = document.createElement("span");
+            chips.className = "adm-chips";
+            for (const key of entry.mods) {
+              const chip = document.createElement("span");
+              chip.className = "adm-chip";
+              chip.textContent = names[key] ?? key;
+              const x = document.createElement("button");
+              x.type = "button";
+              x.className = "adm-chip-x";
+              x.textContent = "×";
+              x.setAttribute("aria-label", `Stop pings about ${names[key] ?? key} to ${entry.where}`);
+              x.addEventListener("click", () => playersAction("/api/admin/followers/remove", { id: entry.id, mod: key }, `Stopped ${names[key] ?? key} for ${entry.where}.`));
+              chip.append(x);
+              chips.append(chip);
+            }
+            modsCell.append(chips);
+            const pill = document.createElement("span");
+            pill.className = `adm-pill is-${entry.confirmed ? "ok" : "warn"}`;
+            pill.textContent = entry.confirmed ? (entry.pinged ? "Active, pinged" : "Active") : "Not confirmed";
+            const stateCell = document.createElement("td");
+            stateCell.append(pill);
+            const action = document.createElement("td");
+            action.append(
+              button("Remove", () => {
+                if (confirm(`Stop every ping to ${entry.where}?`)) playersAction("/api/admin/followers/remove", { id: entry.id }, `Removed ${entry.where}.`);
+              }),
+            );
+            row.append(where, modsCell, timeCell(entry.since), stateCell, action);
+            return row;
+          }),
+        );
+      }
       async function loadPlayers() {
         try {
           playersData = await call("/api/admin/players");
           renderWatch();
           renderNotes();
           renderModPlayers();
+          renderFollowers();
         } catch (error) {
           loaded.delete("players");
           if (error.status === 401) return showLogin(error.message);

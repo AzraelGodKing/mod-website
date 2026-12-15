@@ -324,3 +324,21 @@ test("a game's follow page replaces only that game's picks, and the manage link 
   assert.deepEqual((await read("rimworld")).mods, []);
   assert.deepEqual((await read("sun-haven")).mods, ["sun-haven/x"]);
 });
+
+test("admin lists followers without webhook secrets and can remove them", async () => {
+  const { addFollows, listFollowers, removeFollower } = await import("../src/follow/follow.mjs");
+  const db = sqliteD1();
+  const one = await addFollows(db, { kind: "webhook", target: HOOK, mods: ["rimworld/a", "rimworld/b"], confirmed: true });
+  await addFollows(db, { kind: "dm", target: "123456789012345678", mods: ["sun-haven/x"], confirmed: false });
+  let list = await listFollowers(db);
+  assert.equal(list.length, 2);
+  const hook = list.find((entry) => entry.kind === "webhook");
+  assert.deepEqual(hook.mods, ["rimworld/a", "rimworld/b"]);
+  assert.equal(hook.confirmed, true);
+  assert.doesNotMatch(JSON.stringify(list), /abcdefghij/, "the webhook secret is never listed");
+  assert.equal(await removeFollower(db, one.token, "rimworld/a"), 1);
+  assert.deepEqual((await listFollowers(db)).find((entry) => entry.kind === "webhook").mods, ["rimworld/b"]);
+  assert.equal(await removeFollower(db, one.token), 1);
+  list = await listFollowers(db);
+  assert.deepEqual(list.map((entry) => entry.kind), ["dm"]);
+});

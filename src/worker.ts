@@ -36,7 +36,7 @@ import { deleteRequest, handleRequests, listAll as listRequests, updateRequest }
 import { dailyGains, recordReading } from "./downloads/daily.mjs";
 import { trending } from "./downloads/trending.mjs";
 import { checkGameBuilds, confirmMods, gameBuilds, modChecks, modStatuses, unconfirmMod, updateBuild } from "./gamewatch/watch.mjs";
-import { followCounts, handleFollow, notifyFollowers } from "./follow/follow.mjs";
+import { followCounts, handleFollow, listFollowers, notifyFollowers, removeFollower } from "./follow/follow.mjs";
 import { deleteReview, handleReviews, listNotes, reviewTotals, setNoteStatus } from "./reviews/reviews.mjs";
 import { handlePacks, topPacks } from "./packs/packs.mjs";
 import { downloadHistory, isBot, modTrend, recordDownload, recordStoreDay, siteCounts, siteDownloadLog, withSiteCounts } from "./downloads/count.mjs";
@@ -657,8 +657,26 @@ const privateAdminRoutes: Record<string, AdminRoute> = {
   // Players tab: review notes to approve, game patches and mod checks, followers and packs.
   "GET /api/admin/players": async (_request, env, _url, db) => {
     if (!db) return needsDb();
-    const [notes, totals, follows, packs, watch] = await Promise.all([listNotes(db), reviewTotals(db), followCounts(db), topPacks(db), gameWatch(env)]);
-    return adminJson(200, { notes, totals, follows, packs, watch, discordDm: !!env.DISCORD_BOT_TOKEN });
+    const [notes, totals, follows, packs, watch, followers] = await Promise.all([
+      listNotes(db),
+      reviewTotals(db),
+      followCounts(db),
+      topPacks(db),
+      gameWatch(env),
+      listFollowers(db),
+    ]);
+    return adminJson(200, { notes, totals, follows, packs, watch, followers, discordDm: !!env.DISCORD_BOT_TOKEN });
+  },
+  // { id } stops a follower everywhere; { id, mod } stops just that mod.
+  "POST /api/admin/followers/remove": async (request, _env, _url, db) => {
+    if (!db) return needsDb();
+    const body = await readJson<{ id?: string; mod?: string }>(request);
+    const id = String(body?.id ?? "");
+    if (!/^[0-9a-f]{32}$/.test(id)) return adminJson(400, { error: "That follower no longer exists." });
+    const removed = await removeFollower(db, id, body?.mod ? String(body.mod) : undefined);
+    if (!removed) return adminJson(404, { error: "That follower no longer exists." });
+    console.log(JSON.stringify({ event: "admin", result: "follower-removed", rows: removed }));
+    return adminJson(200, { removed });
   },
   "POST /api/admin/reviews": async (request, _env, _url, db) => {
     if (!db) return needsDb();
