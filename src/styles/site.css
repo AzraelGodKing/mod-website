@@ -3063,59 +3063,6 @@ button.req-open {
   margin-top: 0.25rem;
 }
 
-/* ---- Follow on Discord ---- */
-.follow-ways {
-  display: grid;
-  gap: 0.5rem;
-  margin: 0 0 0.9rem;
-  padding: 0;
-  border: 0;
-}
-
-.report .follow-way {
-  display: flex;
-  gap: 0.6rem;
-  align-items: flex-start;
-  padding: 0.6rem 0.75rem;
-  border: 1px solid color-mix(in srgb, var(--hero-ink, var(--ink)) 18%, transparent);
-  border-radius: 8px;
-  cursor: pointer;
-}
-
-.report .follow-way:has(input:checked) {
-  border-color: var(--accent, var(--brand));
-}
-
-.follow-way[hidden] {
-  display: none !important;
-}
-
-.report .follow-way input {
-  width: auto;
-  margin-top: 0.25rem;
-}
-
-.follow-way span {
-  display: grid;
-  gap: 0.15rem;
-}
-
-.follow-way small,
-.follow-help {
-  font-size: 0.82rem;
-  opacity: 0.8;
-}
-
-.follow-help a {
-  margin-left: 0.25rem;
-  color: var(--accent);
-  font-weight: 600;
-}
-
-.follow-done {
-  font-weight: 600;
-}
-
 /* ---- Player reviews ---- */
 .reviews-score {
   margin: 0;

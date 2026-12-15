@@ -1,0 +1,236 @@
+---
+import Base from "../../layouts/Base.astro";
+import { games, type Game } from "../../data/games";
+import { isNotReady, modsForGame, previewFor } from "../../data/mods";
+import { turnstileSitekey } from "../../data/turnstile-sitekey";
+
+// One follow page per game: add a Discord webhook (or a DM) once, then tick every mod of this
+// game that should ping it. ?mod=<slug> ticks one mod to start; ?t=<token> (the link in every
+// ping) opens the follower's current picks to change them.
+export function getStaticPaths() {
+  return games.map((game) => ({ params: { slug: game.slug }, props: { game } }));
+}
+
+interface Props {
+  game: Game;
+}
+
+const { game } = Astro.props;
+const list = modsForGame(game.slug)
+  .filter((mod) => !isNotReady(mod))
+  .sort((a, b) => a.name.localeCompare(b.name))
+  .map((mod) => ({ mod, thumb: previewFor(mod)?.thumb }));
+const others = games.filter((entry) => entry.slug !== game.slug);
+---
+
+<Base title={`Follow ${game.name} mods on Discord`} description={`Get a Discord message when the ${game.name} mods you pick get a new version.`} game={game.slug} noindex>
+  <div class="tw mx-auto max-w-[56rem] px-6 py-16" id="follow-page" data-game={game.slug} data-sitekey={turnstileSitekey}>
+    <p class="text-sm font-bold tracking-[0.14em] text-game-text uppercase">{game.name}</p>
+    <h1 class="mt-2 font-display text-4xl font-bold tracking-tight text-ink">Follow mods on Discord</h1>
+    <p class="mt-3 max-w-2xl text-ink-soft">
+      Add your Discord once, then tick the {game.name} mods you want. When one of them gets a new version, a message lands in
+      your channel. Each game has its own list; follow {others.map((entry, at) => (
+        <>{at > 0 && " or "}<a class="font-semibold text-ink underline" href={`/${entry.slug}/follow/`}>{entry.name}</a></>
+      ))} mods on their own pages.
+    </p>
+
+    <form class="mt-10 grid gap-8" id="follow-form">
+      <section class="rounded-2xl border border-line bg-panel p-6" data-step-where>
+        <h2 class="font-display text-xl font-semibold text-ink"><span class="text-game-text">1.</span> Where should pings go?</h2>
+        <div class="mt-4 grid gap-3" data-new-only>
+          <label class="flex cursor-pointer gap-3 rounded-xl border border-line p-4 has-[:checked]:border-[var(--game)]">
+            <input type="radio" name="kind" value="webhook" checked class="mt-1 accent-[var(--game)]" />
+            <span>
+              <strong class="block text-ink">A channel in my server</strong>
+              <span class="block text-sm text-muted">In Discord: Server Settings › Integrations › Webhooks › New Webhook, pick the channel, then Copy Webhook URL.</span>
+            </span>
+          </label>
+          <label class="flex cursor-pointer gap-3 rounded-xl border border-line p-4 has-[:checked]:border-[var(--game)]" data-dm-way hidden>
+            <input type="radio" name="kind" value="dm" class="mt-1 accent-[var(--game)]" />
+            <span>
+              <strong class="block text-ink">A direct message to me</strong>
+              <span class="block text-sm text-muted">From the Azrael's Mods bot. You need to share a server with it.</span>
+            </span>
+          </label>
+          <label class="mt-2 grid gap-1.5">
+            <span class="text-sm font-semibold text-ink-soft" data-target-label>Webhook link</span>
+            <input name="target" autocomplete="off" spellcheck="false" placeholder="https://discord.com/api/webhooks/…" class="w-full rounded-lg border border-line bg-raised px-3 py-2.5 text-ink" />
+          </label>
+          <p class="text-sm text-muted" data-dm-help hidden>
+            Your user id is a long number: turn on Settings › Advanced › Developer Mode, then right-click your name and pick Copy User ID.
+            <a data-invite hidden target="_blank" rel="noopener" class="font-semibold text-game-text">Join the Discord server</a>
+          </p>
+        </div>
+        <div class="mt-4" data-manage-only hidden>
+          <p class="text-ink"><span class="font-semibold" data-where></span></p>
+          <p class="mt-1 text-sm text-muted">
+            Changes save straight to this follower. <a href="#" data-stop class="font-semibold text-game-text">Stop every ping</a>{" · "}<a href={`/${game.slug}/follow/`} class="font-semibold text-game-text">Follow somewhere else instead</a>
+          </p>
+        </div>
+      </section>
+
+      <section class="rounded-2xl border border-line bg-panel p-6">
+        <div class="flex flex-wrap items-end justify-between gap-3">
+          <h2 class="font-display text-xl font-semibold text-ink"><span class="text-game-text">2.</span> Pick the {game.name} mods</h2>
+          <p class="flex gap-2 text-sm">
+            <button type="button" data-all class="rounded-lg border border-line px-3 py-1.5 text-ink-soft hover:text-ink">Tick all</button>
+            <button type="button" data-none class="rounded-lg border border-line px-3 py-1.5 text-ink-soft hover:text-ink">Clear</button>
+          </p>
+        </div>
+        <ul class="mt-4 grid gap-2 sm:grid-cols-2">
+          {list.map(({ mod, thumb }) => (
+            <li>
+              <label class="flex cursor-pointer items-center gap-3 rounded-xl border border-line bg-raised p-2.5 transition hover:border-faint has-[:checked]:border-[var(--game)]">
+                <input type="checkbox" name="mods" value={`${mod.game}/${mod.slug}`} class="size-4 shrink-0 accent-[var(--game)]" />
+                {thumb ? (
+                  <img src={thumb} alt="" width="56" height="35" loading="lazy" decoding="async" class="h-[35px] w-14 shrink-0 rounded-md object-cover" />
+                ) : (
+                  <span aria-hidden="true" class="grid h-[35px] w-14 shrink-0 place-items-center rounded-md bg-panel-2 font-display font-bold text-muted">{mod.name.charAt(0)}</span>
+                )}
+                <span class="min-w-0 truncate font-semibold text-ink">{mod.name}</span>
+              </label>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <div class="grid gap-3">
+        <div id="follow-turnstile" data-new-only></div>
+        <div class="flex flex-wrap items-center gap-4">
+          <button type="submit" class="rounded-xl bg-game px-6 py-3 font-semibold text-game-ink transition hover:brightness-110 disabled:opacity-60" data-save>Follow these mods</button>
+          <p class="text-ink-soft" data-count></p>
+        </div>
+        <p role="status" class="font-semibold text-ink" data-status></p>
+      </div>
+    </form>
+  </div>
+</Base>
+
+<script is:inline>
+  (() => {
+    const root = document.getElementById("follow-page");
+    const form = document.getElementById("follow-form");
+    const $ = (selector) => root.querySelector(selector);
+    const game = root.dataset.game;
+    const boxes = [...form.querySelectorAll('[name="mods"]')];
+    const status = $("[data-status]");
+    const save = $("[data-save]");
+    const params = new URLSearchParams(location.search);
+    let token = /^[0-9a-f]{32}$/.test(params.get("t") ?? "") ? params.get("t") : null;
+    let manage = false;
+
+    const count = () => {
+      const picked = boxes.filter((box) => box.checked).length;
+      $("[data-count]").textContent = `${picked} of ${boxes.length} picked`;
+    };
+    for (const box of boxes) box.addEventListener("change", count);
+    $("[data-all]").addEventListener("click", () => {
+      for (const box of boxes) box.checked = true;
+      count();
+    });
+    $("[data-none]").addEventListener("click", () => {
+      for (const box of boxes) box.checked = false;
+      count();
+    });
+    const start = params.get("mod");
+    if (start) for (const box of boxes) if (box.value === `${game}/${start}`) box.checked = true;
+    count();
+
+    // New follower: webhook or (when the bot is set up) a DM.
+    const target = form.elements.target;
+    const showKind = () => {
+      const dm = form.elements.kind.value === "dm";
+      $("[data-target-label]").textContent = dm ? "Your Discord user id" : "Webhook link";
+      target.placeholder = dm ? "123456789012345678" : "https://discord.com/api/webhooks/…";
+      target.inputMode = dm ? "numeric" : "url";
+      $("[data-dm-help]").hidden = !dm;
+    };
+    for (const radio of form.querySelectorAll('[name="kind"]')) radio.addEventListener("change", showKind);
+    fetch("/api/follow/config")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((config) => {
+        if (config?.dm) $("[data-dm-way]").hidden = false;
+        if (config?.invite) {
+          $("[data-invite]").href = config.invite;
+          $("[data-invite]").hidden = false;
+        }
+      })
+      .catch(() => {});
+
+    window.onAzraelFollowTurnstile = () => {
+      form.dataset.widgetId = String(turnstile.render("#follow-turnstile", { sitekey: root.dataset.sitekey, action: "follow" }));
+    };
+    const loadTurnstile = () => {
+      if (window.turnstile) return window.onAzraelFollowTurnstile();
+      const script = document.createElement("script");
+      script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?onload=onAzraelFollowTurnstile";
+      script.async = true;
+      document.head.append(script);
+    };
+
+    const enterManage = (data) => {
+      manage = true;
+      for (const node of root.querySelectorAll("[data-new-only]")) node.hidden = true;
+      $("[data-manage-only]").hidden = false;
+      $("[data-where]").textContent = `Pings go to: ${data.where}${data.confirmed ? "" : " (waiting for you to confirm in Discord)"}`;
+      $("[data-stop]").href = `/api/follow/stop?t=${token}`;
+      const picked = new Set(data.mods);
+      for (const box of boxes) box.checked = picked.has(box.value);
+      save.textContent = "Save my picks";
+      count();
+    };
+    if (token) {
+      fetch(`/api/follow/manage?t=${token}&game=${game}`)
+        .then(async (res) => {
+          const data = await res.json().catch(() => ({}));
+          if (res.ok) enterManage(data);
+          else {
+            status.textContent = data.error || "That manage link didn't work. Follow again below.";
+            loadTurnstile();
+          }
+        })
+        .catch(() => loadTurnstile());
+    } else loadTurnstile();
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const mods = boxes.filter((box) => box.checked).map((box) => box.value);
+      if (!manage && mods.length === 0) {
+        status.textContent = "Tick at least one mod.";
+        return;
+      }
+      let body;
+      if (manage) body = { t: token, game, mods };
+      else {
+        const check = window.turnstile?.getResponse(form.dataset.widgetId);
+        if (!check) {
+          status.textContent = "Finish the check, then press the button.";
+          return;
+        }
+        body = { game, mods, kind: form.elements.kind.value, target: target.value, turnstileToken: check };
+      }
+      save.disabled = true;
+      status.textContent = "Saving…";
+      try {
+        const res = await fetch(manage ? "/api/follow/manage" : "/api/follow", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        const data = await res.json().catch(() => ({}));
+        status.textContent = res.ok ? data.message : data.error || "That didn't save. Try again.";
+        if (res.ok && !manage && data.token) {
+          // From now on this page manages that follower; the link is in the Discord message too.
+          token = data.token;
+          history.replaceState(null, "", `?t=${token}`);
+          const current = await fetch(`/api/follow/manage?t=${token}&game=${game}`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+          if (current) enterManage(current);
+        }
+      } catch {
+        status.textContent = "That didn't save. Try again.";
+      }
+      if (!manage) window.turnstile?.reset(form.dataset.widgetId);
+      save.disabled = false;
+    });
+  })();
+</script>

@@ -22,7 +22,13 @@ Tables: `game_builds`, `mod_checks`.
 
 ## Follow on Discord
 
-`src/follow/follow.mjs`, the "Follow on Discord" button on mod pages (Turnstile action `follow`).
+`src/follow/follow.mjs` and one follow page per game, `/<game>/follow/` (Turnstile action `follow`).
+A player adds their Discord once and ticks every mod of that game they want; the "Follow on Discord"
+button on a mod page opens that page with the mod ticked (`?mod=<slug>`). Saving a game's page replaces
+that game's picks only, so one webhook can follow mods in all three games, each set kept on its own page.
+Every ping (and the first "now following" message) links to `/<game>/follow/?t=<token>`, which opens the
+follower's current picks to change them without Turnstile (`/api/follow/manage`); the token is the proof.
+For DMs the token is only ever sent in Discord, never to the browser, so the confirm step can't be skipped.
 
 - **Webhook (always on):** a player pastes a channel webhook from their own server. The site posts a
   "now following" message straight away, which proves the link works.

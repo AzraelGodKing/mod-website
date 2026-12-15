@@ -291,3 +291,36 @@ test("a pack zip README says where the mods go", () => {
   assert.match(text, /- Museum Tracker v1\.0\.0/);
   assert.match(text, /p\/abcdefgh/);
 });
+
+test("a game's follow page replaces only that game's picks, and the manage link edits them", async () => {
+  const db = sqliteD1();
+  const sent = [];
+  const fetchImpl = async (url, init) => {
+    if (String(url).includes("turnstile")) return Response.json({ success: true, action: "follow", hostname: "azraelsmods.com" });
+    sent.push(JSON.parse(init.body));
+    return new Response(null, { status: 204 });
+  };
+  const known = new Set(["rimworld/a", "rimworld/b", "rimworld/c", "sun-haven/x"]);
+  const describeAny = (key) => (known.has(key) ? { name: key, gameName: key.split("/")[0] } : undefined);
+  const env = { ...baseEnv(db), STATS: memoryKv() };
+  const follow = (body) => handleFollow(post("/api/follow", { kind: "webhook", target: HOOK, turnstileToken: "t", ...body }), env, new URL(`${SITE}/api/follow`), describeAny, fetchImpl);
+  const first = await (await follow({ game: "sun-haven", mods: ["sun-haven/x"] })).json();
+  const second = await (await follow({ game: "rimworld", mods: ["rimworld/a", "rimworld/b", "sun-haven/x"] })).json();
+  assert.equal(first.token, second.token, "one token per webhook");
+  assert.match(sent[1].content, /\/rimworld\/follow\/\?t=/);
+  await follow({ game: "rimworld", mods: ["rimworld/c"] });
+  const manageUrl = (game) => new URL(`${SITE}/api/follow/manage?t=${first.token}&game=${game}`);
+  const read = async (game) => (await (await handleFollow(get(manageUrl(game).pathname + manageUrl(game).search), env, manageUrl(game), describeAny, fetchImpl)).json());
+  assert.deepEqual((await read("rimworld")).mods, ["rimworld/c"], "the page's list replaced the old picks");
+  assert.deepEqual((await read("sun-haven")).mods, ["sun-haven/x"], "other games untouched");
+  assert.match((await read("rimworld")).where, /^Webhook …/);
+  assert.doesNotMatch((await read("rimworld")).where, /abcdefghij/, "the webhook secret is never shown");
+
+  const manage = (body) => handleFollow(post("/api/follow/manage", body), env, new URL(`${SITE}/api/follow/manage`), describeAny, fetchImpl);
+  assert.equal((await manage({ t: "0".repeat(32), game: "rimworld", mods: [] })).status, 404);
+  assert.equal((await manage({ t: first.token, game: "rimworld", mods: ["rimworld/a", "rimworld/b"] })).status, 200);
+  assert.deepEqual((await read("rimworld")).mods, ["rimworld/a", "rimworld/b"]);
+  await manage({ t: first.token, game: "rimworld", mods: [] });
+  assert.deepEqual((await read("rimworld")).mods, []);
+  assert.deepEqual((await read("sun-haven")).mods, ["sun-haven/x"]);
+});

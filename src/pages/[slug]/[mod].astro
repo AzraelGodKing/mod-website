@@ -2,7 +2,6 @@
 import Base from "../../layouts/Base.astro";
 import ReportForm from "../../components/ReportForm.astro";
 import ConfigBuilder from "../../components/ConfigBuilder.astro";
-import FollowDialog from "../../components/FollowDialog.astro";
 import Reviews from "../../components/Reviews.astro";
 import { games } from "../../data/games";
 import { hubInfo } from "../../data/hub-index";
@@ -170,9 +169,9 @@ const storeLinks = [
                   <span aria-hidden="true">✦</span> Ask about this mod
                 </button>
                 {!notReady && (
-                  <button type="button" class="rw-report rw-follow" data-open-follow aria-haspopup="dialog" aria-controls="follow">
+                  <a class="rw-report rw-follow" href={`/${mod.game}/follow/?mod=${mod.slug}`}>
                     <span aria-hidden="true">🔔</span> Follow on Discord
-                  </button>
+                  </a>
                 )}
                 <button type="button" class="rw-report" data-open-report aria-haspopup="dialog" aria-controls="report">
                   Report a problem
@@ -509,7 +508,6 @@ const storeLinks = [
               </section>
             ) : null
           }
-          {!notReady && <FollowDialog modKey={`${mod.game}/${mod.slug}`} name={mod.name} />}
           <ReportForm game={mod.game} mod={mod.slug} name={mod.name} gameName={game?.name ?? ""} />
         </div>
         <script is:inline>
