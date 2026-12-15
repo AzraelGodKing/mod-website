@@ -5,6 +5,7 @@ import { DatabaseSync } from "node:sqlite";
 export function sqliteD1() {
   const sqlite = new DatabaseSync(":memory:");
   const statement = (sql, args = []) => ({
+    sql,
     bind: (...values) => statement(sql, values),
     async run() {
       const result = sqlite.prepare(sql).run(...args);
@@ -22,7 +23,8 @@ export function sqliteD1() {
     prepare: (sql) => statement(sql),
     async batch(statements) {
       const out = [];
-      for (const item of statements) out.push(await item.run());
+      // Like D1, a SELECT in a batch comes back with its rows.
+      for (const item of statements) out.push(/^\s*select/i.test(item.sql) ? await item.all() : await item.run());
       return out;
     },
   };

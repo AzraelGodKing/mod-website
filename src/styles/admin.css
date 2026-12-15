@@ -903,3 +903,42 @@
 .adm-requests-table td:last-child .adm-btn + .adm-btn {
   margin-left: 0.4rem;
 }
+
+/* Overview: gain per day, today first. */
+.adm-daily {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.5rem), 1fr));
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.adm-day {
+  display: grid;
+  gap: 0.15rem;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--adm-line);
+  background: var(--adm-panel);
+}
+.adm-day.is-today {
+  border-color: rgba(201, 161, 91, 0.45);
+  background: linear-gradient(160deg, rgba(201, 161, 91, 0.14), transparent 70%), var(--adm-panel);
+}
+.adm-day-name {
+  color: var(--adm-muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.adm-day strong {
+  color: var(--adm-ok);
+  font-family: "Cormorant Garamond", Palatino, serif;
+  font-size: 1.7rem;
+  font-weight: 600;
+  line-height: 1.05;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.adm-day.is-today strong {
+  color: var(--adm-gold-2);
+}
