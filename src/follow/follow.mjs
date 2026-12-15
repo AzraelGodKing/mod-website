@@ -10,6 +10,9 @@
 // The hourly cron compares the live download versions with the ones it saw last hour
 // (KV follow:seen) and sends one message per follower per new version. Every message carries
 // a link that stops all of that follower's pings.
+//
+// A follower can pick a weekly digest instead: its updates wait in follow_digest and go out as
+// one message on the Monday 00:00 UTC run (sendDigests).
 
 import { hostnameSet, readLimited, turnstileCheck } from "../report/handle.mjs";
 
@@ -30,7 +33,16 @@ const SCHEMA = `CREATE TABLE IF NOT EXISTS mod_follows (
   confirmed INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL,
   last_version TEXT,
+  digest INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (kind, target, mod_key)
+)`;
+
+const DIGEST_SCHEMA = `CREATE TABLE IF NOT EXISTS follow_digest (
+  token TEXT NOT NULL,
+  mod_key TEXT NOT NULL,
+  version TEXT NOT NULL,
+  at TEXT NOT NULL,
+  PRIMARY KEY (token, mod_key)
 )`;
 
 /** @type {WeakMap<object, Promise<unknown>>} */
@@ -38,7 +50,15 @@ const ready = new WeakMap();
 function ensureTable(db) {
   let promise = ready.get(db);
   if (!promise) {
-    promise = db.prepare(SCHEMA).run();
+    promise = (async () => {
+      await db.prepare(SCHEMA).run();
+      await db.prepare(DIGEST_SCHEMA).run();
+      // Follows saved before the weekly digest existed lack its column.
+      const { results } = await db.prepare("PRAGMA table_info(mod_follows)").all();
+      if (!(results ?? []).some((row) => String(row.name) === "digest")) {
+        await db.prepare("ALTER TABLE mod_follows ADD COLUMN digest INTEGER NOT NULL DEFAULT 0").run();
+      }
+    })();
     promise.catch(() => ready.delete(db));
     ready.set(db, promise);
   }
@@ -80,7 +100,7 @@ const newToken = () => [...crypto.getRandomValues(new Uint8Array(16))].map((byte
  * With replace, `mods` is the whole list for `game` (each game's follow page is separate), and
  * that game's mods left off it are unfollowed. Other games' follows are left alone.
  * @param {D1Database} db
- * @param {{ kind: "webhook" | "dm", target: string, mods: string[], confirmed: boolean, replace?: boolean, game?: string }} input
+ * @param {{ kind: "webhook" | "dm", target: string, mods: string[], confirmed: boolean, replace?: boolean, game?: string, digest?: boolean }} input
  */
 export async function addFollows(db, input, now = new Date()) {
   await ensureTable(db);
@@ -105,6 +125,8 @@ export async function addFollows(db, input, now = new Date()) {
             .bind(input.kind, input.target, JSON.stringify(mods), input.game ? `${input.game}/%` : "%"),
         ]
       : []),
+    // How often is one choice for the whole follower, so it applies to every game's mods.
+    ...(input.digest === undefined ? [] : [db.prepare("UPDATE mod_follows SET digest = ?2 WHERE token = ?1").bind(token, input.digest ? 1 : 0)]),
   ]);
   return { token, added: mods.length };
 }
@@ -115,13 +137,14 @@ export async function addFollows(db, input, now = new Date()) {
  */
 export async function followsFor(db, token) {
   await ensureTable(db);
-  const { results } = await db.prepare("SELECT kind, target, mod_key, confirmed FROM mod_follows WHERE token = ?1 ORDER BY mod_key").bind(token).all();
+  const { results } = await db.prepare("SELECT kind, target, mod_key, confirmed, digest FROM mod_follows WHERE token = ?1 ORDER BY mod_key").bind(token).all();
   const rows = results ?? [];
   if (!rows.length) return null;
   return {
     kind: String(rows[0].kind),
     target: String(rows[0].target),
     confirmed: rows.some((row) => Number(row.confirmed) === 1),
+    digest: rows.some((row) => Number(row.digest) === 1),
     mods: rows.map((row) => String(row.mod_key)),
   };
 }
@@ -144,6 +167,7 @@ export async function confirmFollows(db, token) {
 export async function stopFollows(db, token) {
   await ensureTable(db);
   const result = await db.prepare("DELETE FROM mod_follows WHERE token = ?1").bind(token).run();
+  await db.prepare("DELETE FROM follow_digest WHERE token = ?1").bind(token).run();
   return Number(result.meta?.changes ?? 0);
 }
 
@@ -155,7 +179,7 @@ export async function stopFollows(db, token) {
 export async function listFollowers(db) {
   await ensureTable(db);
   const { results } = await db
-    .prepare("SELECT kind, target, token, mod_key, confirmed, created_at, last_version FROM mod_follows ORDER BY created_at")
+    .prepare("SELECT kind, target, token, mod_key, confirmed, created_at, last_version, digest FROM mod_follows ORDER BY created_at")
     .all();
   /** @type {Map<string, any>} */
   const byToken = new Map();
@@ -171,12 +195,14 @@ export async function listFollowers(db) {
           confirmed: false,
           since: String(row.created_at),
           pinged: false,
+          digest: false,
           mods: [],
         })
         .get(token);
     entry.mods.push(String(row.mod_key));
     if (Number(row.confirmed) === 1) entry.confirmed = true;
     if (row.last_version) entry.pinged = true;
+    if (Number(row.digest) === 1) entry.digest = true;
   }
   return [...byToken.values()].sort((a, b) => b.since.localeCompare(a.since));
 }
@@ -296,10 +322,20 @@ export async function notifyFollowers(env, latest, describe, compare, fetchImpl 
       const info = describe(key);
       if (!info) continue;
       const { results } = await db
-        .prepare("SELECT kind, target, token FROM mod_follows WHERE mod_key = ?1 AND confirmed = 1 AND (last_version IS NULL OR last_version != ?2)")
+        .prepare("SELECT kind, target, token, digest FROM mod_follows WHERE mod_key = ?1 AND confirmed = 1 AND (last_version IS NULL OR last_version != ?2)")
         .bind(key, version)
         .all();
       for (const row of results ?? []) {
+        if (Number(row.digest) === 1) {
+          // Weekly digest: keep the newest version for Monday's message.
+          await db.batch([
+            db
+              .prepare("INSERT INTO follow_digest (token, mod_key, version, at) VALUES (?1, ?2, ?3, ?4) ON CONFLICT (token, mod_key) DO UPDATE SET version = excluded.version, at = excluded.at")
+              .bind(String(row.token), key, version, new Date().toISOString()),
+            db.prepare("UPDATE mod_follows SET last_version = ?3 WHERE token = ?1 AND mod_key = ?2").bind(String(row.token), key, version),
+          ]);
+          continue;
+        }
         if (sent >= SENDS_PER_RUN) {
           pending = true;
           break;
@@ -317,6 +353,62 @@ export async function notifyFollowers(env, latest, describe, compare, fetchImpl 
   // With sends left over, the old versions stay so the next run picks them up again.
   if (!pending) await env.STATS.put(SEEN_KEY, JSON.stringify(next));
   if (changed.length) console.log(JSON.stringify({ event: "follow", result: "notified", versions: changed.length, sent }));
+  return { sent };
+}
+
+/** The weekly digest message: every update a follower missed this week. */
+export function digestMessage(updates, token, site = SITE) {
+  const lines = updates
+    .slice(0, 25)
+    .map((update) => `• [${update.name} ${update.version}](${site}/${update.key}/#changelog) (${update.gameName})`);
+  if (updates.length > 25) lines.push(`…and ${updates.length - 25} more.`);
+  const game = updates[0]?.key.split("/")[0] ?? "";
+  return {
+    username: "Azrael's Mods",
+    allowed_mentions: { parse: [] },
+    embeds: [
+      {
+        title: `This week: ${updates.length} ${updates.length === 1 ? "mod update" : "mod updates"}`,
+        description: `${lines.join("\n")}\n\n[Pick which mods ping you](${site}/${game}/follow/?t=${token}) · [Stop all pings](${site}/api/follow/stop?t=${token})`,
+        color: 0xc9a15b,
+      },
+    ],
+  };
+}
+
+/**
+ * The Monday step: one message per weekly-digest follower with the week's updates.
+ * @param {(key: string) => { name: string, gameName: string } | undefined} describe
+ */
+export async function sendDigests(env, describe, fetchImpl = fetch, site = SITE) {
+  const db = env.DOWNLOADS_DB;
+  if (!db) return { sent: 0 };
+  await ensureTable(db);
+  const { results } = await db
+    .prepare(
+      `SELECT d.token, d.mod_key, d.version, f.kind, f.target FROM follow_digest d
+       JOIN mod_follows f ON f.token = d.token AND f.mod_key = d.mod_key ORDER BY d.token, d.mod_key`,
+    )
+    .all();
+  /** @type {Map<string, { kind: string, target: string, updates: any[] }>} */
+  const byToken = new Map();
+  for (const row of results ?? []) {
+    const info = describe(String(row.mod_key));
+    if (!info) continue;
+    const entry = byToken.get(String(row.token)) ?? byToken.set(String(row.token), { kind: String(row.kind), target: String(row.target), updates: [] }).get(String(row.token));
+    entry.updates.push({ key: String(row.mod_key), version: String(row.version), ...info });
+  }
+  let sent = 0;
+  for (const [token, entry] of byToken) {
+    if (sent >= SENDS_PER_RUN) break;
+    const result = await deliver(env, entry.kind, entry.target, digestMessage(entry.updates, token, site), fetchImpl);
+    sent += 1;
+    if (result === "gone") await stopFollows(db, token);
+    else if (result === "sent") await db.prepare("DELETE FROM follow_digest WHERE token = ?1").bind(token).run();
+  }
+  // Rows whose follow was removed since have nobody to go to.
+  await db.prepare("DELETE FROM follow_digest WHERE token NOT IN (SELECT token FROM mod_follows)").run();
+  if (sent) console.log(JSON.stringify({ event: "follow", result: "digests", sent }));
   return { sent };
 }
 
@@ -359,6 +451,7 @@ export async function handleFollow(request, env, url, describe, fetchImpl = fetc
         kind: found.kind,
         where: describeTarget(found.kind, found.target),
         confirmed: found.confirmed,
+        digest: found.digest,
         mods: found.mods.filter((key) => !game || key.startsWith(`${game}/`)),
         otherGames: found.mods.some((key) => game && !key.startsWith(`${game}/`)),
       });
@@ -391,12 +484,13 @@ export async function handleFollow(request, env, url, describe, fetchImpl = fetc
   const mods = [...new Set((Array.isArray(payload.mods) ? payload.mods : []).map(String))]
     .filter((key) => describe(key) && (!game || key.startsWith(`${game}/`)))
     .slice(0, MAX_MODS);
+  const digest = payload.digest === undefined ? undefined : payload.digest === true;
   if (path === "/api/follow/manage") {
     // The token from a ping's link proves who this is, so no Turnstile here.
     const manageToken = String(payload.t ?? "");
     const found = /^[0-9a-f]{32}$/.test(manageToken) ? await followsFor(db, manageToken) : null;
     if (!found || !game) return json(404, { error: "That manage link has expired. Follow again below." });
-    await addFollows(db, { kind: found.kind, target: found.target, mods, confirmed: found.confirmed, replace: true, game });
+    await addFollows(db, { kind: found.kind, target: found.target, mods, confirmed: found.confirmed, replace: true, game, digest });
     console.log(JSON.stringify({ event: "follow", result: "managed", mods: mods.length }));
     return json(200, { ok: true, mods, message: mods.length ? `Saved. You follow ${mods.length} ${mods.length === 1 ? "mod" : "mods"} here.` : "Saved. No pings for this game any more." });
   }
@@ -421,7 +515,7 @@ export async function handleFollow(request, env, url, describe, fetchImpl = fetc
   const names = mods.map((key) => describe(key)?.name).filter(Boolean);
   const list = names.length > 3 ? `${names.slice(0, 3).join(", ")} and ${names.length - 3} more` : names.join(", ");
   if (kind === "webhook") {
-    const saved = await addFollows(db, { kind, target, mods, confirmed: true, replace: !!game, game });
+    const saved = await addFollows(db, { kind, target, mods, confirmed: true, replace: !!game, game, digest });
     const result = await deliver(
       env,
       "webhook",
@@ -429,7 +523,7 @@ export async function handleFollow(request, env, url, describe, fetchImpl = fetc
       {
         username: "Azrael's Mods",
         allowed_mentions: { parse: [] },
-        content: `This channel now gets a message when ${list} ${names.length === 1 ? "gets" : "get"} a new version. [Change which mods](${SITE}/${game || mods[0].split("/")[0]}/follow/?t=${saved.token}) · [Stop all pings](${SITE}/api/follow/stop?t=${saved.token})`,
+        content: `This channel now gets ${digest ? "a Monday summary of the week's updates to" : "a message when"} ${list}${digest ? "" : ` ${names.length === 1 ? "gets" : "get"} a new version`}. [Change which mods](${SITE}/${game || mods[0].split("/")[0]}/follow/?t=${saved.token}) · [Stop all pings](${SITE}/api/follow/stop?t=${saved.token})`,
       },
       fetchImpl,
     );
@@ -440,7 +534,7 @@ export async function handleFollow(request, env, url, describe, fetchImpl = fetc
     console.log(JSON.stringify({ event: "follow", result: "webhook", mods: mods.length }));
     return json(200, { ok: true, kind, token: saved.token, message: "Done. Check the channel: a message from Azrael's Mods is there, with a link to change your picks later." });
   }
-  const saved = await addFollows(db, { kind, target, mods, confirmed: false, replace: !!game, game });
+  const saved = await addFollows(db, { kind, target, mods, confirmed: false, replace: !!game, game, digest });
   const result = await deliver(
     env,
     "dm",

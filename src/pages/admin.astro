@@ -276,6 +276,57 @@ const links = [
             </ul>
           </section>
         </div>
+        <div class="adm-split">
+          <section class="adm-card">
+            <h2>Site banner</h2>
+            <p class="adm-muted" id="adm-banner-now">No banner is up.</p>
+            <form class="adm-donor-add" id="adm-banner-form">
+              <label class="adm-donor-message">
+                <span>Notice (up to 200 characters)</span>
+                <input name="text" type="text" maxlength="200" required placeholder="Server restart at 6 PM, back in 10 minutes" />
+              </label>
+              <label>
+                <span>Link (optional)</span>
+                <input name="link" type="text" maxlength="300" placeholder="/7-days-to-die or https://…" />
+              </label>
+              <label>
+                <span>Ends (optional, your time)</span>
+                <input name="until" type="datetime-local" />
+              </label>
+              <label class="adm-check">
+                <input name="warn" type="checkbox" /> Orange (warning) instead of blue
+              </label>
+              <p class="adm-row-actions">
+                <button type="submit" class="adm-btn is-primary">Put it up</button>
+                <button type="button" class="adm-btn is-quiet" id="adm-banner-clear">Take it down</button>
+              </p>
+            </form>
+            <p class="adm-status" id="adm-banner-status" role="status"></p>
+          </section>
+          <section class="adm-card">
+            <h2>Weekly summary</h2>
+            <p class="adm-muted">
+              Every Monday at 00:00 UTC the site posts your week (downloads, reviews, requests, followers, packs, patches to
+              check) to a Discord webhook of yours.
+            </p>
+            <p id="adm-summary-now" class="adm-muted"></p>
+            <form class="adm-donor-add" id="adm-summary-form">
+              <label class="adm-donor-message">
+                <span>Your webhook link</span>
+                <input name="webhook" type="text" autocomplete="off" spellcheck="false" placeholder="https://discord.com/api/webhooks/…" />
+              </label>
+              <p class="adm-row-actions">
+                <button type="submit" class="adm-btn is-primary">Save</button>
+                <button type="button" class="adm-btn" id="adm-summary-send">Send one now</button>
+                <button type="button" class="adm-btn is-quiet" id="adm-summary-remove">Stop</button>
+              </p>
+            </form>
+            <p class="adm-status" id="adm-summary-status" role="status"></p>
+            <h2 class="adm-subhead">Backup</h2>
+            <p class="adm-muted">One JSON file with reviews, requests, followers (webhook links included, so keep it private), packs, patch checks and votes, and supporters.</p>
+            <p><button type="button" class="adm-btn" id="adm-export">Download backup</button></p>
+          </section>
+        </div>
       </section>
 
       <section class="adm-panel" role="tabpanel" id="panel-downloads" aria-labelledby="tab-downloads" data-panel="downloads" hidden>
@@ -623,11 +674,12 @@ const links = [
                   <th scope="col">Game</th>
                   <th scope="col">Status</th>
                   <th scope="col">You confirmed</th>
+                  <th scope="col">Players say</th>
                   <th scope="col"><span class="sr-only">Actions</span></th>
                 </tr>
               </thead>
               <tbody id="adm-watch-mods">
-                <tr><td colspan="5" class="adm-muted">Loading…</td></tr>
+                <tr><td colspan="6" class="adm-muted">Loading…</td></tr>
               </tbody>
             </table>
           </div>
@@ -1464,7 +1516,7 @@ const links = [
         const tbody = $("#adm-watch-mods");
         const onlyWaiting = $("#adm-watch-unchecked").checked;
         const rows = Object.entries(watch.mods).filter(([, state]) => !onlyWaiting || state === "unchecked");
-        if (rows.length === 0) return emptyRow(tbody, 5, onlyWaiting ? "Every mod is checked on its game's current patch." : "No mods.");
+        if (rows.length === 0) return emptyRow(tbody, 6, onlyWaiting ? "Every mod is checked on its game's current patch." : "No mods.");
         tbody.replaceChildren(
           ...rows.map(([key, state]) => {
             const row = document.createElement("tr");
@@ -1483,7 +1535,10 @@ const links = [
             const action = document.createElement("td");
             if (state !== "ok") action.append(button("Confirm", () => playersAction("/api/admin/watch/confirm", { keys: [key] }, `Confirmed ${names[key] ?? key}.`)));
             else if (checked) action.append(button("Undo", () => playersAction("/api/admin/watch/unconfirm", { key }, "Taken back.")));
-            row.append(name, cell(gameNames[key.split("/")[0]] ?? ""), stateCell, checked ? timeCell(checked) : cell("—"), action);
+            const vote = playersData.votes?.[key];
+            const voteCell = cell(vote ? `👍 ${format(vote.works)} · 👎 ${format(vote.broke)}` : "—");
+            if (vote?.broke) voteCell.classList.add("is-warn-text");
+            row.append(name, cell(gameNames[key.split("/")[0]] ?? ""), stateCell, checked ? timeCell(checked) : cell("—"), voteCell, action);
             return row;
           }),
         );
@@ -1500,6 +1555,12 @@ const links = [
             const text = document.createElement("th");
             text.scope = "row";
             text.textContent = `${entry.thumb > 0 ? "👍" : "👎"} ${entry.note}`;
+            if (entry.reply) {
+              const reply = document.createElement("span");
+              reply.className = "adm-reply";
+              reply.textContent = `You: ${entry.reply}`;
+              text.append(reply);
+            }
             const [label, tone] = labels[entry.status] ?? [entry.status, "muted"];
             const pill = document.createElement("span");
             pill.className = `adm-pill is-${tone}`;
@@ -1509,6 +1570,12 @@ const links = [
             const action = document.createElement("td");
             if (entry.status !== "approved") action.append(button("Approve", () => playersAction("/api/admin/reviews", { id: entry.id, status: "approved" }, "Approved.")));
             if (entry.status !== "hidden") action.append(button("Hide", () => playersAction("/api/admin/reviews", { id: entry.id, status: "hidden" }, "Hidden.")));
+            action.append(
+              button(entry.reply ? "Edit reply" : "Reply", () => {
+                const text = prompt("Your reply, shown under the note on the mod page (leave empty to remove it):", entry.reply ?? "");
+                if (text !== null) playersAction("/api/admin/reviews/reply", { id: entry.id, reply: text }, text.trim() ? "Reply saved." : "Reply removed.");
+              }),
+            );
             action.append(
               button("Delete", () => {
                 if (confirm("Delete this review, thumb and all?")) playersAction("/api/admin/reviews/delete", { id: entry.id }, "Deleted.");
@@ -1595,7 +1662,7 @@ const links = [
             modsCell.append(chips);
             const pill = document.createElement("span");
             pill.className = `adm-pill is-${entry.confirmed ? "ok" : "warn"}`;
-            pill.textContent = entry.confirmed ? (entry.pinged ? "Active, pinged" : "Active") : "Not confirmed";
+            pill.textContent = entry.confirmed ? `${entry.pinged ? "Active, pinged" : "Active"}${entry.digest ? " · weekly" : ""}` : "Not confirmed";
             const stateCell = document.createElement("td");
             stateCell.append(pill);
             const action = document.createElement("td");
@@ -1931,8 +1998,11 @@ const links = [
         for (const [game, count] of Object.entries(todo.unchecked ?? {})) {
           add(count, `${count === 1 ? "mod" : "mods"} not checked on the current patch`, "players", `${gameNames[game] ?? game}: `);
         }
+        for (const entry of todo.broke ?? []) {
+          add(entry.broke, `${entry.broke === 1 ? "player says" : "players say"} ${names[entry.key] ?? entry.key} broke on the current patch`, "players");
+        }
         setBadge("requests", todo.requests ?? 0);
-        setBadge("players", (todo.notes ?? 0) + Object.values(todo.unchecked ?? {}).reduce((sum, value) => sum + value, 0));
+        setBadge("players", (todo.notes ?? 0) + Object.values(todo.unchecked ?? {}).reduce((sum, value) => sum + value, 0) + (todo.broke?.length ?? 0));
         const list = $("#adm-todo");
         if (items.length === 0) {
           const item = document.createElement("li");
@@ -1983,12 +2053,96 @@ const links = [
               : "Follow pings haven't run yet (hourly)",
           );
           setCheck("trending", jobs.trending ? true : null, jobs.trending ? `Trending rows updated ${ago(jobs.trending)}` : "Trending rows not worked out yet");
+          if (jobs.summary) setCheck("summary", jobs.summary.result === "sent", `Weekly summary ${jobs.summary.result === "sent" ? "sent" : "failed"} ${ago(jobs.summary.at)}`);
           renderTodo(data.todo ?? {});
+          loadSiteTools();
         } catch (error) {
           if (error.status === 401) return showLogin(error.message);
           setCheck("overview", false, error.message);
         }
       }
+
+      // ---- Site banner, weekly summary and backup ----
+      const bannerForm = $("#adm-banner-form");
+      const summaryForm = $("#adm-summary-form");
+      const toolStatus = (id, text) => ($(`#adm-${id}-status`).textContent = text);
+      async function loadSiteTools() {
+        try {
+          const [{ banner }, summary] = await Promise.all([call("/api/admin/banner"), call("/api/admin/summary")]);
+          const ended = banner?.until && Date.parse(banner.until) <= Date.now();
+          $("#adm-banner-now").textContent = banner
+            ? `${ended ? "Ended" : "Up now"}: "${banner.text}"${banner.until ? ` (${ended ? "ended" : "ends"} ${when(banner.until)})` : ""}`
+            : "No banner is up.";
+          $("#adm-summary-now").textContent = summary.webhook
+            ? `Posting to ${summary.webhook}.${summary.last ? ` Last one ${summary.last.result === "sent" ? "sent" : "failed"} ${ago(summary.last.at)}.` : ""}`
+            : "No webhook saved yet, so nothing is sent.";
+        } catch (error) {
+          if (error.status === 401) return showLogin(error.message);
+        }
+      }
+      bannerForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const form = bannerForm.elements;
+        try {
+          await call("/api/admin/banner", "POST", {
+            text: form.text.value,
+            link: form.link.value,
+            tone: form.warn.checked ? "warn" : "info",
+            until: form.until.value ? new Date(form.until.value).toISOString() : null,
+          });
+          toolStatus("banner", "Banner is up. Pages show it within a minute.");
+          loadSiteTools();
+        } catch (error) {
+          if (error.status === 401) return showLogin(error.message);
+          toolStatus("banner", error.message);
+        }
+      });
+      $("#adm-banner-clear").addEventListener("click", async () => {
+        try {
+          await call("/api/admin/banner", "POST", { clear: true });
+          toolStatus("banner", "Banner taken down.");
+          loadSiteTools();
+        } catch (error) {
+          toolStatus("banner", error.message);
+        }
+      });
+      const summaryCall = async (payload, done) => {
+        try {
+          await call("/api/admin/summary", "POST", payload);
+          toolStatus("summary", done);
+          summaryForm.elements.webhook.value = "";
+          loadSiteTools();
+        } catch (error) {
+          if (error.status === 401) return showLogin(error.message);
+          toolStatus("summary", error.message);
+        }
+      };
+      summaryForm.addEventListener("submit", (event) => {
+        event.preventDefault();
+        summaryCall({ webhook: summaryForm.elements.webhook.value }, "Saved. The first summary goes out next Monday.");
+      });
+      $("#adm-summary-send").addEventListener("click", () => {
+        const webhook = summaryForm.elements.webhook.value.trim();
+        summaryCall(webhook ? { webhook, send: true } : { send: true }, "Sent. Check the channel.");
+      });
+      $("#adm-summary-remove").addEventListener("click", () => {
+        if (confirm("Stop the weekly summary?")) summaryCall({ remove: true }, "Stopped.");
+      });
+      $("#adm-export").addEventListener("click", async (event) => {
+        const button = event.currentTarget;
+        button.disabled = true;
+        try {
+          const data = await call("/api/admin/export");
+          const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+          const link = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: `azraels-mods-backup-${data.exportedAt.slice(0, 10)}.json` });
+          link.click();
+          URL.revokeObjectURL(link.href);
+        } catch (error) {
+          if (error.status === 401) return showLogin(error.message);
+          alert(error.message);
+        }
+        button.disabled = false;
+      });
 
       // ---- POI ingest token ----
       // The token is only fetched when asked for, kept in memory, and hidden again after a minute.

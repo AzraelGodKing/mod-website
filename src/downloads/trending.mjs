@@ -87,6 +87,32 @@ export function rankTrending(mods, known) {
  * @param {Date} [now]
  */
 export async function trending(db, known, now = new Date()) {
+  const { mods } = await recentGains(db, now);
+  return { updatedAt: now.toISOString(), ...rankTrending(mods, known) };
+}
+
+/**
+ * Downloads gained over the last 7 UTC days and the 7 before, in all and for the top mods.
+ * @param {D1Database} db
+ * @param {Set<string>} [known]
+ */
+export async function weekGains(db, known, now = new Date()) {
+  const { mods } = await recentGains(db, now);
+  let total = 0;
+  let before = 0;
+  const rows = [];
+  for (const [key, days] of Object.entries(mods)) {
+    if (known && !known.has(key)) continue;
+    const week = days.slice(-WEEK).reduce((sum, value) => sum + value, 0);
+    total += week;
+    before += days.slice(-2 * WEEK, -WEEK).reduce((sum, value) => sum + value, 0);
+    if (week > 0) rows.push({ key, week });
+  }
+  rows.sort((a, b) => b.week - a.week || a.key.localeCompare(b.key));
+  return { total, before, top: rows.slice(0, 5) };
+}
+
+async function recentGains(db, now) {
   const dayList = [];
   for (let back = 2 * WEEK - 1; back >= 0; back -= 1) dayList.push(utcDay(now.getTime() - back * DAY_MS));
   const before = utcDay(Date.parse(`${dayList[0]}T00:00:00Z`) - DAY_MS);
@@ -102,5 +128,5 @@ export async function trending(db, known, now = new Date()) {
     read("SELECT key, day, count FROM site_downloads_daily WHERE day >= ?1", dayList[0]),
     read("SELECT key, day, thunderstore, nexus, steam FROM store_daily WHERE day >= ?1 ORDER BY day", before),
   ]);
-  return { updatedAt: now.toISOString(), ...rankTrending(dailyTotals(clicks, stores, dayList), known) };
+  return { mods: dailyTotals(clicks, stores, dayList) };
 }

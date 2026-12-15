@@ -42,6 +42,14 @@ const sevenInfo = sevendays ? indexInfo(mod) : undefined;
 const info = sevenInfo ?? hubInfo(mod);
 const countRows = statRows(mod.game, true);
 const countValues = statValues(statsSnapshot, "mod", `${mod.game}/${mod.slug}`);
+// "Often downloaded with": names and pictures of this game's other mods; the picks come from /api/related.
+const siblings = JSON.stringify(
+  Object.fromEntries(
+    modsForGame(mod.game)
+      .filter((entry) => entry.slug !== mod.slug && !isNotReady(entry))
+      .map((entry) => [`${entry.game}/${entry.slug}`, { n: entry.name, t: previewFor(entry)?.thumb ?? null }]),
+  ),
+).replace(/</g, "\\u003c");
 const commands = sevendays ? commandsFor(mod.slug) : undefined;
 const guide = mod.guide;
 // The "Works with" list links each mod this game has a page for.
@@ -222,7 +230,14 @@ const storeLinks = [
                 )}
                 <div data-watch={`${mod.game}/${mod.slug}`} hidden>
                   <dt>Game patch</dt>
-                  <dd><span class="zd-watch" data-watch-pill></span><small data-watch-note></small></dd>
+                  <dd>
+                    <span class="zd-watch" data-watch-pill></span><small data-watch-note></small>
+                    <span class="zd-patch-vote" data-patch-vote hidden>
+                      <span data-patch-ask>Works for you on this patch?</span>
+                      <button type="button" data-vote="works" aria-pressed="false">👍 Works <span data-vote-count="works"></span></button>
+                      <button type="button" data-vote="broke" aria-pressed="false">👎 Broke <span data-vote-count="broke"></span></button>
+                    </span>
+                  </dd>
                 </div>
                 {direct && (
                   <div>
@@ -455,6 +470,12 @@ const storeLinks = [
             )
           }
           <Reviews modKey={`${mod.game}/${mod.slug}`} name={mod.name} />
+          <section class="rw-section zd-related" data-related={`${mod.game}/${mod.slug}`} aria-labelledby="related-title" hidden>
+            <h2 id="related-title">Often downloaded with</h2>
+            <p class="zd-trend-note">From the mod packs players share.</p>
+            <ul class="zd-related-list" data-related-list></ul>
+            <script type="application/json" data-related-mods set:html={siblings} />
+          </section>
           {
             guide?.notes?.length ? (
               <section class="rw-section">
@@ -581,6 +602,76 @@ const storeLinks = [
                   ? `Checked on ${patch.label}`
                   : `Not checked since ${patch.label}${patch.label.startsWith("the ") ? "" : ` (${day.format(new Date(patch.releasedAt))})`}. It probably still works; Azrael checks after each patch.`;
                 row.hidden = false;
+              })
+              .catch(() => {});
+            // Players' "works on this patch" votes.
+            const box = row.querySelector("[data-patch-vote]");
+            const key = row.dataset.watch;
+            const show = (data) => {
+              if (!data?.patch) return;
+              for (const button of box.querySelectorAll("[data-vote]")) {
+                const which = button.dataset.vote;
+                button.setAttribute("aria-pressed", String(data.mine === which));
+                box.querySelector(`[data-vote-count="${which}"]`).textContent = data[which] ? `(${data[which]})` : "";
+              }
+              box.hidden = false;
+              row.hidden = false;
+            };
+            let mine = null;
+            fetch(`/api/patch-votes?mod=${encodeURIComponent(key)}`)
+              .then((res) => (res.ok ? res.json() : null))
+              .then((data) => {
+                mine = data?.mine ?? null;
+                show(data);
+              })
+              .catch(() => {});
+            for (const button of box.querySelectorAll("[data-vote]")) {
+              button.addEventListener("click", async () => {
+                const which = button.dataset.vote;
+                const works = mine === which ? null : which === "works";
+                try {
+                  const res = await fetch("/api/patch-votes", {
+                    method: "POST",
+                    headers: { "content-type": "application/json" },
+                    body: JSON.stringify({ mod: key, works }),
+                  });
+                  const data = await res.json();
+                  if (res.ok) {
+                    mine = data.mine;
+                    show(data);
+                    box.querySelector("[data-patch-ask]").textContent = mine ? "Thanks for telling us." : "Works for you on this patch?";
+                  }
+                } catch {}
+              });
+            }
+          })();
+          // "Often downloaded with", from shared packs. Hidden until there are enough packs.
+          (() => {
+            const section = document.querySelector("[data-related]");
+            if (!section) return;
+            const known = JSON.parse(section.querySelector("[data-related-mods]").textContent || "{}");
+            fetch(`/api/related?mod=${encodeURIComponent(section.dataset.related)}`)
+              .then((res) => (res.ok ? res.json() : null))
+              .then((data) => {
+                const picks = (data?.mods ?? []).filter((key) => known[key]);
+                if (!picks.length) return;
+                section.querySelector("[data-related-list]").replaceChildren(
+                  ...picks.map((key) => {
+                    const li = document.createElement("li");
+                    const a = document.createElement("a");
+                    a.href = `/${key}`;
+                    if (known[key].t) {
+                      const img = Object.assign(document.createElement("img"), { src: known[key].t, alt: "", width: 112, height: 70, loading: "lazy", decoding: "async" });
+                      a.append(img);
+                    }
+                    const name = document.createElement("span");
+                    name.textContent = known[key].n;
+                    a.append(name);
+                    li.append(a);
+                    return li;
+                  }),
+                );
+                section.hidden = false;
               })
               .catch(() => {});
           })();

@@ -3063,6 +3063,35 @@ button.req-open {
   margin-top: 0.25rem;
 }
 
+.zd-patch-vote {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.45rem;
+  font-size: 0.8rem;
+}
+
+.zd-patch-vote[hidden] {
+  display: none;
+}
+
+.zd-patch-vote button {
+  padding: 0.15rem 0.55rem;
+  border: 1px solid color-mix(in srgb, var(--hero-ink, var(--ink)) 25%, transparent);
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.zd-patch-vote button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+}
+
 /* ---- Player reviews ---- */
 .reviews-score {
   margin: 0;
@@ -3196,9 +3225,88 @@ button.req-open {
   margin: 0;
 }
 
+.reviews-reply {
+  margin-top: 0.6rem;
+  margin-left: 0.6rem;
+  padding: 0.5rem 0.75rem;
+  border-left: 2px solid color-mix(in srgb, var(--accent) 60%, transparent);
+  background: color-mix(in srgb, var(--hero-ink, var(--ink)) 4%, transparent);
+}
+
 .reviews-note-head {
   margin-bottom: 0.25rem !important;
   font-size: 0.82rem;
   font-weight: 600;
   opacity: 0.8;
+}
+
+/* ---- "Often downloaded with" on mod pages ---- */
+.zd-related-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  gap: 0.75rem;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.zd-related-list a {
+  display: grid;
+  gap: 0.4rem;
+  padding: 0.5rem;
+  border: 1px solid color-mix(in srgb, var(--hero-ink, var(--ink)) 14%, transparent);
+  border-radius: 0.75rem;
+  color: inherit;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.zd-related-list a:hover {
+  border-color: var(--accent);
+}
+
+.zd-related-list img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 10;
+  border-radius: 0.5rem;
+  object-fit: cover;
+}
+
+/* ---- Site banner from /admin ---- */
+.site-banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  padding: 0.55rem 1rem;
+  background: #2b5f8f;
+  color: #fff;
+  font-size: 0.92rem;
+  font-weight: 600;
+  text-align: center;
+}
+
+.site-banner[hidden] {
+  display: none;
+}
+
+.site-banner.is-warn {
+  background: #a8541c;
+}
+
+.site-banner a {
+  color: inherit;
+  text-decoration: underline;
+}
+
+.site-banner button {
+  flex: none;
+  padding: 0 0.4rem;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
 }

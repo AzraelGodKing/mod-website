@@ -34,11 +34,14 @@ import { BADGE_COLORS, compactNumber, downloadTotal, parseBadgePath, renderBadge
 import { deleteManual, listAll as listDonations, listPublic as publicDonors, manualDonation, parseKofi, recordDonation, setHidden as hideDonation, tokenMatches } from "./donors/donors.mjs";
 import { deleteRequest, handleRequests, listAll as listRequests, updateRequest } from "./requests/requests.mjs";
 import { dailyGains, recordReading } from "./downloads/daily.mjs";
-import { trending } from "./downloads/trending.mjs";
+import { trending, weekGains } from "./downloads/trending.mjs";
 import { checkGameBuilds, confirmMods, gameBuilds, modChecks, modStatuses, unconfirmMod, updateBuild } from "./gamewatch/watch.mjs";
-import { deliver, followCounts, followsFor, handleFollow, listFollowers, notifyFollowers, removeFollower } from "./follow/follow.mjs";
-import { deleteReview, handleReviews, listNotes, reviewTotals, setNoteStatus } from "./reviews/reviews.mjs";
-import { deletePack, handlePacks, prunePacks, topPacks, touchPack } from "./packs/packs.mjs";
+import { cleanWebhook, deliver, followCounts, followsFor, handleFollow, listFollowers, notifyFollowers, removeFollower, sendDigests } from "./follow/follow.mjs";
+import { handlePatchVotes, patchVoteTotals } from "./gamewatch/votes.mjs";
+import { BANNER_KEY, cleanBanner, liveBanner } from "./banner/banner.mjs";
+import { SUMMARY_WEBHOOK_KEY, summaryFacts, summaryMessage } from "./summary/weekly.mjs";
+import { deleteReview, handleReviews, listNotes, reviewTotals, setNoteStatus, setReply } from "./reviews/reviews.mjs";
+import { deletePack, handlePacks, prunePacks, relatedMods, topPacks, touchPack } from "./packs/packs.mjs";
 import { downloadHistory, isBot, modTrend, recordDownload, recordStoreDay, siteCounts, siteDownloadLog, withSiteCounts } from "./downloads/count.mjs";
 
 interface CatalogMod {
@@ -292,7 +295,59 @@ async function refreshTrending(env: SiteEnv) {
   if (!env.DOWNLOADS_DB) return null;
   const result = await trending(env.DOWNLOADS_DB, publicKeys);
   await env.STATS.put(TRENDING_KEY, JSON.stringify(result));
+  // "Often downloaded with" on mod pages, from shared packs.
+  await env.STATS.put(RELATED_KEY, JSON.stringify(await relatedMods(env.DOWNLOADS_DB, publicKeys)));
   return result;
+}
+const RELATED_KEY = "related";
+async function handleRelated(request: Request, env: SiteEnv, url: URL): Promise<Response> {
+  if (request.method !== "GET" && request.method !== "HEAD") return new Response("Method not allowed", { status: 405, headers: { allow: "GET, HEAD" } });
+  const key = url.searchParams.get("mod") ?? "";
+  const related = publicKeys.has(key) ? ((await env.STATS.get<Record<string, string[]>>(RELATED_KEY, "json")) ?? {}) : {};
+  return new Response(JSON.stringify({ mods: related[key] ?? [] }), {
+    headers: { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=900" },
+  });
+}
+
+// Site banner from /admin, shown on every page.
+async function handleBanner(request: Request, env: SiteEnv): Promise<Response> {
+  if (request.method !== "GET" && request.method !== "HEAD") return new Response("Method not allowed", { status: 405, headers: { allow: "GET, HEAD" } });
+  const banner = liveBanner(await env.STATS.get(BANNER_KEY, "json"));
+  return new Response(JSON.stringify({ banner }), {
+    headers: { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=60" },
+  });
+}
+
+// Weekly summary for Azrael in Discord (Monday 00:00 UTC, or "Send one now" in /admin).
+async function sendWeeklySummary(env: SiteEnv, db: D1Database): Promise<"sent" | "no-webhook" | "failed"> {
+  const webhook = await env.STATS.get(SUMMARY_WEBHOOK_KEY);
+  if (!webhook) return "no-webhook";
+  const [week, watch] = await Promise.all([weekGains(db, publicKeys), gameWatch(env)]);
+  const votes = await patchVoteTotals(db, watch.games as Record<string, { patch: { build: string } | null }>).catch(() => ({}) as Record<string, { works: number; broke: number }>);
+  const broke = Object.entries(votes)
+    .filter(([, entry]) => entry.broke > 0)
+    .map(([key, entry]) => ({ key, broke: entry.broke }))
+    .sort((a, b) => b.broke - a.broke);
+  const unchecked = Object.values(watch.mods as Record<string, string>).filter((state) => state === "unchecked").length;
+  const facts = await summaryFacts(db, { week, unchecked, broke });
+  const result = await deliver(env, "webhook", webhook, summaryMessage(facts, (key) => describeMod(key)?.name ?? key));
+  await env.STATS.put("summary:last", JSON.stringify({ at: new Date().toISOString(), result }));
+  return result === "sent" ? "sent" : "failed";
+}
+
+// Admin backup: every table the player features keep, as one JSON file.
+const EXPORT_TABLES = ["mod_reviews", "mod_requests", "mod_request_votes", "mod_follows", "follow_digest", "mod_packs", "game_builds", "mod_checks", "patch_votes", "donations"];
+async function exportTables(env: SiteEnv, db: D1Database) {
+  const tables: Record<string, unknown[]> = {};
+  for (const table of EXPORT_TABLES) {
+    try {
+      tables[table] = (await db.prepare(`SELECT * FROM ${table}`).all()).results ?? [];
+    } catch {
+      // Not made yet: that feature has never been used.
+      tables[table] = [];
+    }
+  }
+  return { exportedAt: new Date().toISOString(), site: "azraelsmods.com", banner: await env.STATS.get(BANNER_KEY, "json"), tables };
 }
 async function handleTrending(request: Request, env: SiteEnv): Promise<Response> {
   if (request.method !== "GET" && request.method !== "HEAD") return new Response("Method not allowed", { status: 405, headers: { allow: "GET, HEAD" } });
@@ -637,6 +692,11 @@ const privateAdminRoutes: Record<string, AdminRoute> = {
     for (const [key, state] of Object.entries(watch.mods as Record<string, string>)) {
       if (state === "unchecked") unchecked[key.split("/")[0]] = (unchecked[key.split("/")[0]] ?? 0) + 1;
     }
+    // Mods players say broke on the current patch and Azrael hasn't confirmed since.
+    const votes = db ? await patchVoteTotals(db, watch.games as Record<string, { patch: { build: string } | null }>).catch(() => ({}) as Record<string, { broke: number }>) : {};
+    const broke = Object.entries(votes as Record<string, { broke: number }>)
+      .filter(([key, entry]) => entry.broke > 0 && (watch.mods as Record<string, string>)[key] !== "ok")
+      .map(([key, entry]) => ({ key, broke: entry.broke }));
     return adminJson(200, {
       sessions,
       password: !!env.ADMIN_TOKEN,
@@ -650,8 +710,9 @@ const privateAdminRoutes: Record<string, AdminRoute> = {
         requests: requests.filter((entry: { status: string }) => entry.status === "pending").length,
         notes: notes.filter((entry: { status: string }) => entry.status === "pending").length,
         unchecked,
+        broke,
       },
-      jobs: { watch: watchLast, follow: followLast, trending: trendingNow?.updatedAt ?? null },
+      jobs: { watch: watchLast, follow: followLast, trending: trendingNow?.updatedAt ?? null, summary: await env.STATS.get("summary:last", "json") },
     });
   },
   "GET /api/admin/donors": async (_request, env, _url, db) =>
@@ -700,7 +761,8 @@ const privateAdminRoutes: Record<string, AdminRoute> = {
       gameWatch(env),
       listFollowers(db),
     ]);
-    return adminJson(200, { notes, totals, follows, packs, watch, followers, discordDm: !!env.DISCORD_BOT_TOKEN });
+    const votes = await patchVoteTotals(db, watch.games as Record<string, { patch: { build: string } | null }>).catch(() => ({}));
+    return adminJson(200, { notes, totals, follows, packs, watch, votes, followers, discordDm: !!env.DISCORD_BOT_TOKEN });
   },
   "POST /api/admin/packs/delete": async (request, _env, _url, db) => {
     if (!db) return needsDb();
@@ -740,6 +802,54 @@ const privateAdminRoutes: Record<string, AdminRoute> = {
     return (await setNoteStatus(db, String(body?.id ?? ""), String(body?.status ?? "")))
       ? adminJson(200, { saved: true })
       : adminJson(404, { error: "That review no longer exists." });
+  },
+  "POST /api/admin/reviews/reply": async (request, _env, _url, db) => {
+    if (!db) return needsDb();
+    const body = await readJson<{ id?: string; reply?: string }>(request);
+    return (await setReply(db, String(body?.id ?? ""), String(body?.reply ?? "")))
+      ? adminJson(200, { saved: true })
+      : adminJson(404, { error: "That review no longer exists." });
+  },
+  "GET /api/admin/banner": async (_request, env) => adminJson(200, { banner: await env.STATS.get(BANNER_KEY, "json") }),
+  "POST /api/admin/banner": async (request, env) => {
+    const body = await readJson<Record<string, unknown>>(request);
+    if (body?.clear) {
+      await env.STATS.delete(BANNER_KEY);
+      return adminJson(200, { banner: null });
+    }
+    const cleaned = cleanBanner(body);
+    if ("error" in cleaned) return adminJson(400, { error: cleaned.error });
+    await env.STATS.put(BANNER_KEY, JSON.stringify(cleaned.banner));
+    return adminJson(200, { banner: cleaned.banner });
+  },
+  "GET /api/admin/summary": async (_request, env) => {
+    const webhook = await env.STATS.get(SUMMARY_WEBHOOK_KEY);
+    const id = webhook?.match(/webhooks\/(\d+)\//)?.[1] ?? "";
+    return adminJson(200, { webhook: webhook ? `Webhook …${id.slice(-6)}` : null, last: await env.STATS.get("summary:last", "json") });
+  },
+  "POST /api/admin/summary": async (request, env, _url, db) => {
+    const body = await readJson<{ webhook?: string; remove?: boolean; send?: boolean }>(request);
+    if (body?.remove) {
+      await env.STATS.delete(SUMMARY_WEBHOOK_KEY);
+      return adminJson(200, { saved: true });
+    }
+    if (body?.webhook !== undefined) {
+      const webhook = cleanWebhook(body.webhook);
+      if (!webhook) return adminJson(400, { error: "That isn't a Discord webhook link. It starts with https://discord.com/api/webhooks/" });
+      await env.STATS.put(SUMMARY_WEBHOOK_KEY, webhook);
+    }
+    if (body?.send) {
+      if (!db) return needsDb();
+      const result = await sendWeeklySummary(env, db);
+      if (result === "no-webhook") return adminJson(400, { error: "Save a webhook first." });
+      if (result === "failed") return adminJson(502, { error: "Discord didn't take the message. Check the webhook." });
+    }
+    return adminJson(200, { saved: true });
+  },
+  "GET /api/admin/export": async (_request, env, _url, db) => {
+    if (!db) return needsDb();
+    const day = new Date().toISOString().slice(0, 10);
+    return adminJson(200, await exportTables(env, db), { "content-disposition": `attachment; filename="azraels-mods-backup-${day}.json"` });
   },
   "POST /api/admin/reviews/delete": async (request, _env, _url, db) => {
     if (!db) return needsDb();
@@ -884,6 +994,15 @@ export default {
     if (url.pathname === "/api/game-watch") {
       return handleGameWatch(request, env);
     }
+    if (url.pathname === "/api/patch-votes") {
+      return handlePatchVotes(request, env, url, publicKeys);
+    }
+    if (url.pathname === "/api/related") {
+      return handleRelated(request, env, url);
+    }
+    if (url.pathname === "/api/banner") {
+      return handleBanner(request, env);
+    }
     if (url.pathname === "/api/follow" || url.pathname.startsWith("/api/follow/")) {
       return handleFollow(request, env, url, describeMod);
     }
@@ -936,6 +1055,17 @@ export default {
           })
           .catch((error) => console.error(JSON.stringify({ event: "watch", result: "error", error: String(error) }))),
       );
+      // Mondays at the midnight UTC run: weekly digests to followers who picked them, and
+      // Azrael's weekly summary.
+      const at = new Date(controller.scheduledTime);
+      if (at.getUTCDay() === 1 && at.getUTCHours() === 0) {
+        ctx.waitUntil(
+          sendDigests(env, describeMod).catch((error) => console.error(JSON.stringify({ event: "follow", result: "digest-error", error: String(error) }))),
+        );
+        ctx.waitUntil(
+          sendWeeklySummary(env, db).catch((error) => console.error(JSON.stringify({ event: "summary", result: "error", error: String(error) }))),
+        );
+      }
       // Once a day, at the midnight UTC run: shared packs nobody downloaded for six months are deleted.
       if (new Date(controller.scheduledTime).getUTCHours() === 0) ctx.waitUntil(
         prunePacks(db)

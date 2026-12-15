@@ -104,6 +104,7 @@ const currentFor = (link: { href: string; game?: string }) =>
     data-game={home || admin ? undefined : game}
   >
     <a class="skip-link" href="#main">Skip to content</a>
+    {!admin && <div class="site-banner" id="site-banner" role="status" hidden></div>}
     <header class="site-header tw">
       <div class="mx-auto flex max-w-[76rem] flex-wrap items-center gap-x-6 gap-y-2 px-5 py-3">
         <a href="/" class="flex items-center gap-2.5 font-display text-[1.05rem] font-semibold tracking-tight text-ink no-underline">
@@ -216,6 +217,39 @@ const currentFor = (link: { href: string; game?: string }) =>
           .catch(() => {});
       }
     </script>
+    {!admin && <script is:inline>
+      // Site banner from /admin (no deploy needed). Closing it hides that banner for good.
+      (() => {
+        const box = document.getElementById("site-banner");
+        if (!box) return;
+        fetch("/api/banner")
+          .then((res) => (res.ok ? res.json() : null))
+          .then((data) => {
+            const banner = data?.banner;
+            if (!banner) return;
+            try {
+              if (localStorage.getItem("banner:closed") === banner.id) return;
+            } catch {}
+            const text = document.createElement(banner.link ? "a" : "span");
+            text.textContent = banner.text;
+            if (banner.link) text.href = banner.link;
+            const close = document.createElement("button");
+            close.type = "button";
+            close.setAttribute("aria-label", "Close this notice");
+            close.textContent = "×";
+            close.addEventListener("click", () => {
+              box.hidden = true;
+              try {
+                localStorage.setItem("banner:closed", banner.id);
+              } catch {}
+            });
+            box.className = `site-banner is-${banner.tone === "warn" ? "warn" : "info"}`;
+            box.replaceChildren(text, close);
+            box.hidden = false;
+          })
+          .catch(() => {});
+      })();
+    </script>}
     <script is:inline>
       // The build's versions are already on the page. A mod released since then
       // shows its newer version and zip name from the Worker.

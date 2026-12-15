@@ -13,6 +13,7 @@ export const MAX_MODS = 60;
 const NAME_MAX = 60;
 const PER_DAY = 30;
 export const KEEP_DAYS = 183;
+const MIN_SHARED = 2;
 
 const SCHEMA = `CREATE TABLE IF NOT EXISTS mod_packs (
   id TEXT PRIMARY KEY,
@@ -207,4 +208,44 @@ export async function handlePacks(request, env, url, slugsByGame) {
   const saved = await savePack(db, { game, mods, name: name.value, voter });
   if ("error" in saved) return json(429, { error: "That's a lot of packs for one day. Try again tomorrow." });
   return json(200, { id: saved.id, url: `${url.origin}/p/${saved.id}` });
+}
+
+/**
+ * "Often downloaded with": for each mod, the mods that share the most packs with it. A pair
+ * counts once per pack, plus once per download of that pack (up to 10), and needs at least
+ * MIN_SHARED packs so one person's pack does not decide it.
+ * @param {D1Database} db
+ * @param {Set<string>} known public "<game>/<slug>" keys
+ * @returns {Promise<Record<string, string[]>>}
+ */
+export async function relatedMods(db, known, perMod = 4) {
+  await ensureTable(db);
+  const { results } = await db.prepare("SELECT game, mods, downloads FROM mod_packs").all();
+  /** @type {Map<string, Map<string, { packs: number, score: number }>>} */
+  const pairs = new Map();
+  for (const row of results ?? []) {
+    const keys = [...new Set(String(row.mods).split(",").filter(Boolean).map((slug) => `${row.game}/${slug}`))].filter((key) => known.has(key));
+    if (keys.length < 2 || keys.length > MAX_MODS) continue;
+    const weight = 1 + Math.min(Number(row.downloads ?? 0), 10);
+    for (const a of keys) {
+      const mine = pairs.get(a) ?? pairs.set(a, new Map()).get(a);
+      for (const b of keys) {
+        if (a === b) continue;
+        const entry = mine.get(b) ?? mine.set(b, { packs: 0, score: 0 }).get(b);
+        entry.packs += 1;
+        entry.score += weight;
+      }
+    }
+  }
+  /** @type {Record<string, string[]>} */
+  const out = {};
+  for (const [key, others] of pairs) {
+    const top = [...others]
+      .filter(([, entry]) => entry.packs >= MIN_SHARED)
+      .sort((a, b) => b[1].score - a[1].score || a[0].localeCompare(b[0]))
+      .slice(0, perMod)
+      .map(([other]) => other);
+    if (top.length) out[key] = top;
+  }
+  return out;
 }
