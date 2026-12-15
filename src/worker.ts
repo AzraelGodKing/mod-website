@@ -38,7 +38,7 @@ import { trending } from "./downloads/trending.mjs";
 import { checkGameBuilds, confirmMods, gameBuilds, modChecks, modStatuses, unconfirmMod, updateBuild } from "./gamewatch/watch.mjs";
 import { deliver, followCounts, followsFor, handleFollow, listFollowers, notifyFollowers, removeFollower } from "./follow/follow.mjs";
 import { deleteReview, handleReviews, listNotes, reviewTotals, setNoteStatus } from "./reviews/reviews.mjs";
-import { deletePack, handlePacks, topPacks } from "./packs/packs.mjs";
+import { deletePack, handlePacks, prunePacks, topPacks, touchPack } from "./packs/packs.mjs";
 import { downloadHistory, isBot, modTrend, recordDownload, recordStoreDay, siteCounts, siteDownloadLog, withSiteCounts } from "./downloads/count.mjs";
 
 interface CatalogMod {
@@ -392,6 +392,8 @@ async function handleBundle(request: Request, env: SiteEnv, ctx: ExecutionContex
         console.warn(`[downloads] bundle count failed: ${error}`),
       ),
     );
+    // A shared pack's download keeps it from being cleaned up for another six months.
+    if (packId && packUrl) ctx.waitUntil(touchPack(db, packId).catch((error) => console.warn(`[packs] touch failed: ${error}`)));
   }
   const file = side ? `azraels-7d2d-${side}-bundle.zip` : `azraels-${gameSlug}-pack${packId && packUrl ? `-${packId}` : ""}.zip`;
   return new Response(body, {
@@ -917,7 +919,7 @@ export default {
     }
     return env.ASSETS.fetch(request);
   },
-  async scheduled(_controller, env, ctx): Promise<void> {
+  async scheduled(controller, env, ctx): Promise<void> {
     ctx.waitUntil(
       refreshStats(env, "scheduled")
         .then(() => refreshTrending(env))
@@ -933,6 +935,14 @@ export default {
             if (changed.length) console.log(JSON.stringify({ event: "watch", result: "new-build", games: changed.map((entry) => entry.game) }));
           })
           .catch((error) => console.error(JSON.stringify({ event: "watch", result: "error", error: String(error) }))),
+      );
+      // Once a day, at the midnight UTC run: shared packs nobody downloaded for six months are deleted.
+      if (new Date(controller.scheduledTime).getUTCHours() === 0) ctx.waitUntil(
+        prunePacks(db)
+          .then((removed) => {
+            if (removed) console.log(JSON.stringify({ event: "packs", result: "pruned", removed }));
+          })
+          .catch((error) => console.error(JSON.stringify({ event: "packs", result: "prune-error", error: String(error) }))),
       );
     }
     // Follow pings for every mod whose live version went up since the last hour.

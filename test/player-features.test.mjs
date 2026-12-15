@@ -351,3 +351,35 @@ test("admin can delete a shared pack", async () => {
   assert.equal(await readPack(db, id), null);
   assert.equal(await deletePack(db, id), false);
 });
+
+test("packs nobody downloads for six months are deleted", async () => {
+  const { prunePacks, touchPack, topPacks } = await import("../src/packs/packs.mjs");
+  const db = sqliteD1();
+  const day = 86400000;
+  const start = new Date("2026-01-01T00:00:00Z");
+  const old = await savePack(db, { game: "rimworld", mods: ["a"], name: "Old", voter: "v" }, start);
+  const used = await savePack(db, { game: "rimworld", mods: ["b"], name: "Used", voter: "v" }, start);
+  const fresh = await savePack(db, { game: "rimworld", mods: ["c"], name: "Fresh", voter: "v" }, new Date(start.getTime() + 100 * day));
+  assert.equal(await touchPack(db, used.id, new Date(start.getTime() + 150 * day)), true);
+  assert.equal(await touchPack(db, "zzzzzzzz"), false);
+  // 182 days in: nothing is old enough yet.
+  assert.equal(await prunePacks(db, new Date(start.getTime() + 182 * day)), 0);
+  // 184 days in: only the pack never downloaded since it was made goes.
+  assert.equal(await prunePacks(db, new Date(start.getTime() + 184 * day)), 1);
+  assert.equal(await readPack(db, old.id), null);
+  const kept = await readPack(db, used.id);
+  assert.equal(kept.downloads, 1);
+  assert.ok(kept.lastDownloadAt);
+  assert.ok(await readPack(db, fresh.id));
+  const { packs } = await topPacks(db);
+  assert.equal(packs.find((pack) => pack.id === used.id).deletesAt, new Date(start.getTime() + 333 * day).toISOString());
+});
+
+test("packs saved before download tracking get the new columns", async () => {
+  const db = sqliteD1();
+  await db.prepare("CREATE TABLE mod_packs (id TEXT PRIMARY KEY, game TEXT NOT NULL, mods TEXT NOT NULL, name TEXT NOT NULL DEFAULT '', voter TEXT, created_at TEXT NOT NULL, views INTEGER NOT NULL DEFAULT 0)").run();
+  await db.prepare("INSERT INTO mod_packs (id, game, mods, name, voter, created_at) VALUES ('abcdefgh', 'rimworld', 'a', '', 'v', '2026-12-01T00:00:00Z')").run();
+  const { touchPack } = await import("../src/packs/packs.mjs");
+  assert.equal(await touchPack(db, "abcdefgh"), true);
+  assert.equal((await readPack(db, "abcdefgh")).downloads, 1);
+});

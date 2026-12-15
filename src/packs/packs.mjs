@@ -2,8 +2,9 @@
 // shows the same picks to anyone, with one zip for all of them.
 //
 // A pack's id comes from its contents, so the same picks always give the same link and
-// saving it twice does not make a second row. Packs are kept; a visitor can save at most
-// PER_DAY new ones a day.
+// saving it twice does not make a second row. A visitor can save at most PER_DAY new ones a day.
+// A pack nobody has downloaded for KEEP_DAYS (about six months) is deleted by the daily cleanup (midnight UTC);
+// a new pack counts from the day it was made.
 
 import { cleanField, hostnameSet, readLimited } from "../report/handle.mjs";
 import { voterId } from "../requests/requests.mjs";
@@ -11,6 +12,7 @@ import { voterId } from "../requests/requests.mjs";
 export const MAX_MODS = 60;
 const NAME_MAX = 60;
 const PER_DAY = 30;
+export const KEEP_DAYS = 183;
 
 const SCHEMA = `CREATE TABLE IF NOT EXISTS mod_packs (
   id TEXT PRIMARY KEY,
@@ -19,15 +21,33 @@ const SCHEMA = `CREATE TABLE IF NOT EXISTS mod_packs (
   name TEXT NOT NULL DEFAULT '',
   voter TEXT,
   created_at TEXT NOT NULL,
-  views INTEGER NOT NULL DEFAULT 0
+  views INTEGER NOT NULL DEFAULT 0,
+  downloads INTEGER NOT NULL DEFAULT 0,
+  last_download_at TEXT
 )`;
+
+// Packs saved before downloads were tracked lack the two columns; add them once.
+const UPGRADES = [
+  "ALTER TABLE mod_packs ADD COLUMN downloads INTEGER NOT NULL DEFAULT 0",
+  "ALTER TABLE mod_packs ADD COLUMN last_download_at TEXT",
+];
 
 /** @type {WeakMap<object, Promise<unknown>>} */
 const ready = new WeakMap();
 function ensureTable(db) {
   let promise = ready.get(db);
   if (!promise) {
-    promise = db.prepare(SCHEMA).run();
+    promise = db
+      .prepare(SCHEMA)
+      .run()
+      .then(async () => {
+        const { results } = await db.prepare("PRAGMA table_info(mod_packs)").all();
+        const have = new Set((results ?? []).map((row) => String(row.name)));
+        for (const sql of UPGRADES) {
+          const column = sql.split(" ")[5];
+          if (!have.has(column)) await db.prepare(sql).run();
+        }
+      });
     promise.catch(() => ready.delete(db));
     ready.set(db, promise);
   }
@@ -73,7 +93,7 @@ export async function savePack(db, input, now = new Date()) {
 /** @param {D1Database} db */
 export async function readPack(db, id, count = false) {
   await ensureTable(db);
-  const row = await db.prepare("SELECT id, game, mods, name, created_at, views FROM mod_packs WHERE id = ?1").bind(id).first();
+  const row = await db.prepare("SELECT id, game, mods, name, created_at, views, downloads, last_download_at FROM mod_packs WHERE id = ?1").bind(id).first();
   if (!row) return null;
   if (count) await db.prepare("UPDATE mod_packs SET views = views + 1 WHERE id = ?1").bind(id).run();
   return {
@@ -83,7 +103,27 @@ export async function readPack(db, id, count = false) {
     name: String(row.name ?? ""),
     createdAt: String(row.created_at),
     views: Number(row.views ?? 0) + (count ? 1 : 0),
+    downloads: Number(row.downloads ?? 0),
+    lastDownloadAt: row.last_download_at ? String(row.last_download_at) : null,
   };
+}
+
+/** A pack's zip was downloaded: counts it and resets its six-month clock. @param {D1Database} db */
+export async function touchPack(db, id, now = new Date()) {
+  await ensureTable(db);
+  const result = await db
+    .prepare("UPDATE mod_packs SET downloads = downloads + 1, last_download_at = ?2 WHERE id = ?1")
+    .bind(id, now.toISOString())
+    .run();
+  return (result.meta?.changes ?? 0) > 0;
+}
+
+/** Deletes packs with no download in KEEP_DAYS (new packs count from when they were made). @param {D1Database} db */
+export async function prunePacks(db, now = new Date()) {
+  await ensureTable(db);
+  const cutoff = new Date(now.getTime() - KEEP_DAYS * 86400000).toISOString();
+  const result = await db.prepare("DELETE FROM mod_packs WHERE COALESCE(last_download_at, created_at) < ?1").bind(cutoff).run();
+  return result.meta?.changes ?? 0;
 }
 
 /** Admin: remove a shared pack (its link stops working). @param {D1Database} db */
@@ -96,7 +136,7 @@ export async function deletePack(db, id) {
 /** Admin: the most viewed packs. @param {D1Database} db */
 export async function topPacks(db, limit = 20) {
   await ensureTable(db);
-  const { results } = await db.prepare("SELECT id, game, mods, name, created_at, views FROM mod_packs ORDER BY views DESC, created_at DESC LIMIT ?1").bind(limit).all();
+  const { results } = await db.prepare("SELECT id, game, mods, name, created_at, views, downloads, last_download_at FROM mod_packs ORDER BY views DESC, created_at DESC LIMIT ?1").bind(limit).all();
   const total = await db.prepare("SELECT COUNT(*) AS n FROM mod_packs").first();
   return {
     total: Number(total?.n ?? 0),
@@ -107,7 +147,11 @@ export async function topPacks(db, limit = 20) {
       name: String(row.name ?? ""),
       createdAt: String(row.created_at),
       views: Number(row.views ?? 0),
+      downloads: Number(row.downloads ?? 0),
+      lastDownloadAt: row.last_download_at ? String(row.last_download_at) : null,
+      deletesAt: new Date(Date.parse(String(row.last_download_at ?? row.created_at)) + KEEP_DAYS * 86400000).toISOString(),
     })),
+    keepDays: KEEP_DAYS,
   };
 }
 
