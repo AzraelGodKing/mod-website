@@ -14,6 +14,9 @@ import {
   packVectors,
   takeQuota,
   unpackVectors,
+  writeAnswer,
+  ANSWER_MODEL,
+  FALLBACK_MODEL,
 } from "../src/ask/ask.mjs";
 import { answerBlocks, rankMods } from "../src/components/vue/palette-logic.ts";
 
@@ -123,6 +126,43 @@ test("each visitor and the whole site have a daily cap", async () => {
   await busy.prepare("CREATE TABLE IF NOT EXISTS ask_usage (day TEXT NOT NULL, who TEXT NOT NULL, count INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (day, who))").run();
   await busy.prepare("INSERT INTO ask_usage (day, who, count) VALUES ('2026-12-15', '*', ?1)").bind(SITE_DAILY).run();
   assert.equal(await takeQuota(busy, "bbb", "2026-12-15"), "site");
+});
+
+test("the answer model runs with thinking off and the fallback covers an empty or failed answer", async () => {
+  const seen = [];
+  const chatShape = {
+    async run(model, input) {
+      seen.push({ model, input });
+      return { choices: [{ message: { role: "assistant", content: "From choices [1]." }, finish_reason: "stop" }] };
+    },
+  };
+  const ok = await writeAnswer(chatShape, [{ role: "user", content: "q" }]);
+  assert.equal(ok.text, "From choices [1].");
+  assert.equal(ok.model, ANSWER_MODEL);
+  assert.deepEqual(seen[0].input.chat_template_kwargs, { enable_thinking: false });
+
+  // All of the budget went to thinking: no content, so the fallback answers.
+  const thinker = {
+    async run(model) {
+      if (model === ANSWER_MODEL) return { choices: [{ message: { content: null, reasoning_content: "hmm" }, finish_reason: "length" }] };
+      return { response: "Fallback answer." };
+    },
+  };
+  const fell = await writeAnswer(thinker, []);
+  assert.equal(fell.text, "Fallback answer.");
+  assert.equal(fell.model, FALLBACK_MODEL);
+  assert.match(fell.problems[0], /empty .*finish length/);
+
+  const broken = {
+    async run() {
+      throw new Error("5007: No such model");
+    },
+  };
+  const none = await writeAnswer(broken, []);
+  assert.equal(none.text, "");
+  assert.equal(none.problems.length, 2);
+  assert.equal(answerText({ choices: [{ message: { content: [{ type: "text", text: "Parts" }] } }] }), "Parts");
+  assert.equal(answerText({ response: "<think>unfinished" }), "");
 });
 
 // ---- the endpoint, end to end with fakes ----

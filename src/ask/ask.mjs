@@ -13,6 +13,8 @@ import { cosine, keywordIndex, rankChunks } from "./corpus.mjs";
 
 export const EMBED_MODEL = "@cf/baai/bge-base-en-v1.5";
 export const ANSWER_MODEL = "@cf/google/gemma-4-26b-a4b-it";
+// Used when the main model errors or returns no text. Older, plain chat model.
+export const FALLBACK_MODEL = "@cf/meta/llama-3.1-8b-instruct";
 export const PER_VISITOR_DAILY = 20;
 export const SITE_DAILY = 250;
 const VECTORS_KEY = "ask:vectors";
@@ -141,12 +143,45 @@ export function buildMessages(question, picked, modName) {
   ];
 }
 
-/** @param {any} result */
+/**
+ * The answer text from either output shape Workers AI uses: `{ response }` (older
+ * models) or OpenAI-style `{ choices: [{ message: { content } }] }`. A reasoning
+ * model's thinking (reasoning_content, <think> tags) is never shown.
+ * @param {any} result
+ */
 export function answerText(result) {
-  const raw = result?.response ?? result?.choices?.[0]?.message?.content ?? result?.result?.response ?? "";
-  return String(typeof raw === "string" ? raw : JSON.stringify(raw))
-    .replace(/<think>[\s\S]*?<\/think>/g, "")
-    .trim();
+  const message = result?.choices?.[0]?.message;
+  let raw = result?.response ?? message?.content ?? result?.choices?.[0]?.text ?? result?.result?.response ?? "";
+  if (Array.isArray(raw)) raw = raw.map((part) => (typeof part === "string" ? part : (part?.text ?? ""))).join("");
+  if (typeof raw !== "string") raw = "";
+  return raw.replace(/<think>[\s\S]*?<\/think>/g, "").replace(/<think>[\s\S]*$/, "").trim();
+}
+
+/**
+ * Asks the main model, with thinking off so the whole token budget goes to the
+ * answer, then the fallback model if that fails or comes back empty.
+ * @param {any} ai
+ * @param {{ role: string, content: string }[]} messages
+ */
+export async function writeAnswer(ai, messages) {
+  /** @type {string[]} */
+  const problems = [];
+  const attempts = [
+    [ANSWER_MODEL, { messages, max_completion_tokens: 900, temperature: 0.2, chat_template_kwargs: { enable_thinking: false } }],
+    [FALLBACK_MODEL, { messages, max_tokens: 600, temperature: 0.2 }],
+  ];
+  for (const [model, input] of attempts) {
+    try {
+      const result = await ai.run(model, input);
+      const text = answerText(result);
+      if (text) return { text, model, problems };
+      const message = result?.choices?.[0]?.message;
+      problems.push(`${model}: empty (keys ${Object.keys(result ?? {}).join(",")}; finish ${result?.choices?.[0]?.finish_reason ?? "?"}; message ${Object.keys(message ?? {}).join(",")})`);
+    } catch (error) {
+      problems.push(`${model}: ${String(error)}`);
+    }
+  }
+  return { text: "", model: null, problems };
 }
 
 /**
@@ -283,18 +318,13 @@ export async function handleAsk(request, env, options = {}) {
   }
 
   const modName = mod ? chunks.find((chunk) => chunk.mod === mod)?.title.split(":")[0] : undefined;
-  let answer = "";
-  try {
-    const result = await env.AI.run(ANSWER_MODEL, { messages: buildMessages(question.value, picked, modName), max_tokens: 450, temperature: 0.2 });
-    answer = answerText(result);
-  } catch (error) {
-    console.error(JSON.stringify({ event: "ask", result: "model-error", error: String(error) }));
-    return json(502, { error: "The helper didn't answer. Try again in a minute." });
-  }
-  if (!answer) return json(502, { error: "The helper didn't answer. Try again in a minute." });
+  const written = await writeAnswer(env.AI, buildMessages(question.value, picked, modName));
+  if (written.problems.length) console.error(JSON.stringify({ event: "ask", result: "model-problem", problems: written.problems }));
+  if (!written.text) return json(502, { error: "The helper didn't answer. Try again in a minute." });
+  const answer = written.text;
 
   const body = { answer, sources: citedSources(answer, picked) };
-  console.log(JSON.stringify({ event: "ask", result: "answered", semantic: Boolean(semantic), mod: mod ?? null }));
+  console.log(JSON.stringify({ event: "ask", result: "answered", model: written.model, semantic: Boolean(semantic), mod: mod ?? null }));
   if (cache) {
     await cache.put(cacheKey, new Response(JSON.stringify(body), { headers: { "content-type": "application/json", "cache-control": `max-age=${CACHE_SECONDS}` } }));
   }
