@@ -3,6 +3,7 @@ import labels from "./data/report-labels.json";
 import { games } from "./data/games";
 import { handleReport } from "./report/handle.mjs";
 import { handleIssues } from "./report/issues.mjs";
+import { ensureAskIndex, handleAsk } from "./ask/ask.mjs";
 import { adminAuthorized, passwordMatches } from "./admin/auth";
 import {
   activeSessions,
@@ -54,7 +55,7 @@ interface CatalogMod {
 // KOFI_VERIFICATION_TOKEN is the token from Ko-fi's webhook settings. Without it, /api/kofi refuses every post.
 // POI_ADMIN is a service binding to the PoiAdmin entrypoint of poi.azraelsmods.com. Without it,
 // the admin page cannot show the POI ingest token.
-type SiteEnv = Env & { KOFI_VERIFICATION_TOKEN?: string; LINEAR_READ_KEY?: string; LINEAR_API_KEY?: string; NEXUSMODS_API_KEY?: string; ADMIN_TOKEN?: string; ADMIN_ORIGIN?: string; DOWNLOADS_DB?: D1Database; POI_ADMIN?: PoiAdmin };
+type SiteEnv = Env & { AI?: { run(model: string, input: unknown): Promise<unknown> }; KOFI_VERIFICATION_TOKEN?: string; LINEAR_READ_KEY?: string; LINEAR_API_KEY?: string; NEXUSMODS_API_KEY?: string; ADMIN_TOKEN?: string; ADMIN_ORIGIN?: string; DOWNLOADS_DB?: D1Database; POI_ADMIN?: PoiAdmin };
 
 interface PoiAdmin {
   status(): Promise<{ tokenSet: boolean; receivedAt: string | null; minutesSinceReport: number | null; stale: boolean }>;
@@ -676,6 +677,9 @@ export default {
     if (url.pathname === "/api/report") {
       return handleReport(request, env, catalog);
     }
+    if (url.pathname === "/api/ask") {
+      return handleAsk(request, env);
+    }
     if (url.pathname === "/api/issues") {
       return handleIssues(request, env, catalog.mods);
     }
@@ -716,5 +720,11 @@ export default {
   },
   async scheduled(_controller, env, ctx): Promise<void> {
     ctx.waitUntil(refreshStats(env, "scheduled").then(() => undefined));
+    // Re-embeds the Ask the mods text after a deploy changed it (nothing to do otherwise).
+    ctx.waitUntil(
+      ensureAskIndex(env, "https://azraelsmods.com").catch((error) =>
+        console.error(JSON.stringify({ event: "ask", result: "index-error", error: String(error) })),
+      ),
+    );
   },
 } satisfies ExportedHandler<SiteEnv>;

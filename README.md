@@ -1,6 +1,6 @@
 # Azrael's Mods
 
-Static site for RimWorld, Sun Haven, and 7 Days to Die mods. The plan is in `docs/PLAN.md`. Setup progress is in `docs/SETUP-STATUS.md`.
+Static site for RimWorld, Sun Haven, and 7 Days to Die mods. The plan is in `docs/PLAN.md`. Setup progress is in `docs/SETUP-STATUS.md`. The look (Astro + Vue + Tailwind) and the "Ask the mods" helper are in `docs/LOOK-AND-ASK.md`.
 
 ```powershell
 npm install

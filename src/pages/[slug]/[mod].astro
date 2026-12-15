@@ -164,6 +164,9 @@ const storeLinks = [
                 {storeLinks.map(([label, href]) => (
                   <a href={href}>{label}</a>
                 ))}
+                <button type="button" class="rw-report rw-ask" data-ask-mod={`${mod.game}/${mod.slug}`} data-ask-name={mod.name}>
+                  <span aria-hidden="true">✦</span> Ask about this mod
+                </button>
                 <button type="button" class="rw-report" data-open-report aria-haspopup="dialog" aria-controls="report">
                   Report a problem
                 </button>
@@ -647,4 +650,16 @@ const storeLinks = [
           }
         </script>
       </div>
+  <script>
+    // Opens the quick search in "Ask the mods" mode, about this mod (CommandPalette.vue).
+    for (const button of document.querySelectorAll<HTMLElement>("[data-ask-mod]")) {
+      button.addEventListener("click", () => {
+        document.dispatchEvent(
+          new CustomEvent("palette:open", {
+            detail: { mode: "ask", query: "", mod: { key: button.dataset.askMod, name: button.dataset.askName } },
+          }),
+        );
+      });
+    }
+  </script>
 </Base>

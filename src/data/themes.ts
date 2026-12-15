@@ -433,10 +433,9 @@ export function lookFor(slug: string): ModLook {
 
 export function heroVars(slug: string): string {
   const look = lookFor(slug);
+  // The page background and text come from the site theme (light or dark);
+  // each mod keeps its own accent colour.
   return [
-    `--wash:${look.wash}`,
-    `--hero-ink:${look.heroInk}`,
-    `--hero-muted:${look.heroMuted}`,
     `--accent:${look.accent}`,
     `--accent-ink:${look.accentInk}`,
   ].join(";");
