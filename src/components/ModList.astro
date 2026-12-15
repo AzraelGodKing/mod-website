@@ -13,11 +13,13 @@ interface Props {
   categories: string[];
   // Rows arrive in featured order, which becomes the default sort.
   featured?: boolean;
-  // 7 Days: tick mods and download one zip for the server and one for players.
+  // Tick mods to make a pack: one zip and a share link.
   bundle?: boolean;
+  // 7 Days: the pack splits into one zip for the server and one for players.
+  sides?: boolean;
 }
 
-const { game, gameName, rows, categories, featured = false, bundle = false } = Astro.props;
+const { game, gameName, rows, categories, featured = false, bundle = false, sides = false } = Astro.props;
 const installs = rows.some((row) => row.installs);
 const defaultSort = featured ? "featured" : "name";
 const sortOptions = [
@@ -66,7 +68,11 @@ const sortOptions = [
     Showing all {rows.length} mods
   </p>
   {bundle && (
-    <p class="zd-bundle-hint">Running a server? Tick the mods you want, then get one zip for the server and one for players.</p>
+    <p class="zd-bundle-hint">
+      {sides
+        ? "Running a server? Tick the mods you want, then get one zip for the server and one for players, or share the pack as a link."
+        : "Tick the mods you want to make a pack: one zip with all of them, and a link to share with friends."}
+    </p>
   )}
   <div class:list={["zd-list", !installs && "no-installs", bundle && "has-bundle"]} role="table" aria-label={`${gameName} mods`}>
     <div class="zd-head" role="row">
@@ -131,9 +137,9 @@ const sortOptions = [
           </span>
           <span class="zd-act" role="cell">
             {bundle && direct && (
-              <label class="zd-pick" title="Add to the server bundle">
-                <input type="checkbox" data-pick={mod.slug} aria-label={`Add ${mod.name} to the bundle`} />
-                <span class="zd-pick-text" aria-hidden="true">Bundle</span>
+              <label class="zd-pick" title="Add to your pack">
+                <input type="checkbox" data-pick={mod.slug} aria-label={`Add ${mod.name} to your pack`} />
+                <span class="zd-pick-text" aria-hidden="true">Pack</span>
               </label>
             )}
             {direct ? (
@@ -150,12 +156,27 @@ const sortOptions = [
     No mods match. <button type="button" id="zd-reset">Clear search and filters</button>
   </p>
   {bundle && (
-    <div class="zd-bundle" id="zd-bundle" data-game={game} hidden>
+    <div class="zd-bundle" id="zd-bundle" data-game={game} data-sides={sides ? "1" : undefined} hidden>
       <p id="zd-bundle-count" aria-live="polite"></p>
       <div class="zd-bundle-actions">
-        <a class="zd-get" id="zd-bundle-server" rel="nofollow">Server zip</a>
-        <a class="zd-get" id="zd-bundle-players" rel="nofollow">Player zip</a>
+        {sides ? (
+          <>
+            <a class="zd-get" id="zd-bundle-server" rel="nofollow">Server zip</a>
+            <a class="zd-get" id="zd-bundle-players" rel="nofollow">Player zip</a>
+          </>
+        ) : (
+          <a class="zd-get" id="zd-bundle-all" rel="nofollow">Download pack</a>
+        )}
+        <button type="button" id="zd-bundle-share">Share pack</button>
         <button type="button" id="zd-bundle-clear">Clear</button>
+      </div>
+      <div class="zd-share" id="zd-share" hidden>
+        <label>
+          <span>Pack name <small>(optional)</small></span>
+          <input id="zd-share-name" maxlength="60" placeholder={`My ${gameName} pack`} autocomplete="off" />
+        </label>
+        <button type="button" class="zd-get" id="zd-share-make">Make link</button>
+        <span class="zd-share-out" id="zd-share-out" aria-live="polite"></span>
       </div>
     </div>
   )}
@@ -168,25 +189,75 @@ const sortOptions = [
         if (!bar) return;
         const boxes = [...document.querySelectorAll("[data-pick]")];
         const label = bar.querySelector("#zd-bundle-count");
-        const links = { server: bar.querySelector("#zd-bundle-server"), players: bar.querySelector("#zd-bundle-players") };
+        const links = bar.dataset.sides
+          ? { server: bar.querySelector("#zd-bundle-server"), players: bar.querySelector("#zd-bundle-players") }
+          : { all: bar.querySelector("#zd-bundle-all") };
         // Same split as the Worker: client-only mods skip the server zip, server-only mods skip the player zip.
-        const needs = { server: (side) => side !== "client", players: (side) => side !== "server" };
+        const needs = { server: (side) => side !== "client", players: (side) => side !== "server", all: () => true };
+        const share = bar.querySelector("#zd-share");
+        const shareOut = bar.querySelector("#zd-share-out");
+        const picks = () => boxes.filter((box) => box.checked).map((box) => box.dataset.pick);
         const update = () => {
           const picked = boxes.filter((box) => box.checked);
           bar.hidden = picked.length === 0;
-          label.textContent = `${picked.length} ${picked.length === 1 ? "mod" : "mods"} picked`;
+          label.textContent = `${picked.length} ${picked.length === 1 ? "mod" : "mods"} in your pack`;
           for (const [side, link] of Object.entries(links)) {
             const slugs = picked.filter((box) => needs[side](box.closest(".zd-row")?.dataset.side ?? "")).map((box) => box.dataset.pick);
             link.hidden = slugs.length === 0;
-            link.href = `/download/${bar.dataset.game}/bundle?side=${side}&mods=${slugs.join(",")}`;
-            link.textContent = `${side === "server" ? "Server" : "Player"} zip (${slugs.length})`;
+            link.href = `/download/${bar.dataset.game}/bundle?${side === "all" ? "" : `side=${side}&`}mods=${slugs.join(",")}`;
+            link.textContent = side === "all" ? `Download pack (${slugs.length})` : `${side === "server" ? "Server" : "Player"} zip (${slugs.length})`;
           }
+          shareOut.textContent = "";
         };
         for (const box of boxes) box.addEventListener("change", update);
         bar.querySelector("#zd-bundle-clear").addEventListener("click", () => {
           for (const box of boxes) box.checked = false;
+          share.hidden = true;
           update();
         });
+        bar.querySelector("#zd-bundle-share").addEventListener("click", () => {
+          share.hidden = !share.hidden;
+          if (!share.hidden) bar.querySelector("#zd-share-name").focus();
+        });
+        bar.querySelector("#zd-share-make").addEventListener("click", async () => {
+          shareOut.textContent = "Saving…";
+          try {
+            const res = await fetch("/api/packs", {
+              method: "POST",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({ game: bar.dataset.game, mods: picks(), name: bar.querySelector("#zd-share-name").value }),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+              shareOut.textContent = data.error || "The link couldn't be made. Try again.";
+              return;
+            }
+            const link = document.createElement("a");
+            link.href = data.url;
+            link.textContent = data.url.replace(/^https?:\/\//, "");
+            const copy = document.createElement("button");
+            copy.type = "button";
+            copy.textContent = "Copy";
+            copy.addEventListener("click", async () => {
+              try {
+                await navigator.clipboard.writeText(data.url);
+                copy.textContent = "Copied";
+              } catch {
+                copy.textContent = "Copy failed";
+              }
+            });
+            shareOut.replaceChildren(link, copy);
+            navigator.clipboard?.writeText(data.url).then(() => (copy.textContent = "Copied"), () => {});
+          } catch {
+            shareOut.textContent = "The link couldn't be made. Try again.";
+          }
+        });
+        // A pack page's "Open in the catalog" link ticks its mods: ?pick=a,b,c
+        const pick = new URLSearchParams(location.search).get("pick");
+        if (pick) {
+          const wanted = new Set(pick.split(","));
+          for (const box of boxes) if (wanted.has(box.dataset.pick)) box.checked = true;
+        }
         update();
       })();
     </script>

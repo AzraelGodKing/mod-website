@@ -1,0 +1,147 @@
+---
+import { turnstileSitekey } from "../data/turnstile-sitekey";
+
+interface Props {
+  modKey: string;
+  name: string;
+}
+
+const { modKey, name } = Astro.props;
+---
+
+<dialog class="zd-config-dialog report-dialog follow-dialog" id="follow" aria-labelledby="follow-title">
+  <div class="zd-config-dialog-head">
+    <h2 id="follow-title">Follow {name} on Discord</h2>
+    <button type="button" class="zd-config-close" data-close-follow aria-label="Close">&times;</button>
+  </div>
+  <section class="report">
+    <p>Get a Discord message whenever a new version of {name} is out. Every message has a link to stop.</p>
+    <form id="follow-form" data-sitekey={turnstileSitekey} data-mod={modKey}>
+      <fieldset class="follow-ways">
+        <legend class="sr-only">Where to send it</legend>
+        <label class="follow-way">
+          <input type="radio" name="kind" value="webhook" checked />
+          <span><strong>A channel in my server</strong><small>Paste a webhook link: Server Settings › Integrations › Webhooks › New Webhook › Copy Webhook URL.</small></span>
+        </label>
+        <label class="follow-way" data-dm-way hidden>
+          <input type="radio" name="kind" value="dm" />
+          <span><strong>A direct message to me</strong><small>From the Azrael's Mods bot. You need to share a server with it.</small></span>
+        </label>
+      </fieldset>
+      <label>
+        <span data-target-label>Webhook link</span>
+        <input name="target" required autocomplete="off" spellcheck="false" placeholder="https://discord.com/api/webhooks/…" />
+      </label>
+      <p class="follow-help" data-dm-help hidden>
+        Your user id is a long number: in Discord, turn on Settings › Advanced › Developer Mode, then right-click your name and
+        pick Copy User ID. <a data-invite hidden target="_blank" rel="noopener">Join the Discord server</a>
+      </p>
+      <div id="follow-turnstile"></div>
+      <p id="follow-status" role="status"></p>
+      <button type="submit">Follow</button>
+    </form>
+  </section>
+</dialog>
+
+<script is:inline>
+  (() => {
+    const dialog = document.querySelector("#follow");
+    const form = document.querySelector("#follow-form");
+    const status = document.querySelector("#follow-status");
+    if (!dialog || !form) return;
+    const targetInput = form.querySelector('[name="target"]');
+    const targetLabel = form.querySelector("[data-target-label]");
+    const dmHelp = form.querySelector("[data-dm-help]");
+    const invite = form.querySelector("[data-invite]");
+
+    // Which ways are switched on (direct messages need the site's bot).
+    fetch("/api/follow/config")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((config) => {
+        if (config?.dm) form.querySelector("[data-dm-way]").hidden = false;
+        if (config?.invite) {
+          invite.href = config.invite;
+          invite.hidden = false;
+        }
+      })
+      .catch(() => {});
+
+    const showKind = () => {
+      const dm = form.elements.kind.value === "dm";
+      targetLabel.textContent = dm ? "Your Discord user id" : "Webhook link";
+      targetInput.placeholder = dm ? "123456789012345678" : "https://discord.com/api/webhooks/…";
+      targetInput.inputMode = dm ? "numeric" : "url";
+      dmHelp.hidden = !dm;
+      status.textContent = "";
+    };
+    for (const radio of form.querySelectorAll('[name="kind"]')) radio.addEventListener("change", showKind);
+
+    window.onAzraelFollowTurnstile = () => {
+      form.dataset.widgetId = String(turnstile.render("#follow-turnstile", { sitekey: form.dataset.sitekey, action: "follow" }));
+    };
+    let requested = false;
+    const loadTurnstile = () => {
+      if (requested) return;
+      requested = true;
+      if (window.turnstile) return window.onAzraelFollowTurnstile();
+      const script = document.createElement("script");
+      script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?onload=onAzraelFollowTurnstile";
+      script.async = true;
+      document.head.append(script);
+    };
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const button = form.querySelector('button[type="submit"]');
+      const token = window.turnstile?.getResponse(form.dataset.widgetId);
+      if (!token) {
+        status.textContent = "Finish the check, then press Follow.";
+        return;
+      }
+      button.disabled = true;
+      status.textContent = "Sending…";
+      try {
+        const res = await fetch("/api/follow", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ mods: [form.dataset.mod], kind: form.elements.kind.value, target: targetInput.value, turnstileToken: token }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.ok) {
+          const done = document.createElement("p");
+          done.className = "follow-done";
+          done.textContent = data.message;
+          form.replaceWith(done);
+          return;
+        }
+        status.textContent = data.error || "That didn't work. Try again.";
+        if (data.invite) {
+          invite.href = data.invite;
+          invite.hidden = false;
+          dmHelp.hidden = false;
+        }
+      } catch {
+        status.textContent = "That didn't work. Try again.";
+      }
+      window.turnstile?.reset(form.dataset.widgetId);
+      button.disabled = false;
+    });
+
+    const opener = document.querySelector("[data-open-follow]");
+    const open = () => {
+      if (!dialog.open) dialog.showModal();
+      loadTurnstile();
+      targetInput?.focus();
+    };
+    opener?.addEventListener("click", open);
+    dialog.querySelector("[data-close-follow]").addEventListener("click", () => dialog.close());
+    dialog.addEventListener("click", (event) => {
+      if (event.target !== dialog) return;
+      const box = dialog.getBoundingClientRect();
+      const inside = event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom;
+      if (!inside) dialog.close();
+    });
+    dialog.addEventListener("close", () => opener?.focus());
+    if (location.hash === "#follow") open();
+  })();
+</script>

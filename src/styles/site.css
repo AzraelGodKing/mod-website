@@ -2979,3 +2979,279 @@ button.req-open {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
+
+/* ---- Packs on every game's list (Sun Haven and RimWorld have no "Installs on" column) ---- */
+.zd-list.no-installs.has-bundle {
+  --zd-cols: minmax(0, 1fr) 6.5rem 4.4rem 6.6rem 6.4rem 9rem;
+}
+
+.zd-share {
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem 0.8rem;
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--ml-line);
+}
+
+.zd-share[hidden] {
+  display: none;
+}
+
+.zd-share label {
+  display: grid;
+  gap: 0.2rem;
+  font-size: 0.8rem;
+  color: var(--ml-soft);
+}
+
+.zd-share input {
+  min-width: 14rem;
+  padding: 0.4rem 0.55rem;
+  border: 1px solid var(--ml-line);
+  border-radius: var(--ml-radius);
+  background: var(--ml-panel, transparent);
+  color: inherit;
+  font: inherit;
+}
+
+.zd-share-out {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+}
+
+.zd-share-out a {
+  color: var(--ml-hot);
+  font-weight: 700;
+}
+
+.zd-share-out button {
+  padding: 0.25rem 0.6rem;
+  border: 1px solid var(--ml-line);
+  border-radius: var(--ml-radius);
+  background: none;
+  color: var(--ml-soft);
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+/* ---- Game update watch on mod pages ---- */
+.zd-watch {
+  display: inline-block;
+  padding: 0.1rem 0.5rem;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.zd-watch.is-ok {
+  color: color-mix(in srgb, #5fbf7a 75%, var(--hero-ink, var(--ink)));
+}
+
+.zd-watch.is-wait {
+  color: color-mix(in srgb, #d9a23a 75%, var(--hero-ink, var(--ink)));
+}
+
+[data-watch] small {
+  display: block;
+  margin-top: 0.25rem;
+}
+
+/* ---- Follow on Discord ---- */
+.follow-ways {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0 0 0.9rem;
+  padding: 0;
+  border: 0;
+}
+
+.report .follow-way {
+  display: flex;
+  gap: 0.6rem;
+  align-items: flex-start;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid color-mix(in srgb, var(--hero-ink, var(--ink)) 18%, transparent);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.report .follow-way:has(input:checked) {
+  border-color: var(--accent, var(--brand));
+}
+
+.follow-way[hidden] {
+  display: none !important;
+}
+
+.report .follow-way input {
+  width: auto;
+  margin-top: 0.25rem;
+}
+
+.follow-way span {
+  display: grid;
+  gap: 0.15rem;
+}
+
+.follow-way small,
+.follow-help {
+  font-size: 0.82rem;
+  opacity: 0.8;
+}
+
+.follow-help a {
+  margin-left: 0.25rem;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.follow-done {
+  font-weight: 600;
+}
+
+/* ---- Player reviews ---- */
+.reviews-score {
+  margin: 0;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.reviews-bar {
+  height: 6px;
+  margin: 0.2rem 0 1rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in srgb, #d9603a 55%, transparent);
+}
+
+.reviews-bar > span {
+  display: block;
+  height: 100%;
+  background: #5fbf7a;
+}
+
+.reviews-form {
+  display: grid;
+  gap: 0.7rem;
+  padding: 1rem;
+  border: 1px solid color-mix(in srgb, var(--hero-ink, var(--ink)) 14%, transparent);
+  border-radius: 10px;
+}
+
+.reviews-ask {
+  margin: 0;
+  font-weight: 600;
+}
+
+.reviews-thumbs,
+.reviews-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.reviews-thumb,
+.reviews-save,
+.reviews-remove {
+  padding: 0.45rem 0.9rem;
+  border: 1px solid color-mix(in srgb, var(--hero-ink, var(--ink)) 25%, transparent);
+  border-radius: 999px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.reviews-thumb[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+}
+
+.reviews-save {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink, #111);
+}
+
+.reviews-remove {
+  font-weight: 500;
+  opacity: 0.8;
+}
+
+.reviews-more[hidden] {
+  display: none;
+}
+
+.reviews-more {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.reviews-more label {
+  display: grid;
+  gap: 0.3rem;
+}
+
+.reviews-more small,
+.reviews-count {
+  opacity: 0.75;
+  font-size: 0.82rem;
+}
+
+.reviews-count {
+  margin: -0.3rem 0 0;
+}
+
+.reviews-more textarea {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid color-mix(in srgb, var(--hero-ink, var(--ink)) 25%, transparent);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--hero-ink, var(--ink)) 4%, transparent);
+  color: inherit;
+  font: inherit;
+  resize: vertical;
+}
+
+.reviews-status {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.reviews-status:empty {
+  display: none;
+}
+
+.reviews-notes {
+  display: grid;
+  gap: 0.7rem;
+  margin: 1rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.reviews-notes li {
+  padding: 0.7rem 0.9rem;
+  border-left: 3px solid var(--accent);
+  background: color-mix(in srgb, var(--hero-ink, var(--ink)) 4%, transparent);
+}
+
+.reviews-notes p {
+  margin: 0;
+}
+
+.reviews-note-head {
+  margin-bottom: 0.25rem !important;
+  font-size: 0.82rem;
+  font-weight: 600;
+  opacity: 0.8;
+}

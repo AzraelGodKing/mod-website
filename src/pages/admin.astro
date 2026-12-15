@@ -36,6 +36,7 @@ const tabs = [
   ["history", "History"],
   ["supporters", "Supporters"],
   ["requests", "Requests"],
+  ["players", "Players"],
   ["signin", "Sign-in"],
 ];
 
@@ -568,6 +569,105 @@ const links = [
         <p class="adm-status" id="adm-request-status" role="status"></p>
       </section>
 
+      <section class="adm-panel" role="tabpanel" id="panel-players" aria-labelledby="tab-players" data-panel="players" hidden>
+        <section class="adm-card adm-watch">
+          <div class="adm-toolbar">
+            <h2>Game patches</h2>
+            <button type="button" class="adm-btn is-quiet" id="adm-watch-check">Check Steam now</button>
+          </div>
+          <p class="adm-muted">
+            Each hour the site reads every game's public Steam build. A new build is a patch, and mod pages say
+            "Not checked yet" until you confirm the mod here or upload a new version of it. Mark a hotfix as minor to keep
+            the checks you already made.
+          </p>
+          <div class="adm-watch-games" id="adm-watch-games"></div>
+          <div class="adm-toolbar">
+            <label class="adm-inline">
+              <input type="checkbox" id="adm-watch-unchecked" checked /> Only mods not checked yet
+            </label>
+          </div>
+          <div class="adm-table-wrap">
+            <table class="adm-table is-left">
+              <thead>
+                <tr>
+                  <th scope="col">Mod</th>
+                  <th scope="col">Game</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">You confirmed</th>
+                  <th scope="col"><span class="sr-only">Actions</span></th>
+                </tr>
+              </thead>
+              <tbody id="adm-watch-mods">
+                <tr><td colspan="5" class="adm-muted">Loading…</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="adm-card">
+          <h2>Review notes</h2>
+          <p class="adm-muted">Thumbs count on mod pages straight away. A note shows only after you approve it.</p>
+          <div class="adm-table-wrap">
+            <table class="adm-table is-left adm-requests-table">
+              <thead>
+                <tr>
+                  <th scope="col">Note</th>
+                  <th scope="col">Mod</th>
+                  <th scope="col">When</th>
+                  <th scope="col">Status</th>
+                  <th scope="col"><span class="sr-only">Actions</span></th>
+                </tr>
+              </thead>
+              <tbody id="adm-review-notes">
+                <tr><td colspan="5" class="adm-muted">Loading…</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <div class="adm-split">
+          <section class="adm-card">
+            <h2>Thumbs and Discord followers</h2>
+            <p class="adm-muted" id="adm-follow-note"></p>
+            <div class="adm-table-wrap">
+              <table class="adm-table is-left">
+                <thead>
+                  <tr>
+                    <th scope="col">Mod</th>
+                    <th scope="col" class="is-num">👍</th>
+                    <th scope="col" class="is-num">👎</th>
+                    <th scope="col" class="is-num">Followers</th>
+                  </tr>
+                </thead>
+                <tbody id="adm-mod-players">
+                  <tr><td colspan="4" class="adm-muted">Loading…</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+          <section class="adm-card">
+            <h2>Shared packs</h2>
+            <p class="adm-muted" id="adm-packs-note"></p>
+            <div class="adm-table-wrap">
+              <table class="adm-table is-left">
+                <thead>
+                  <tr>
+                    <th scope="col">Pack</th>
+                    <th scope="col">Game</th>
+                    <th scope="col" class="is-num">Mods</th>
+                    <th scope="col" class="is-num">Opened</th>
+                  </tr>
+                </thead>
+                <tbody id="adm-packs">
+                  <tr><td colspan="4" class="adm-muted">Loading…</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+        <p class="adm-status" id="adm-players-status" role="status"></p>
+      </section>
+
       <section class="adm-panel" role="tabpanel" id="panel-signin" aria-labelledby="tab-signin" data-panel="signin" hidden>
         <div class="adm-split">
           <section class="adm-card">
@@ -698,6 +798,7 @@ const links = [
         if (id === "history") loadHistory();
         if (id === "supporters") loadDonors();
         if (id === "requests") loadRequests();
+        if (id === "players") loadPlayers();
       }
       for (const button of tabButtons) button.addEventListener("click", () => showTab(button.dataset.tab));
       for (const card of document.querySelectorAll("[data-jump-game]")) {
@@ -1229,6 +1330,210 @@ const links = [
           requestStatus.textContent = error.message;
         }
       }
+
+      // ---- Players: game patches, review notes, followers, packs ----
+      const playersStatus = $("#adm-players-status");
+      let playersData = null;
+      const button = (text, onClick) => {
+        const node = document.createElement("button");
+        node.type = "button";
+        node.className = "adm-btn is-quiet";
+        node.textContent = text;
+        node.addEventListener("click", onClick);
+        return node;
+      };
+      async function playersAction(path, payload, done) {
+        try {
+          await call(path, "POST", payload);
+          playersStatus.textContent = done;
+          loadPlayers();
+        } catch (error) {
+          if (error.status === 401) return showLogin(error.message);
+          playersStatus.textContent = error.message;
+        }
+      }
+      function renderWatch() {
+        const { watch } = playersData;
+        const box = $("#adm-watch-games");
+        box.replaceChildren(
+          ...Object.entries(gameNames).map(([slug, name]) => {
+            const card = document.createElement("div");
+            card.className = "adm-watch-game";
+            const entry = watch.games[slug];
+            const head = document.createElement("h3");
+            head.textContent = name;
+            card.append(head);
+            if (!entry) {
+              const none = document.createElement("p");
+              none.className = "adm-muted";
+              none.textContent = "No build read yet. Press Check Steam now.";
+              card.append(none);
+              return card;
+            }
+            const patch = document.createElement("p");
+            patch.textContent = entry.patch ? `Current patch: ${entry.patch.label} (${when(entry.patch.releasedAt)})` : "Every build is marked minor.";
+            card.append(patch);
+            if (entry.latest && entry.patch && entry.latest.build !== entry.patch.build) {
+              const minor = document.createElement("p");
+              minor.className = "adm-muted";
+              minor.textContent = `Newest build ${entry.latest.label} is marked minor.`;
+              card.append(minor);
+            }
+            const keys = Object.entries(watch.mods).filter(([key]) => key.startsWith(`${slug}/`));
+            const waiting = keys.filter(([, state]) => state === "unchecked").length;
+            const count = document.createElement("p");
+            count.innerHTML = `<span class="adm-pill ${waiting ? "is-warn" : "is-ok"}"></span>`;
+            count.firstChild.textContent = waiting ? `${waiting} not checked` : "All checked";
+            card.append(count);
+            const actions = document.createElement("p");
+            actions.className = "adm-watch-actions";
+            if (waiting) actions.append(button(`Confirm all ${name} mods`, () => playersAction("/api/admin/watch/confirm", { game: slug }, `Confirmed every ${name} mod.`)));
+            if (entry.latest) {
+              actions.append(
+                button(entry.latest.minor ? "Count newest build as a patch" : "Newest build is minor", () =>
+                  playersAction("/api/admin/watch/build", { game: slug, build: entry.latest.build, minor: !entry.latest.minor }, "Saved."),
+                ),
+                button("Rename patch", () => {
+                  const label = prompt("Name for this patch (e.g. V2.4 or 1.6.4633)", entry.latest.label);
+                  if (label) playersAction("/api/admin/watch/build", { game: slug, build: entry.latest.build, label }, "Renamed.");
+                }),
+              );
+            }
+            card.append(actions);
+            return card;
+          }),
+        );
+        const tbody = $("#adm-watch-mods");
+        const onlyWaiting = $("#adm-watch-unchecked").checked;
+        const rows = Object.entries(watch.mods).filter(([, state]) => !onlyWaiting || state === "unchecked");
+        if (rows.length === 0) return emptyRow(tbody, 5, onlyWaiting ? "Every mod is checked on its game's current patch." : "No mods.");
+        tbody.replaceChildren(
+          ...rows.map(([key, state]) => {
+            const row = document.createElement("tr");
+            const name = document.createElement("th");
+            name.scope = "row";
+            const link = document.createElement("a");
+            link.href = `/${key}`;
+            link.textContent = names[key] ?? key;
+            name.append(link);
+            const pill = document.createElement("span");
+            pill.className = `adm-pill is-${state === "ok" ? "ok" : state === "unchecked" ? "warn" : "muted"}`;
+            pill.textContent = state === "ok" ? "Works on current" : state === "unchecked" ? "Not checked" : "Game unknown";
+            const stateCell = document.createElement("td");
+            stateCell.append(pill);
+            const checked = watch.checks[key];
+            const action = document.createElement("td");
+            if (state !== "ok") action.append(button("Confirm", () => playersAction("/api/admin/watch/confirm", { keys: [key] }, `Confirmed ${names[key] ?? key}.`)));
+            else if (checked) action.append(button("Undo", () => playersAction("/api/admin/watch/unconfirm", { key }, "Taken back.")));
+            row.append(name, cell(gameNames[key.split("/")[0]] ?? ""), stateCell, checked ? timeCell(checked) : cell("—"), action);
+            return row;
+          }),
+        );
+      }
+      function renderNotes() {
+        const tbody = $("#adm-review-notes");
+        const notes = playersData.notes;
+        if (notes.length === 0) return emptyRow(tbody, 5, "No notes yet.");
+        const labels = { pending: ["Waiting", "warn"], approved: ["Shown", "ok"], hidden: ["Hidden", "muted"] };
+        tbody.replaceChildren(
+          ...notes.map((entry) => {
+            const row = document.createElement("tr");
+            if (entry.status === "hidden") row.classList.add("is-dim");
+            const text = document.createElement("th");
+            text.scope = "row";
+            text.textContent = `${entry.thumb > 0 ? "👍" : "👎"} ${entry.note}`;
+            const [label, tone] = labels[entry.status] ?? [entry.status, "muted"];
+            const pill = document.createElement("span");
+            pill.className = `adm-pill is-${tone}`;
+            pill.textContent = label;
+            const stateCell = document.createElement("td");
+            stateCell.append(pill);
+            const action = document.createElement("td");
+            if (entry.status !== "approved") action.append(button("Approve", () => playersAction("/api/admin/reviews", { id: entry.id, status: "approved" }, "Approved.")));
+            if (entry.status !== "hidden") action.append(button("Hide", () => playersAction("/api/admin/reviews", { id: entry.id, status: "hidden" }, "Hidden.")));
+            action.append(
+              button("Delete", () => {
+                if (confirm("Delete this review, thumb and all?")) playersAction("/api/admin/reviews/delete", { id: entry.id }, "Deleted.");
+              }),
+            );
+            const modCell = document.createElement("td");
+            const link = document.createElement("a");
+            link.href = `/${entry.key}#reviews`;
+            link.textContent = names[entry.key] ?? entry.key;
+            modCell.append(link);
+            row.append(text, modCell, timeCell(entry.at), stateCell, action);
+            return row;
+          }),
+        );
+      }
+      function renderModPlayers() {
+        const { totals, follows, discordDm, packs } = playersData;
+        $("#adm-follow-note").textContent = discordDm
+          ? "Followers get a Discord message (webhook or DM) when a new version goes live."
+          : "Followers get a message in their server's webhook channel when a new version goes live. Set DISCORD_BOT_TOKEN to offer direct messages too.";
+        const keys = [...new Set([...Object.keys(totals), ...Object.keys(follows)])].sort(
+          (a, b) => (totals[b]?.up ?? 0) + (totals[b]?.down ?? 0) - ((totals[a]?.up ?? 0) + (totals[a]?.down ?? 0)) || (names[a] ?? a).localeCompare(names[b] ?? b),
+        );
+        const tbody = $("#adm-mod-players");
+        if (keys.length === 0) emptyRow(tbody, 4, "No thumbs or followers yet.");
+        else
+          tbody.replaceChildren(
+            ...keys.map((key) => {
+              const row = document.createElement("tr");
+              const followers = (follows[key]?.webhook ?? 0) + (follows[key]?.dm ?? 0);
+              row.append(cell(names[key] ?? key), cell(format(totals[key]?.up ?? 0), "is-num"), cell(format(totals[key]?.down ?? 0), "is-num"), cell(format(followers), "is-num"));
+              return row;
+            }),
+          );
+        $("#adm-packs-note").textContent = `${format(packs.total)} ${packs.total === 1 ? "pack" : "packs"} shared so far. The most opened:`;
+        const packBody = $("#adm-packs");
+        if (packs.packs.length === 0) return emptyRow(packBody, 4, "No packs yet.");
+        packBody.replaceChildren(
+          ...packs.packs.map((pack) => {
+            const row = document.createElement("tr");
+            const name = document.createElement("th");
+            name.scope = "row";
+            const link = document.createElement("a");
+            link.href = `/p/${pack.id}`;
+            link.textContent = pack.name || pack.id;
+            name.append(link);
+            row.append(name, cell(gameNames[pack.game] ?? pack.game), cell(format(pack.mods), "is-num"), cell(format(pack.views), "is-num"));
+            return row;
+          }),
+        );
+      }
+      async function loadPlayers() {
+        try {
+          playersData = await call("/api/admin/players");
+          renderWatch();
+          renderNotes();
+          renderModPlayers();
+        } catch (error) {
+          loaded.delete("players");
+          if (error.status === 401) return showLogin(error.message);
+          playersStatus.textContent = error.message;
+        }
+      }
+      $("#adm-watch-unchecked").addEventListener("change", () => playersData && renderWatch());
+      $("#adm-watch-check").addEventListener("click", async (event) => {
+        const trigger = event.currentTarget;
+        trigger.disabled = true;
+        playersStatus.textContent = "Reading Steam…";
+        try {
+          const { changed, warnings } = await call("/api/admin/watch/check", "POST", {});
+          playersStatus.textContent = changed.length
+            ? `New patch: ${changed.map((entry) => gameNames[entry.game]).join(", ")}.`
+            : warnings.length
+              ? warnings.join(" ")
+              : "No new builds.";
+          loadPlayers();
+        } catch (error) {
+          if (error.status === 401) return showLogin(error.message);
+          playersStatus.textContent = error.message;
+        } finally {
+          trigger.disabled = false;
+        }
+      });
 
       // ---- History ----
       // Days run from the admin's own midnight; the server works them out from this zone.

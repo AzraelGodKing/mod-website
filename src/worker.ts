@@ -27,13 +27,18 @@ import {
 import { collectStats, rosterFromCatalog, type Snapshot } from "./stats/collect.mjs";
 import { NOT_READY, compareVersions, isPrivateMod, fetchManifestFiles, latestDownloads, parseDownloadPath, releaseStatus, zipFor } from "./downloads/latest.mjs";
 import { TOOLS, fetchGithubDownloads, fetchLatestRelease, parseToolPath, releasesPage, siteVersions, toolCounts } from "./downloads/tools.mjs";
-import { belongsOn, bundleReadme, mergeZips, pickedSlugs } from "./downloads/bundle.mjs";
+import { belongsOn, bundleReadme, mergeZips, packReadme, pickedSlugs } from "./downloads/bundle.mjs";
 import { indexInfo, installLabels } from "./data/sevendays-index";
 import type { ModEntry } from "./data/mods";
 import { BADGE_COLORS, compactNumber, downloadTotal, parseBadgePath, renderBadge } from "./badges/badge.mjs";
 import { deleteManual, listAll as listDonations, listPublic as publicDonors, manualDonation, parseKofi, recordDonation, setHidden as hideDonation, tokenMatches } from "./donors/donors.mjs";
 import { deleteRequest, handleRequests, listAll as listRequests, updateRequest } from "./requests/requests.mjs";
 import { dailyGains, recordReading } from "./downloads/daily.mjs";
+import { trending } from "./downloads/trending.mjs";
+import { checkGameBuilds, confirmMods, gameBuilds, modChecks, modStatuses, unconfirmMod, updateBuild } from "./gamewatch/watch.mjs";
+import { followCounts, handleFollow, notifyFollowers } from "./follow/follow.mjs";
+import { deleteReview, handleReviews, listNotes, reviewTotals, setNoteStatus } from "./reviews/reviews.mjs";
+import { handlePacks, topPacks } from "./packs/packs.mjs";
 import { downloadHistory, isBot, modTrend, recordDownload, recordStoreDay, siteCounts, siteDownloadLog, withSiteCounts } from "./downloads/count.mjs";
 
 interface CatalogMod {
@@ -55,7 +60,9 @@ interface CatalogMod {
 // KOFI_VERIFICATION_TOKEN is the token from Ko-fi's webhook settings. Without it, /api/kofi refuses every post.
 // POI_ADMIN is a service binding to the PoiAdmin entrypoint of poi.azraelsmods.com. Without it,
 // the admin page cannot show the POI ingest token.
-type SiteEnv = Env & { AI?: { run(model: string, input: unknown): Promise<unknown> }; KOFI_VERIFICATION_TOKEN?: string; LINEAR_READ_KEY?: string; LINEAR_API_KEY?: string; NEXUSMODS_API_KEY?: string; ADMIN_TOKEN?: string; ADMIN_ORIGIN?: string; DOWNLOADS_DB?: D1Database; POI_ADMIN?: PoiAdmin };
+// DISCORD_BOT_TOKEN switches on "Follow" by direct message (src/follow/follow.mjs); DISCORD_INVITE is the
+// server link shown to players the bot can't reach yet. Without them, follows use server webhooks only.
+type SiteEnv = Env & { DISCORD_BOT_TOKEN?: string; DISCORD_INVITE?: string; AI?: { run(model: string, input: unknown): Promise<unknown> }; KOFI_VERIFICATION_TOKEN?: string; LINEAR_READ_KEY?: string; LINEAR_API_KEY?: string; NEXUSMODS_API_KEY?: string; ADMIN_TOKEN?: string; ADMIN_ORIGIN?: string; DOWNLOADS_DB?: D1Database; POI_ADMIN?: PoiAdmin };
 
 interface PoiAdmin {
   status(): Promise<{ tokenSet: boolean; receivedAt: string | null; minutesSinceReport: number | null; stale: boolean }>;
@@ -266,26 +273,77 @@ function missingVersion(request: Request, key: string, version: string): Respons
 }
 
 const SEVENDAYS = "7-days-to-die";
-const sevendaysMods = catalogMods.filter((mod) => mod.game === SEVENDAYS);
-const sevendaysSlugs = new Set(sevendaysMods.map((mod) => mod.slug));
 const BUNDLE_MAX_BYTES = 60_000_000;
+// Public mod slugs per game, for packs and bundles.
+const slugsByGame: Record<string, Set<string>> = Object.fromEntries(
+  games.map((game) => [game.slug, new Set(catalogMods.filter((mod) => mod.game === game.slug).map((mod) => mod.slug))]),
+);
 
-// /download/7-days-to-die/bundle?side=server&mods=a,b,c: one zip with every picked
-// mod that side needs, plus a README that says where it goes.
-async function handleBundle(request: Request, env: SiteEnv, ctx: ExecutionContext, url: URL): Promise<Response> {
+const publicKeys = new Set(catalogMods.map((mod) => `${mod.game}/${mod.slug}`));
+function describeMod(key: string) {
+  const mod = catalogMods.find((entry) => `${entry.game}/${entry.slug}` === key);
+  return mod ? { name: mod.name, gameName: games.find((game) => game.slug === mod.game)?.name ?? mod.game } : undefined;
+}
+
+// Home page "Popular this week" and "Rising". The hourly cron saves it in KV; until the first
+// run after a deploy it is worked out on the first request.
+const TRENDING_KEY = "trending";
+async function refreshTrending(env: SiteEnv) {
+  if (!env.DOWNLOADS_DB) return null;
+  const result = await trending(env.DOWNLOADS_DB, publicKeys);
+  await env.STATS.put(TRENDING_KEY, JSON.stringify(result));
+  return result;
+}
+async function handleTrending(request: Request, env: SiteEnv): Promise<Response> {
+  if (request.method !== "GET" && request.method !== "HEAD") return new Response("Method not allowed", { status: 405, headers: { allow: "GET, HEAD" } });
+  const stored = (await env.STATS.get(TRENDING_KEY, "json")) ?? (await refreshTrending(env).catch(() => null)) ?? { updatedAt: null, popular: [], rising: [] };
+  return new Response(request.method === "HEAD" ? null : JSON.stringify(stored), {
+    headers: { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=900" },
+  });
+}
+
+// Game update watch: the game's current patch and whether each mod was checked on it.
+async function gameWatch(env: SiteEnv) {
+  const db = env.DOWNLOADS_DB;
+  if (!db) return { games: {}, mods: {}, checks: {} };
+  const [builds, checks, latest] = await Promise.all([gameBuilds(db), modChecks(db), currentDownloads()]);
+  return { games: builds, mods: modStatuses(builds, checks, statsRoster, latest), checks };
+}
+async function handleGameWatch(request: Request, env: SiteEnv): Promise<Response> {
+  if (request.method !== "GET" && request.method !== "HEAD") return new Response("Method not allowed", { status: 405, headers: { allow: "GET, HEAD" } });
+  const { games: builds, mods } = await gameWatch(env).catch(() => ({ games: {}, mods: {} }));
+  const gamesOut = Object.fromEntries(
+    Object.entries(builds as Record<string, { patch: { label: string; releasedAt: string } | null }>).map(([slug, entry]) => [
+      slug,
+      entry.patch ? { label: entry.patch.label, releasedAt: entry.patch.releasedAt } : null,
+    ]),
+  );
+  return new Response(request.method === "HEAD" ? null : JSON.stringify({ games: gamesOut, mods }), {
+    headers: { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=600" },
+  });
+}
+
+// /download/<game>/bundle?mods=a,b,c[&pack=<id>]: one zip with every picked mod and a README.
+// 7 Days also takes side=server|players: only the mods that side needs, as before.
+async function handleBundle(request: Request, env: SiteEnv, ctx: ExecutionContext, url: URL, gameSlug: string): Promise<Response> {
   if (request.method !== "GET") return new Response("Method not allowed", { status: 405, headers: { allow: "GET" } });
-  const side = url.searchParams.get("side") === "players" ? "players" : "server";
-  const picked = pickedSlugs(url.searchParams.get("mods"), sevendaysSlugs);
+  const game = games.find((entry) => entry.slug === gameSlug);
+  const known = slugsByGame[gameSlug];
+  if (!game || !known) return new Response("Not found", { status: 404 });
+  const sevendays = gameSlug === SEVENDAYS;
+  const sideParam = url.searchParams.get("side");
+  const side = sevendays && sideParam ? (sideParam === "players" ? "players" : "server") : null;
+  const picked = pickedSlugs(url.searchParams.get("mods"), known);
   if (picked.length === 0) return new Response("Pick at least one mod.", { status: 400 });
   const latest = await currentDownloads();
   const rows = picked.map((slug) => {
-    const mod = sevendaysMods.find((entry) => entry.slug === slug) as unknown as ModEntry;
-    return { mod, installs: indexInfo(mod).installs, latest: latest[`${SEVENDAYS}/${slug}`] };
+    const mod = catalogMods.find((entry) => entry.game === gameSlug && entry.slug === slug) as unknown as ModEntry;
+    return { mod, installs: sevendays ? indexInfo(mod).installs : null, latest: latest[`${gameSlug}/${slug}`] };
   });
-  const included = rows.filter((row) => row.latest && belongsOn(row.installs, side));
+  const included = rows.filter((row) => row.latest && (!side || belongsOn(row.installs!, side)));
   const leftOut = rows.filter((row) => !included.includes(row)).map((row) => row.mod.name);
   if (included.length === 0) {
-    return new Response(`None of the picked mods go on the ${side === "server" ? "server" : "players' games"}.`, { status: 400 });
+    return new Response(side ? `None of the picked mods go on the ${side === "server" ? "server" : "players' games"}.` : "None of the picked mods have a download yet.", { status: 400 });
   }
   const zips: Uint8Array[] = [];
   let total = 0;
@@ -300,11 +358,15 @@ async function handleBundle(request: Request, env: SiteEnv, ctx: ExecutionContex
     if (total > BUNDLE_MAX_BYTES) return new Response("That bundle is too large. Pick fewer mods.", { status: 413 });
     zips.push(bytes);
   }
-  const readme = bundleReadme(
-    side,
-    included.map((row) => ({ name: row.mod.name, version: row.latest!.version, installs: installLabels[row.installs] })),
-    leftOut,
-  );
+  const packId = url.searchParams.get("pack");
+  const packUrl = packId && /^[a-z2-9]{8}$/.test(packId) ? `${url.origin}/p/${packId}` : undefined;
+  const readme = side
+    ? bundleReadme(
+        side,
+        included.map((row) => ({ name: row.mod.name, version: row.latest!.version, installs: installLabels[row.installs!] })),
+        leftOut,
+      )
+    : packReadme(game, included.map((row) => ({ name: row.mod.name, version: row.latest!.version })), packUrl);
   let body: Uint8Array;
   try {
     body = mergeZips(zips, [{ name: "README-azraels-mods.txt", text: readme }]);
@@ -315,15 +377,16 @@ async function handleBundle(request: Request, env: SiteEnv, ctx: ExecutionContex
   const db = env.DOWNLOADS_DB;
   if (db && !isBot(request.headers.get("user-agent"))) {
     ctx.waitUntil(
-      Promise.all(included.map((row) => recordDownload(db, `${SEVENDAYS}/${row.mod.slug}`, row.latest!.version))).catch((error) =>
+      Promise.all(included.map((row) => recordDownload(db, `${gameSlug}/${row.mod.slug}`, row.latest!.version))).catch((error) =>
         console.warn(`[downloads] bundle count failed: ${error}`),
       ),
     );
   }
+  const file = side ? `azraels-7d2d-${side}-bundle.zip` : `azraels-${gameSlug}-pack${packId && packUrl ? `-${packId}` : ""}.zip`;
   return new Response(body, {
     headers: {
       "content-type": "application/zip",
-      "content-disposition": `attachment; filename="azraels-7d2d-${side}-bundle.zip"`,
+      "content-disposition": `attachment; filename="${file}"`,
       "content-length": String(body.length),
       "cache-control": "no-store",
     },
@@ -591,6 +654,51 @@ const privateAdminRoutes: Record<string, AdminRoute> = {
     const body = await readJson<{ id?: string }>(request);
     return (await deleteRequest(db, String(body?.id ?? ""))) ? adminJson(200, { removed: true }) : adminJson(404, { error: "That request no longer exists." });
   },
+  // Players tab: review notes to approve, game patches and mod checks, followers and packs.
+  "GET /api/admin/players": async (_request, env, _url, db) => {
+    if (!db) return needsDb();
+    const [notes, totals, follows, packs, watch] = await Promise.all([listNotes(db), reviewTotals(db), followCounts(db), topPacks(db), gameWatch(env)]);
+    return adminJson(200, { notes, totals, follows, packs, watch, discordDm: !!env.DISCORD_BOT_TOKEN });
+  },
+  "POST /api/admin/reviews": async (request, _env, _url, db) => {
+    if (!db) return needsDb();
+    const body = await readJson<{ id?: string; status?: string }>(request);
+    return (await setNoteStatus(db, String(body?.id ?? ""), String(body?.status ?? "")))
+      ? adminJson(200, { saved: true })
+      : adminJson(404, { error: "That review no longer exists." });
+  },
+  "POST /api/admin/reviews/delete": async (request, _env, _url, db) => {
+    if (!db) return needsDb();
+    const body = await readJson<{ id?: string }>(request);
+    return (await deleteReview(db, String(body?.id ?? ""))) ? adminJson(200, { removed: true }) : adminJson(404, { error: "That review no longer exists." });
+  },
+  // { keys: ["game/mod"] } or { game } for every mod of that game.
+  "POST /api/admin/watch/confirm": async (request, _env, _url, db) => {
+    if (!db) return needsDb();
+    const body = await readJson<{ keys?: string[]; game?: string }>(request);
+    const keys = body?.game
+      ? statsRoster.filter((mod) => mod.game === body.game).map((mod) => mod.key)
+      : (Array.isArray(body?.keys) ? body.keys : []).map(String).filter((key) => publicKeys.has(key));
+    return adminJson(200, { confirmed: await confirmMods(db, keys) });
+  },
+  "POST /api/admin/watch/unconfirm": async (request, _env, _url, db) => {
+    if (!db) return needsDb();
+    const body = await readJson<{ key?: string }>(request);
+    return adminJson(200, { removed: await unconfirmMod(db, String(body?.key ?? "")) });
+  },
+  "POST /api/admin/watch/build": async (request, _env, _url, db) => {
+    if (!db) return needsDb();
+    const body = await readJson<{ game?: string; build?: string; minor?: boolean; label?: string }>(request);
+    return (await updateBuild(db, String(body?.game ?? ""), String(body?.build ?? ""), { minor: body?.minor, label: body?.label }))
+      ? adminJson(200, { saved: true })
+      : adminJson(404, { error: "That build is not saved." });
+  },
+  "POST /api/admin/watch/check": async (_request, _env, _url, db) => {
+    if (!db) return needsDb();
+    const warnings: string[] = [];
+    const changed = await checkGameBuilds(db, (input, init) => fetch(input, init as RequestInit), (message) => warnings.push(message));
+    return adminJson(200, { changed, warnings });
+  },
   "GET /api/admin/sessions": async (request, _env, _url, db) =>
     db ? adminJson(200, { sessions: await listSessions(db, sessionToken(request)) }) : needsDb(),
   "POST /api/admin/sessions/clear": async (_request, _env, _url, db) => {
@@ -698,14 +806,35 @@ export default {
     if (url.pathname === "/api/requests" || url.pathname === "/api/requests/vote") {
       return handleRequests(request, env, url.pathname, games.map((game) => game.slug));
     }
+    if (url.pathname === "/api/trending") {
+      return handleTrending(request, env);
+    }
+    if (url.pathname === "/api/game-watch") {
+      return handleGameWatch(request, env);
+    }
+    if (url.pathname === "/api/follow" || url.pathname.startsWith("/api/follow/")) {
+      return handleFollow(request, env, url, describeMod);
+    }
+    if (url.pathname === "/api/reviews" || url.pathname.startsWith("/api/reviews/")) {
+      return handleReviews(request, env, url, publicKeys);
+    }
+    if (url.pathname === "/api/packs" || url.pathname.startsWith("/api/packs/")) {
+      return handlePacks(request, env, url, slugsByGame);
+    }
+    // Short share links for mod packs: /p/<id> opens the pack page.
+    const packLink = url.pathname.match(/^\/p\/([a-z2-9]{8})\/?$/);
+    if (packLink) {
+      return Response.redirect(new URL(`/pack/?id=${packLink[1]}`, request.url).href, 302);
+    }
     if (url.pathname === "/api/downloads") {
       return handleDownloads(request);
     }
     if (url.pathname.startsWith("/badge/")) {
       return handleBadge(request, env, url.pathname);
     }
-    if (/^\/download\/7-days-to-die\/bundle\/?$/.test(url.pathname)) {
-      return handleBundle(request, env, ctx, url);
+    const bundle = url.pathname.match(/^\/download\/([a-z0-9-]+)\/bundle\/?$/);
+    if (bundle) {
+      return handleBundle(request, env, ctx, url, bundle[1]);
     }
     if (url.pathname.startsWith("/download/tools/")) {
       return handleToolDownload(request, env, ctx, url.pathname);
@@ -719,7 +848,29 @@ export default {
     return env.ASSETS.fetch(request);
   },
   async scheduled(_controller, env, ctx): Promise<void> {
-    ctx.waitUntil(refreshStats(env, "scheduled").then(() => undefined));
+    ctx.waitUntil(
+      refreshStats(env, "scheduled")
+        .then(() => refreshTrending(env))
+        .then(() => undefined)
+        .catch((error) => console.error(JSON.stringify({ event: "stats", result: "refresh-error", error: String(error) }))),
+    );
+    // Game update watch: a new Steam build of a game is a patch to check the mods against.
+    if (env.DOWNLOADS_DB) {
+      const db = env.DOWNLOADS_DB;
+      ctx.waitUntil(
+        checkGameBuilds(db, (input, init) => fetch(input, init as RequestInit), (message) => console.warn(`[watch] ${message}`))
+          .then((changed) => {
+            if (changed.length) console.log(JSON.stringify({ event: "watch", result: "new-build", games: changed.map((entry) => entry.game) }));
+          })
+          .catch((error) => console.error(JSON.stringify({ event: "watch", result: "error", error: String(error) }))),
+      );
+    }
+    // Follow pings for every mod whose live version went up since the last hour.
+    ctx.waitUntil(
+      currentDownloads()
+        .then((latest) => notifyFollowers(env, latest, describeMod, compareVersions))
+        .catch((error) => console.error(JSON.stringify({ event: "follow", result: "error", error: String(error) }))),
+    );
     // Re-embeds the Ask the mods text after a deploy changed it (nothing to do otherwise).
     ctx.waitUntil(
       ensureAskIndex(env, "https://azraelsmods.com").catch((error) =>

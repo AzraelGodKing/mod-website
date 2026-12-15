@@ -1,0 +1,357 @@
+// "Follow on Discord": a ping when a mod a player follows gets a new version.
+//
+// Two ways, both Discord:
+// - Webhook: a channel in the player's own server (Server Settings > Integrations > Webhooks).
+//   The site posts a "now following" message straight away, which proves the webhook works.
+// - Direct message from the site's bot, when DISCORD_BOT_TOKEN is set. The player gives their
+//   Discord user id; the bot sends a confirm link first, so nobody can sign up someone else.
+//   Discord only lets a bot DM people who share a server with it (DISCORD_INVITE links there).
+//
+// The hourly cron compares the live download versions with the ones it saw last hour
+// (KV follow:seen) and sends one message per follower per new version. Every message carries
+// a link that stops all of that follower's pings.
+
+import { hostnameSet, readLimited, turnstileCheck } from "../report/handle.mjs";
+
+const SITE = "https://azraelsmods.com";
+const DISCORD_API = "https://discord.com/api/v10";
+const MAX_MODS = 40;
+const BODY_MAX = 8192;
+const SEEN_KEY = "follow:seen";
+// A run sends at most this many messages; the rest wait for the next hour.
+const SENDS_PER_RUN = 200;
+
+const SCHEMA = `CREATE TABLE IF NOT EXISTS mod_follows (
+  kind TEXT NOT NULL,
+  target TEXT NOT NULL,
+  mod_key TEXT NOT NULL,
+  token TEXT NOT NULL,
+  confirmed INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  last_version TEXT,
+  PRIMARY KEY (kind, target, mod_key)
+)`;
+
+/** @type {WeakMap<object, Promise<unknown>>} */
+const ready = new WeakMap();
+function ensureTable(db) {
+  let promise = ready.get(db);
+  if (!promise) {
+    promise = db.prepare(SCHEMA).run();
+    promise.catch(() => ready.delete(db));
+    ready.set(db, promise);
+  }
+  return promise;
+}
+
+function json(status, payload) {
+  return new Response(JSON.stringify(payload), {
+    status,
+    headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
+  });
+}
+
+function page(status, title, text) {
+  const body = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title>
+<body style="font-family:system-ui,sans-serif;max-width:32rem;margin:4rem auto;padding:0 1rem;line-height:1.5;color-scheme:dark light">
+<h1>${title}</h1><p>${text}</p><p><a href="/">Back to Azrael's Mods</a></p></body>`;
+  return new Response(body, { status, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
+}
+
+const WEBHOOK = /^https:\/\/(?:(?:ptb|canary)\.)?discord(?:app)?\.com\/api\/webhooks\/(\d{5,25})\/([\w-]{20,100})$/;
+
+/** A Discord webhook URL in one normal form, or null. @param {unknown} value */
+export function cleanWebhook(value) {
+  const match = String(value ?? "").trim().replace(/\?.*$/, "").match(WEBHOOK);
+  return match ? `https://discord.com/api/webhooks/${match[1]}/${match[2]}` : null;
+}
+
+/** A Discord user id (a "snowflake"), or null. @param {unknown} value */
+export function cleanUserId(value) {
+  const id = String(value ?? "").trim().replace(/^<@!?(\d+)>$/, "$1");
+  return /^\d{17,20}$/.test(id) ? id : null;
+}
+
+const newToken = () => [...crypto.getRandomValues(new Uint8Array(16))].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+
+/**
+ * Saves the follows. A target keeps one token for all its mods, so one link stops them all.
+ * @param {D1Database} db
+ * @param {{ kind: "webhook" | "dm", target: string, mods: string[], confirmed: boolean }} input
+ */
+export async function addFollows(db, input, now = new Date()) {
+  await ensureTable(db);
+  const existing = await db.prepare("SELECT token FROM mod_follows WHERE kind = ?1 AND target = ?2 LIMIT 1").bind(input.kind, input.target).first();
+  const token = existing ? String(existing.token) : newToken();
+  const mods = input.mods.slice(0, MAX_MODS);
+  await db.batch(
+    mods.map((key) =>
+      db
+        .prepare(
+          `INSERT INTO mod_follows (kind, target, mod_key, token, confirmed, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+           ON CONFLICT (kind, target, mod_key) DO UPDATE SET confirmed = MAX(confirmed, excluded.confirmed)`,
+        )
+        .bind(input.kind, input.target, key, token, input.confirmed ? 1 : 0, now.toISOString()),
+    ),
+  );
+  return { token, added: mods.length };
+}
+
+/** @param {D1Database} db */
+export async function confirmFollows(db, token) {
+  await ensureTable(db);
+  const result = await db.prepare("UPDATE mod_follows SET confirmed = 1 WHERE token = ?1").bind(token).run();
+  return (result.meta?.changes ?? 0) > 0;
+}
+
+/** @param {D1Database} db */
+export async function stopFollows(db, token) {
+  await ensureTable(db);
+  const result = await db.prepare("DELETE FROM mod_follows WHERE token = ?1").bind(token).run();
+  return Number(result.meta?.changes ?? 0);
+}
+
+/** Admin: confirmed followers per mod, split by kind. @param {D1Database} db */
+export async function followCounts(db) {
+  await ensureTable(db);
+  const { results } = await db
+    .prepare("SELECT mod_key, kind, COUNT(*) AS n FROM mod_follows WHERE confirmed = 1 GROUP BY mod_key, kind")
+    .all();
+  /** @type {Record<string, { webhook: number, dm: number }>} */
+  const out = {};
+  for (const row of results ?? []) {
+    const entry = (out[String(row.mod_key)] ??= { webhook: 0, dm: 0 });
+    entry[String(row.kind) === "dm" ? "dm" : "webhook"] = Number(row.n ?? 0);
+  }
+  return out;
+}
+
+/**
+ * Mods whose live version went up since the last look. The first look only remembers.
+ * @param {Record<string, string> | null} seen
+ * @param {Record<string, { version: string }>} latest
+ * @param {(a: string, b: string) => number} compare
+ */
+export function newVersions(seen, latest, compare) {
+  // The highest version seen is kept, so a moment where downloads.json can't be read (and the
+  // build's older versions show) never makes the same release look new twice.
+  const next = { ...(seen ?? {}) };
+  const changed = [];
+  for (const [key, entry] of Object.entries(latest)) {
+    const before = seen?.[key];
+    if (before === undefined || compare(entry.version, before) > 0) next[key] = entry.version;
+    if (seen && before !== undefined && compare(entry.version, before) > 0) changed.push({ key, version: entry.version });
+  }
+  return { changed, next };
+}
+
+/** The Discord message for one update. */
+export function updateMessage(release, token, site = SITE) {
+  return {
+    username: "Azrael's Mods",
+    allowed_mentions: { parse: [] },
+    embeds: [
+      {
+        title: `${release.name} ${release.version} is out`,
+        url: `${site}/${release.key}/#changelog`,
+        description: `A new version of ${release.name} (${release.gameName}) is up.\n[See what changed](${site}/${release.key}/#changelog) · [Stop these pings](${site}/api/follow/stop?t=${token})`,
+        color: 0xc9a15b,
+      },
+    ],
+  };
+}
+
+async function discordBot(env, path, body, fetchImpl) {
+  return fetchImpl(`${DISCORD_API}${path}`, {
+    method: "POST",
+    headers: { authorization: `Bot ${env.DISCORD_BOT_TOKEN}`, "content-type": "application/json" },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(10_000),
+  });
+}
+
+/** Sends one message to a follower. "gone" means the webhook or DM no longer works. */
+export async function deliver(env, kind, target, message, fetchImpl = fetch) {
+  try {
+    if (kind === "webhook") {
+      const response = await fetchImpl(`${target}?wait=false`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(message),
+        signal: AbortSignal.timeout(10_000),
+      });
+      if (response.ok) return "sent";
+      return response.status === 404 || response.status === 401 || response.status === 403 ? "gone" : "failed";
+    }
+    if (!env.DISCORD_BOT_TOKEN) return "failed";
+    const channel = await discordBot(env, "/users/@me/channels", { recipient_id: target }, fetchImpl);
+    if (!channel.ok) return channel.status === 400 || channel.status === 403 || channel.status === 404 ? "gone" : "failed";
+    const { id } = await channel.json();
+    const { username: _name, ...dm } = message;
+    const sent = await discordBot(env, `/channels/${id}/messages`, dm, fetchImpl);
+    // 50007: the person turned off DMs or left every shared server.
+    if (sent.ok) return "sent";
+    return sent.status === 403 ? "gone" : "failed";
+  } catch {
+    return "failed";
+  }
+}
+
+/**
+ * The hourly step: finds new versions and pings their followers.
+ * @param {{ DOWNLOADS_DB?: D1Database, STATS: KVNamespace, DISCORD_BOT_TOKEN?: string }} env
+ * @param {Record<string, { version: string }>} latest
+ * @param {(key: string) => { name: string, gameName: string } | undefined} describe
+ * @param {(a: string, b: string) => number} compare
+ */
+export async function notifyFollowers(env, latest, describe, compare, fetchImpl = fetch, site = SITE) {
+  const db = env.DOWNLOADS_DB;
+  if (!db) return { sent: 0 };
+  const seen = await env.STATS.get(SEEN_KEY, "json");
+  const { changed, next } = newVersions(seen, latest, compare);
+  let sent = 0;
+  let pending = false;
+  if (changed.length) {
+    await ensureTable(db);
+    for (const { key, version } of changed) {
+      const info = describe(key);
+      if (!info) continue;
+      const { results } = await db
+        .prepare("SELECT kind, target, token FROM mod_follows WHERE mod_key = ?1 AND confirmed = 1 AND (last_version IS NULL OR last_version != ?2)")
+        .bind(key, version)
+        .all();
+      for (const row of results ?? []) {
+        if (sent >= SENDS_PER_RUN) {
+          pending = true;
+          break;
+        }
+        const kind = String(row.kind);
+        const target = String(row.target);
+        const result = await deliver(env, kind, target, updateMessage({ key, version, ...info }, String(row.token), site), fetchImpl);
+        sent += 1;
+        if (result === "gone") await db.prepare("DELETE FROM mod_follows WHERE kind = ?1 AND target = ?2").bind(kind, target).run();
+        else if (result === "sent")
+          await db.prepare("UPDATE mod_follows SET last_version = ?4 WHERE kind = ?1 AND target = ?2 AND mod_key = ?3").bind(kind, target, key, version).run();
+      }
+    }
+  }
+  // With sends left over, the old versions stay so the next run picks them up again.
+  if (!pending) await env.STATS.put(SEEN_KEY, JSON.stringify(next));
+  if (changed.length) console.log(JSON.stringify({ event: "follow", result: "notified", versions: changed.length, sent }));
+  return { sent };
+}
+
+/**
+ * GET  /api/follow/config   which ways are switched on
+ * POST /api/follow          follow mods (Turnstile)
+ * GET  /api/follow/confirm  the link in the bot's first DM
+ * GET  /api/follow/stop     the link in every ping
+ *
+ * @param {Request} request
+ * @param {any} env
+ * @param {URL} url
+ * @param {(key: string) => { name: string, gameName: string } | undefined} describe
+ */
+export async function handleFollow(request, env, url, describe, fetchImpl = fetch) {
+  const db = env.DOWNLOADS_DB;
+  const path = url.pathname.replace(/\/$/, "");
+  if (path === "/api/follow/config") {
+    return json(200, { webhook: !!db, dm: !!db && !!env.DISCORD_BOT_TOKEN, invite: env.DISCORD_INVITE || null });
+  }
+  if (!db) return json(503, { error: "Following is not set up yet." });
+  if (path === "/api/follow/confirm" || path === "/api/follow/stop") {
+    const token = url.searchParams.get("t") ?? "";
+    if (!/^[0-9a-f]{32}$/.test(token)) return page(400, "That link is broken", "Copy the whole link from the message and try again.");
+    if (path === "/api/follow/confirm") {
+      return (await confirmFollows(db, token))
+        ? page(200, "You're following", "The bot will message you when a new version is out. Every message has a link to stop.")
+        : page(404, "Nothing to confirm", "That follow was already stopped. Follow the mod again from its page.");
+    }
+    const removed = await stopFollows(db, token);
+    return page(200, "Pings stopped", removed ? "You won't get any more update pings from Azrael's Mods." : "There was nothing left to stop.");
+  }
+  if (path !== "/api/follow") return json(404, { error: "Not found." });
+  if (request.method !== "POST") return json(405, { error: "Use the Follow button on a mod page." });
+
+  const hostnames = hostnameSet(env.TURNSTILE_HOSTNAMES);
+  let originHost = "";
+  try {
+    originHost = new URL(request.headers.get("origin") ?? "").hostname;
+  } catch {
+    return json(403, { error: "Use the Follow button on a mod page." });
+  }
+  if (!hostnames.has(originHost)) return json(403, { error: "Use the Follow button on a mod page." });
+  if (!env.TURNSTILE_SECRET) return json(503, { error: "Following is not set up yet." });
+
+  const bytes = await readLimited(request, BODY_MAX);
+  if (!bytes) return json(413, { error: "That is too long." });
+  let payload;
+  try {
+    payload = JSON.parse(new TextDecoder().decode(bytes));
+    if (!payload || typeof payload !== "object" || Array.isArray(payload)) throw new Error("shape");
+  } catch {
+    return json(400, { error: "Use the Follow button on a mod page." });
+  }
+  const mods = [...new Set((Array.isArray(payload.mods) ? payload.mods : []).map(String))].filter((key) => describe(key)).slice(0, MAX_MODS);
+  if (mods.length === 0) return json(400, { error: "Pick a mod to follow." });
+  const kind = payload.kind === "dm" ? "dm" : "webhook";
+  const target = kind === "dm" ? cleanUserId(payload.target) : cleanWebhook(payload.target);
+  if (!target) {
+    return json(400, {
+      error: kind === "dm" ? "That isn't a Discord user id. It is a long number (Settings > Advanced > Developer Mode, then right-click your name > Copy User ID)." : "That isn't a Discord webhook link. It starts with https://discord.com/api/webhooks/",
+    });
+  }
+  if (kind === "dm" && !env.DISCORD_BOT_TOKEN) return json(503, { error: "Direct messages are not switched on. Use a server webhook instead." });
+
+  const token = payload.turnstileToken;
+  if (typeof token !== "string" || token.length === 0 || token.length > 2048) return json(403, { error: "The check failed. Try again." });
+  const check = await turnstileCheck(request, env, token, "follow", originHost, hostnames, fetchImpl);
+  if (check !== "ok") {
+    console.log(JSON.stringify({ event: "follow", result: `turnstile_${check}` }));
+    return json(403, { error: "The check failed. Try again." });
+  }
+
+  const names = mods.map((key) => describe(key)?.name).filter(Boolean);
+  const list = names.length > 3 ? `${names.slice(0, 3).join(", ")} and ${names.length - 3} more` : names.join(", ");
+  if (kind === "webhook") {
+    const saved = await addFollows(db, { kind, target, mods, confirmed: true });
+    const result = await deliver(
+      env,
+      "webhook",
+      target,
+      {
+        username: "Azrael's Mods",
+        allowed_mentions: { parse: [] },
+        content: `This channel now gets a message when ${list} ${names.length === 1 ? "gets" : "get"} a new version. [Stop these pings](${SITE}/api/follow/stop?t=${saved.token})`,
+      },
+      fetchImpl,
+    );
+    if (result !== "sent") {
+      await db.prepare("DELETE FROM mod_follows WHERE kind = 'webhook' AND target = ?1 AND last_version IS NULL AND mod_key IN (SELECT value FROM json_each(?2))").bind(target, JSON.stringify(mods)).run();
+      return json(400, { error: "Discord didn't accept that webhook. Check the link, or make a new webhook and try again." });
+    }
+    console.log(JSON.stringify({ event: "follow", result: "webhook", mods: mods.length }));
+    return json(200, { ok: true, kind, message: "Done. Check the channel: a message from Azrael's Mods is there." });
+  }
+  const saved = await addFollows(db, { kind, target, mods, confirmed: false });
+  const result = await deliver(
+    env,
+    "dm",
+    target,
+    {
+      allowed_mentions: { parse: [] },
+      content: `Someone asked for update pings about ${list} on azraelsmods.com. If that was you, confirm here: ${SITE}/api/follow/confirm?t=${saved.token}\nIf not, ignore this message.`,
+    },
+    fetchImpl,
+  );
+  if (result !== "sent") {
+    await db.prepare("DELETE FROM mod_follows WHERE kind = 'dm' AND target = ?1 AND confirmed = 0").bind(target).run();
+    return json(400, {
+      error: "The bot couldn't message you. Join the Discord server first and allow direct messages from server members, then try again.",
+      invite: env.DISCORD_INVITE || null,
+    });
+  }
+  console.log(JSON.stringify({ event: "follow", result: "dm-sent", mods: mods.length }));
+  return json(200, { ok: true, kind, message: "Check your Discord DMs and tap the confirm link." });
+}
+

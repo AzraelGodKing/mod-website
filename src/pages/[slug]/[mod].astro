@@ -2,6 +2,8 @@
 import Base from "../../layouts/Base.astro";
 import ReportForm from "../../components/ReportForm.astro";
 import ConfigBuilder from "../../components/ConfigBuilder.astro";
+import FollowDialog from "../../components/FollowDialog.astro";
+import Reviews from "../../components/Reviews.astro";
 import { games } from "../../data/games";
 import { hubInfo } from "../../data/hub-index";
 import { fileFacts, gameVersionLabel, isNotReady, mods, modsForGame, previewFor, r2Download, uploadedOn, versionDownload, type ModEntry } from "../../data/mods";
@@ -167,6 +169,11 @@ const storeLinks = [
                 <button type="button" class="rw-report rw-ask" data-ask-mod={`${mod.game}/${mod.slug}`} data-ask-name={mod.name}>
                   <span aria-hidden="true">✦</span> Ask about this mod
                 </button>
+                {!notReady && (
+                  <button type="button" class="rw-report rw-follow" data-open-follow aria-haspopup="dialog" aria-controls="follow">
+                    <span aria-hidden="true">🔔</span> Follow on Discord
+                  </button>
+                )}
                 <button type="button" class="rw-report" data-open-report aria-haspopup="dialog" aria-controls="report">
                   Report a problem
                 </button>
@@ -214,6 +221,10 @@ const storeLinks = [
                     </dd>
                   </div>
                 )}
+                <div data-watch={`${mod.game}/${mod.slug}`} hidden>
+                  <dt>Game patch</dt>
+                  <dd><span class="zd-watch" data-watch-pill></span><small data-watch-note></small></dd>
+                </div>
                 {direct && (
                   <div>
                     <dt>File</dt>
@@ -444,6 +455,7 @@ const storeLinks = [
               </section>
             )
           }
+          <Reviews modKey={`${mod.game}/${mod.slug}`} name={mod.name} />
           {
             guide?.notes?.length ? (
               <section class="rw-section">
@@ -497,6 +509,7 @@ const storeLinks = [
               </section>
             ) : null
           }
+          {!notReady && <FollowDialog modKey={`${mod.game}/${mod.slug}`} name={mod.name} />}
           <ReportForm game={mod.game} mod={mod.slug} name={mod.name} gameName={game?.name ?? ""} />
         </div>
         <script is:inline>
@@ -548,6 +561,30 @@ const storeLinks = [
               pick.value = from;
               show(from);
             }
+          })();
+          // Game update watch: checked on the game's current patch, or not since it came out.
+          (() => {
+            const row = document.querySelector("[data-watch]");
+            if (!row) return;
+            const [game] = row.dataset.watch.split("/");
+            const day = new Intl.DateTimeFormat("en-US", { dateStyle: "medium" });
+            fetch("/api/game-watch")
+              .then((res) => (res.ok ? res.json() : Promise.reject(new Error(String(res.status)))))
+              .then(({ games = {}, mods = {} }) => {
+                const patch = games[game];
+                const state = mods[row.dataset.watch];
+                if (!patch || !state || state === "unknown") return;
+                const pill = row.querySelector("[data-watch-pill]");
+                const note = row.querySelector("[data-watch-note]");
+                const ok = state === "ok";
+                pill.classList.add(ok ? "is-ok" : "is-wait");
+                pill.textContent = ok ? "Works with the current version" : "Not checked yet";
+                note.textContent = ok
+                  ? `Checked on ${patch.label}`
+                  : `Not checked since ${patch.label}${patch.label.startsWith("the ") ? "" : ` (${day.format(new Date(patch.releasedAt))})`}. It probably still works; Azrael checks after each patch.`;
+                row.hidden = false;
+              })
+              .catch(() => {});
           })();
           // The 30-day download chart. Left hidden when there is nothing to draw yet.
           (() => {
