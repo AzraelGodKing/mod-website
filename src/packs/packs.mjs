@@ -86,6 +86,13 @@ export async function readPack(db, id, count = false) {
   };
 }
 
+/** Admin: remove a shared pack (its link stops working). @param {D1Database} db */
+export async function deletePack(db, id) {
+  await ensureTable(db);
+  const result = await db.prepare("DELETE FROM mod_packs WHERE id = ?1").bind(id).run();
+  return (result.meta?.changes ?? 0) > 0;
+}
+
 /** Admin: the most viewed packs. @param {D1Database} db */
 export async function topPacks(db, limit = 20) {
   await ensureTable(db);

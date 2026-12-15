@@ -342,3 +342,12 @@ test("admin lists followers without webhook secrets and can remove them", async 
   list = await listFollowers(db);
   assert.deepEqual(list.map((entry) => entry.kind), ["dm"]);
 });
+
+test("admin can delete a shared pack", async () => {
+  const { deletePack } = await import("../src/packs/packs.mjs");
+  const db = sqliteD1();
+  const { id } = await savePack(db, { game: "rimworld", mods: ["a"], name: "", voter: "v" });
+  assert.equal(await deletePack(db, id), true);
+  assert.equal(await readPack(db, id), null);
+  assert.equal(await deletePack(db, id), false);
+});

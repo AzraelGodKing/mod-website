@@ -1014,3 +1014,9 @@
 .adm-chip-x:focus-visible {
   opacity: 1;
 }
+.adm-dot.is-warn {
+  background: var(--adm-warn);
+}
+.adm-todo a {
+  color: inherit;
+}
