@@ -145,6 +145,14 @@ const links = [
           </div>
         </div>
 
+        <section class="adm-tools" aria-labelledby="adm-daily-title">
+          <h2 id="adm-daily-title">Downloads per day</h2>
+          <ol class="adm-daily" id="adm-daily-days">
+            <li class="adm-muted">Loading…</li>
+          </ol>
+          <p class="adm-tile-note" id="adm-daily-note"></p>
+        </section>
+
         <div class="adm-games">
           {
             games.map((game) => (
@@ -414,8 +422,10 @@ const links = [
           </div>
         </div>
         <p class="adm-muted">
-          Daily counts, in UTC days. Site clicks are this site's Download buttons. Store downloads are the daily gain on
-          Thunderstore and Nexus, read by the hourly refresh. History starts on the day this tab went live.
+          Each hour, on the hour, the site saves every mod's running totals. A day's gain is its last reading minus the
+          reading taken at midnight, in <span data-daily-zone>your time zone</span>. Site clicks are this site's Download
+          buttons; store downloads are Thunderstore and Nexus; Steam subscribers are counted on their own. Days marked ≈ are
+          from before the hourly readings started and use UTC days.
         </p>
         <div class="adm-charts">
           <figure class="adm-card adm-chart" data-chart="site">
@@ -433,19 +443,40 @@ const links = [
             <div class="adm-chart-plot" data-chart-plot></div>
           </figure>
         </div>
-        <details class="adm-history-table">
-          <summary>Show as a table</summary>
+        <details class="adm-history-table" open>
+          <summary>Gain per day</summary>
           <div class="adm-table-wrap">
             <table class="adm-table">
               <thead>
                 <tr>
                   <th scope="col" class="is-left">Day</th>
-                  <th scope="col" class="is-num">Site clicks</th>
-                  <th scope="col" class="is-num">Store downloads</th>
+                  <th scope="col" class="is-num">Total</th>
+                  <th scope="col" class="is-num">This site</th>
+                  <th scope="col" class="is-num">Stores</th>
+                  <th scope="col" class="is-num">Steam subscribers</th>
                 </tr>
               </thead>
               <tbody id="adm-history-rows">
-                <tr><td colspan="3" class="adm-muted">Loading…</td></tr>
+                <tr><td colspan="5" class="adm-muted">Loading…</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </details>
+        <details class="adm-history-table" open>
+          <summary>Today, hour by hour</summary>
+          <div class="adm-table-wrap">
+            <table class="adm-table">
+              <thead>
+                <tr>
+                  <th scope="col" class="is-left">Hour</th>
+                  <th scope="col" class="is-num">Total</th>
+                  <th scope="col" class="is-num">This site</th>
+                  <th scope="col" class="is-num">Stores</th>
+                  <th scope="col" class="is-num">Steam subscribers</th>
+                </tr>
+              </thead>
+              <tbody id="adm-hour-rows">
+                <tr><td colspan="5" class="adm-muted">Loading…</td></tr>
               </tbody>
             </table>
           </div>
@@ -631,7 +662,7 @@ const links = [
 
       function nextHourly() {
         const next = new Date();
-        next.setUTCMinutes(17, 0, 0);
+        next.setUTCMinutes(0, 0, 0);
         if (next <= new Date()) next.setUTCHours(next.getUTCHours() + 1);
         return next.toISOString();
       }
@@ -1200,11 +1231,19 @@ const links = [
       }
 
       // ---- History ----
+      // Days run from the admin's own midnight; the server works them out from this zone.
+      const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
       let historyData = null;
       let historyDays = 30;
       const historyScope = $("#adm-history-scope");
       const shortDay = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+      const weekDay = new Intl.DateTimeFormat("en-US", { weekday: "short", timeZone: "UTC" });
+      const clock = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit" });
       const dayLabel = (day) => shortDay.format(new Date(`${day}T00:00:00Z`));
+      const weekdayOf = (day) => weekDay.format(new Date(`${day}T00:00:00Z`));
+      const hourLabel = (iso) => clock.format(new Date(iso)).replace(":00", "");
+      const gain = (value) => (typeof value === "number" ? `▲${format(value)}` : "—");
+      const dailyUrl = (days) => `/api/admin/daily?days=${days}&tz=${encodeURIComponent(timeZone)}`;
       const svgEl = (tag, attrs = {}) => {
         const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
         for (const [name, value] of Object.entries(attrs)) el.setAttribute(name, String(value));
@@ -1217,17 +1256,24 @@ const links = [
         if (scope.startsWith("game:")) return keys.filter((key) => key.startsWith(`${scope.slice(5)}/`));
         return keys.filter((key) => key === scope);
       }
-      // One value per day; a store day with no reading for any selected mod stays null.
-      function seriesFor(field) {
-        const keys = historyKeys();
-        return historyData.days.map((_day, at) => {
+      // One value per day (or hour); a slot with no reading for any selected mod stays null.
+      function sumSeries(mods, keys, field, length) {
+        return Array.from({ length }, (_unused, at) => {
           let total = null;
           for (const key of keys) {
-            const value = historyData.mods[key][field][at];
+            const value = mods[key]?.[field]?.[at];
             if (typeof value === "number") total = (total ?? 0) + value;
           }
-          return field === "site" ? (total ?? 0) : total;
+          return total;
         });
+      }
+      function seriesFor(field) {
+        return sumSeries(historyData.mods, historyKeys(), field, historyData.days.length);
+      }
+      // Downloads are this site plus the stores; Steam subscribers are not downloads.
+      const addUp = (site, store) => site.map((value, at) => (value === null && store[at] === null ? null : (value ?? 0) + (store[at] ?? 0)));
+      function dayName(info) {
+        return `${info.today ? "Today" : weekdayOf(info.day)}, ${dayLabel(info.day)}${info.approx ? " ≈" : ""}`;
       }
       // Four whole-number gridline steps: 1, 2 or 5 times a power of ten.
       function niceMax(value) {
@@ -1279,12 +1325,12 @@ const links = [
             );
           }
           const tip = svgEl("title");
-          tip.textContent = `${dayLabel(historyData.days[at])}: ${typeof value === "number" ? format(value) : "no reading"}`;
+          tip.textContent = `${dayName(historyData.days[at])}: ${typeof value === "number" ? format(value) : "no reading"}`;
           group.append(tip);
           svg.append(group);
           if (at % labelEvery === 0 || at === values.length - 1) {
             const label = svgEl("text", { x: pad.left + at * slot + slot / 2, y: height - 8, "text-anchor": "middle", class: "adm-tick" });
-            label.textContent = dayLabel(historyData.days[at]);
+            label.textContent = dayLabel(historyData.days[at].day);
             svg.append(label);
           }
         });
@@ -1292,20 +1338,47 @@ const links = [
       }
       function renderHistory() {
         if (!historyData) return;
+        for (const zone of document.querySelectorAll("[data-daily-zone]")) zone.textContent = historyData.timeZone;
         const site = seriesFor("site");
         const store = seriesFor("store");
+        const steam = seriesFor("steam");
+        const total = addUp(site, store);
         drawChart($('[data-chart="site"]'), site);
         drawChart($('[data-chart="store"]'), store);
         const tbody = $("#adm-history-rows");
         tbody.replaceChildren(
           ...historyData.days
-            .map((day, at) => {
+            .map((info, at) => {
               const row = document.createElement("tr");
               const th = document.createElement("th");
               th.scope = "row";
               th.className = "is-left";
-              th.textContent = dayLabel(day);
-              row.append(th, cell(format(site[at]), "is-num"), cell(typeof store[at] === "number" ? format(store[at]) : "—", "is-num"));
+              th.textContent = dayName(info);
+              if (info.today) th.title = historyData.updatedAt ? `So far, last reading ${hourLabel(historyData.updatedAt)}` : "So far";
+              else if (info.approx) th.title = "Before hourly readings: a UTC day, from the old daily totals";
+              else if (info.since) th.title = `Counted from the first reading, ${hourLabel(info.since)}`;
+              row.append(th, cell(gain(total[at]), "is-num"), cell(gain(site[at]), "is-num"), cell(gain(store[at]), "is-num"), cell(gain(steam[at]), "is-num"));
+              return row;
+            })
+            .reverse(),
+        );
+        const hours = historyData.today.hours;
+        const hourRows = $("#adm-hour-rows");
+        if (!hours.length) return emptyRow(hourRows, 5, "No readings yet today. The first one is taken on the hour.");
+        const keys = historyKeys().filter((key) => historyData.today.mods[key]);
+        const hSite = sumSeries(historyData.today.mods, keys, "site", hours.length);
+        const hStore = sumSeries(historyData.today.mods, keys, "store", hours.length);
+        const hSteam = sumSeries(historyData.today.mods, keys, "steam", hours.length);
+        const hTotal = addUp(hSite, hStore);
+        hourRows.replaceChildren(
+          ...hours
+            .map((slot, at) => {
+              const row = document.createElement("tr");
+              const th = document.createElement("th");
+              th.scope = "row";
+              th.className = "is-left";
+              th.textContent = `${hourLabel(slot.from)} – ${hourLabel(slot.to)}`;
+              row.append(th, cell(gain(hTotal[at]), "is-num"), cell(gain(hSite[at]), "is-num"), cell(gain(hStore[at]), "is-num"), cell(gain(hSteam[at]), "is-num"));
               return row;
             })
             .reverse(),
@@ -1313,13 +1386,48 @@ const links = [
       }
       async function loadHistory() {
         try {
-          historyData = await call(`/api/admin/history?days=${historyDays}`);
+          historyData = await call(dailyUrl(historyDays));
           renderHistory();
         } catch (error) {
           loaded.delete("history");
           if (error.status === 401) return showLogin(error.message);
-          emptyRow($("#adm-history-rows"), 3, error.message);
+          emptyRow($("#adm-history-rows"), 5, error.message);
+          emptyRow($("#adm-hour-rows"), 5, error.message);
           for (const plot of document.querySelectorAll("[data-chart-plot]")) plot.textContent = error.message;
+        }
+      }
+      // Overview: the last seven days for every mod, today first.
+      async function loadDaily() {
+        const list = $("#adm-daily-days");
+        const note = $("#adm-daily-note");
+        try {
+          const data = await call(dailyUrl(7));
+          const keys = Object.keys(data.mods);
+          const total = addUp(sumSeries(data.mods, keys, "site", data.days.length), sumSeries(data.mods, keys, "store", data.days.length));
+          const steam = sumSeries(data.mods, keys, "steam", data.days.length);
+          list.replaceChildren(
+            ...data.days
+              .map((info, at) => {
+                const item = document.createElement("li");
+                item.className = `adm-day${info.today ? " is-today" : ""}`;
+                const name = document.createElement("span");
+                name.className = "adm-day-name";
+                name.textContent = info.today ? "Today" : weekdayOf(info.day);
+                const value = document.createElement("strong");
+                value.textContent = `${gain(total[at])}${info.approx ? " ≈" : ""}`;
+                const sub = document.createElement("span");
+                sub.className = "adm-tile-note";
+                sub.textContent = typeof steam[at] === "number" && steam[at] > 0 ? `${dayLabel(info.day)} · Steam ▲${format(steam[at])}` : dayLabel(info.day);
+                item.title = `${dayName(info)}: ${typeof total[at] === "number" ? `${format(total[at])} downloads` : "no readings"}`;
+                item.append(name, value, sub);
+                return item;
+              })
+              .reverse(),
+          );
+          note.textContent = `Midnight to midnight, ${data.timeZone}. Today is so far${data.updatedAt ? `, last reading ${hourLabel(data.updatedAt)}` : ""}; it updates every hour.`;
+        } catch (error) {
+          if (error.status === 401) return showLogin(error.message);
+          list.replaceChildren(Object.assign(document.createElement("li"), { className: "adm-muted", textContent: error.message }));
         }
       }
       historyScope.addEventListener("change", renderHistory);
@@ -1643,6 +1751,7 @@ const links = [
           render(next);
           loadPasskeys();
           loadOverview();
+          loadDaily();
           loadPoi();
           loadSessions();
           // Releases feed the tab badge and the health list, so they load straight away.
@@ -1721,6 +1830,9 @@ const links = [
           status.textContent = "Refreshed. Public pages can take up to five minutes to show the new numbers.";
           loaded.delete("activity");
           if (!$("#panel-activity").hidden) loadTab("activity");
+          loadDaily();
+          loaded.delete("history");
+          if (!$("#panel-history").hidden) loadTab("history");
         } catch (error) {
           if (error.status === 401) return showLogin(error.message);
           status.textContent = error.message;

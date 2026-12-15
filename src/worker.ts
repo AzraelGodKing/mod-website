@@ -32,6 +32,7 @@ import type { ModEntry } from "./data/mods";
 import { BADGE_COLORS, compactNumber, downloadTotal, parseBadgePath, renderBadge } from "./badges/badge.mjs";
 import { deleteManual, listAll as listDonations, listPublic as publicDonors, manualDonation, parseKofi, recordDonation, setHidden as hideDonation, tokenMatches } from "./donors/donors.mjs";
 import { deleteRequest, handleRequests, listAll as listRequests, updateRequest } from "./requests/requests.mjs";
+import { dailyGains, recordReading } from "./downloads/daily.mjs";
 import { downloadHistory, isBot, modTrend, recordDownload, recordStoreDay, siteCounts, siteDownloadLog, withSiteCounts } from "./downloads/count.mjs";
 
 interface CatalogMod {
@@ -143,6 +144,11 @@ async function refreshStats(env: SiteEnv, source: RefreshSource): Promise<Stored
   if (env.DOWNLOADS_DB) {
     // The History tab charts the day-to-day change in these totals.
     await recordStoreDay(env.DOWNLOADS_DB, next.mods).catch((error) => console.warn(`[stats] daily totals not saved: ${error}`));
+    // Every mod's running totals, this site's clicks included, for the per-day gains on /admin.
+    const counts = await readSiteCounts(env);
+    await recordReading(env.DOWNLOADS_DB, withSiteCounts(next, statsRoster, counts).mods).catch((error) =>
+      console.warn(`[stats] reading not saved: ${error}`),
+    );
   }
   console.log(JSON.stringify({ event: "stats", result: "refreshed", source, warnings: warnings.length }));
   return stored;
@@ -504,6 +510,19 @@ const privateAdminRoutes: Record<string, AdminRoute> = {
   // The route's url is ADMIN_ORIGIN when set, so the query is read from the request itself.
   "GET /api/admin/history": async (request, _env, _url, db) =>
     db ? adminJson(200, await downloadHistory(db, Number(new URL(request.url).searchParams.get("days") ?? 30))) : needsDb(),
+  // ?tz= is the browser's time zone, so a day runs from the admin's own midnight.
+  "GET /api/admin/daily": async (request, _env, _url, db) => {
+    if (!db) return needsDb();
+    const params = new URL(request.url).searchParams;
+    return adminJson(
+      200,
+      await dailyGains(db, {
+        days: Number(params.get("days") ?? 14),
+        timeZone: params.get("tz") ?? "UTC",
+        utcHistory: (days) => downloadHistory(db, days),
+      }),
+    );
+  },
   "GET /api/admin/site-downloads": async (_request, _env, _url, db) => (db ? adminJson(200, { rows: await siteDownloadLog(db) }) : needsDb()),
   "GET /api/admin/releases": async () => {
     const files = await fetchManifestFiles((input, init) => fetch(input, init));

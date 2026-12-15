@@ -29,7 +29,8 @@
   // is always the one /api/poi/ingest expects. PoiAdmin has no public URL (poi/src/worker.ts).
   "services": [{ "binding": "POI_ADMIN", "service": "azraels-poi", "entrypoint": "PoiAdmin" }],
   "triggers": {
-    "crons": ["17 * * * *"]
+    // On the hour, so a day's download gain starts from a reading taken at midnight.
+    "crons": ["0 * * * *"]
   },
   "observability": {
     "enabled": true,
