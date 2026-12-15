@@ -709,6 +709,9 @@ const links = [
                     <th scope="col">Game</th>
                     <th scope="col" class="is-num">Mods</th>
                     <th scope="col" class="is-num">Opened</th>
+                    <th scope="col" class="is-num">Downloads</th>
+                    <th scope="col">Last download</th>
+                    <th scope="col">Deleted on</th>
                     <th scope="col"><span class="sr-only">Actions</span></th>
                   </tr>
                 </thead>
@@ -1540,9 +1543,9 @@ const links = [
               return row;
             }),
           );
-        $("#adm-packs-note").textContent = `${format(packs.total)} ${packs.total === 1 ? "pack" : "packs"} shared so far. The most opened:`;
+        $("#adm-packs-note").textContent = `${format(packs.total)} ${packs.total === 1 ? "pack" : "packs"} shared so far. A pack nobody downloads for ${Math.round((packs.keepDays ?? 183) / 30.5)} months is deleted. The most opened:`;
         const packBody = $("#adm-packs");
-        if (packs.packs.length === 0) return emptyRow(packBody, 5, "No packs yet.");
+        if (packs.packs.length === 0) return emptyRow(packBody, 8, "No packs yet.");
         packBody.replaceChildren(
           ...packs.packs.map((pack) => {
             const row = document.createElement("tr");
@@ -1558,7 +1561,7 @@ const links = [
                 if (confirm(`Delete the pack "${pack.name || pack.id}"? Its link stops working.`)) playersAction("/api/admin/packs/delete", { id: pack.id }, "Pack deleted.");
               }),
             );
-            row.append(name, cell(gameNames[pack.game] ?? pack.game), cell(format(pack.mods), "is-num"), cell(format(pack.views), "is-num"), action);
+            row.append(name, cell(gameNames[pack.game] ?? pack.game), cell(format(pack.mods), "is-num"), cell(format(pack.views), "is-num"), cell(format(pack.downloads ?? 0), "is-num"), pack.lastDownloadAt ? timeCell(pack.lastDownloadAt) : cell("Never"), cell(new Intl.DateTimeFormat("en-US", { dateStyle: "medium" }).format(new Date(pack.deletesAt))), action);
             return row;
           }),
         );

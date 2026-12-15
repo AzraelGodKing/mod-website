@@ -56,6 +56,11 @@ back to the queue. Table: `mod_reviews`.
 short link `/p/<id>` that opens `/pack/?id=<id>`. Ids come from the pack's contents, so the same picks
 give the same link. Table: `mod_packs`.
 
+Each zip downloaded from a pack page (`&pack=<id>`) bumps the pack's `downloads` and `last_download_at`.
+Once a day, on the midnight UTC cron run, packs with no download for 183 days (about six months) are deleted; a pack nobody ever
+downloaded counts from the day it was made. Admin › Players › Shared packs shows downloads, the last
+download and the date each pack will be deleted.
+
 ## Turnstile
 
 The widget (site key in `src/data/turnstile-sitekey.ts`) must allow the new actions `follow` and

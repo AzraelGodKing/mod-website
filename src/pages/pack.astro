@@ -72,7 +72,7 @@ const gameNames = Object.fromEntries(games.map((game) => [game.slug, game.name])
       $("[data-pack-all]").hidden = true;
       for (const side of ["server", "players"]) {
         const link = $(`[data-pack-${side}]`);
-        link.href = `/download/7-days-to-die/bundle?side=${side}&mods=${list}`;
+        link.href = `/download/7-days-to-die/bundle?side=${side}&mods=${list}&pack=${id}`;
         link.hidden = false;
       }
     } else {
