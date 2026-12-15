@@ -1,0 +1,169 @@
+---
+import { turnstileSitekey } from "../data/turnstile-sitekey";
+
+interface Props {
+  modKey: string;
+  name: string;
+}
+
+const { modKey, name } = Astro.props;
+---
+
+<section class="rw-section reviews" id="reviews" aria-labelledby="reviews-title" data-reviews={modKey} data-sitekey={turnstileSitekey}>
+  <div class="zd-changelog-head">
+    <h2 id="reviews-title">Player reviews</h2>
+    <p class="reviews-score" data-score aria-live="polite"></p>
+  </div>
+  <div class="reviews-bar" data-bar hidden><span data-bar-up></span></div>
+  <form class="reviews-form" data-form>
+    <p class="reviews-ask">Played with {name}? Tell other players.</p>
+    <div class="reviews-thumbs" role="group" aria-label="Your verdict">
+      <button type="button" class="reviews-thumb" data-thumb="1" aria-pressed="false"><span aria-hidden="true">👍</span> Recommend</button>
+      <button type="button" class="reviews-thumb" data-thumb="-1" aria-pressed="false"><span aria-hidden="true">👎</span> Not for me</button>
+    </div>
+    <div class="reviews-more" data-more hidden>
+      <label>
+        <span>A short note <small>(optional, shows once Azrael approves it)</small></span>
+        <textarea name="note" maxlength="300" rows="3" placeholder="What worked, what didn't, what you play it with…"></textarea>
+      </label>
+      <p class="reviews-count"><span data-left>300</span> characters left</p>
+      <div data-turnstile></div>
+      <div class="reviews-actions">
+        <button type="submit" class="reviews-save">Post review</button>
+        <button type="button" class="reviews-remove" data-remove hidden>Take my review back</button>
+      </div>
+    </div>
+    <p class="reviews-status" data-status role="status"></p>
+  </form>
+  <ul class="reviews-notes" data-notes></ul>
+</section>
+
+<script is:inline>
+  (() => {
+    const root = document.querySelector("[data-reviews]");
+    if (!root) return;
+    const key = root.dataset.reviews;
+    const form = root.querySelector("[data-form]");
+    const more = root.querySelector("[data-more]");
+    const note = form.elements.note;
+    const status = root.querySelector("[data-status]");
+    const thumbs = [...root.querySelectorAll("[data-thumb]")];
+    const removeButton = root.querySelector("[data-remove]");
+    const date = new Intl.DateTimeFormat("en-US", { dateStyle: "medium" });
+    let picked = 0;
+    let mine = null;
+
+    const render = (data) => {
+      const total = data.up + data.down;
+      const score = root.querySelector("[data-score]");
+      const bar = root.querySelector("[data-bar]");
+      if (total > 0) {
+        const share = Math.round((data.up / total) * 100);
+        score.textContent = `${share}% recommend · ${total} ${total === 1 ? "review" : "reviews"}`;
+        bar.hidden = false;
+        root.querySelector("[data-bar-up]").style.width = `${share}%`;
+      } else {
+        score.textContent = "No reviews yet";
+        bar.hidden = true;
+      }
+      const list = root.querySelector("[data-notes]");
+      list.replaceChildren(
+        ...data.notes.map((entry) => {
+          const li = document.createElement("li");
+          const head = document.createElement("p");
+          head.className = "reviews-note-head";
+          head.textContent = `${entry.thumb > 0 ? "👍 Recommends" : "👎 Not for them"} · ${date.format(new Date(entry.at))}`;
+          const body = document.createElement("p");
+          body.textContent = entry.note;
+          li.append(head, body);
+          return li;
+        }),
+      );
+      mine = data.mine;
+      if (mine) {
+        picked = mine.thumb;
+        note.value = mine.note;
+        removeButton.hidden = false;
+        status.textContent =
+          mine.status === "pending" ? "Thanks. Your note shows once it's approved." : mine.status === "hidden" ? "Your thumb counts; your note isn't shown." : "Thanks for your review.";
+      } else {
+        removeButton.hidden = true;
+      }
+      for (const button of thumbs) button.setAttribute("aria-pressed", String(Number(button.dataset.thumb) === picked));
+      root.querySelector("[data-left]").textContent = String(300 - note.value.length);
+    };
+
+    fetch(`/api/reviews?mod=${encodeURIComponent(key)}`)
+      .then((res) => (res.ok ? res.json() : Promise.reject(new Error(String(res.status)))))
+      .then(render)
+      .catch(() => {
+        root.hidden = true;
+      });
+
+    window.onAzraelReviewTurnstile = () => {
+      form.dataset.widgetId = String(turnstile.render(root.querySelector("[data-turnstile]"), { sitekey: root.dataset.sitekey, action: "review" }));
+    };
+    let requested = false;
+    const loadTurnstile = () => {
+      if (requested) return;
+      requested = true;
+      if (window.turnstile) return window.onAzraelReviewTurnstile();
+      const script = document.createElement("script");
+      script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?onload=onAzraelReviewTurnstile";
+      script.async = true;
+      document.head.append(script);
+    };
+
+    for (const button of thumbs) {
+      button.addEventListener("click", () => {
+        picked = Number(button.dataset.thumb);
+        for (const other of thumbs) other.setAttribute("aria-pressed", String(other === button));
+        more.hidden = false;
+        status.textContent = "";
+        loadTurnstile();
+      });
+    }
+    note.addEventListener("input", () => (root.querySelector("[data-left]").textContent = String(300 - note.value.length)));
+
+    const send = async (thumb) => {
+      const token = window.turnstile?.getResponse(form.dataset.widgetId);
+      if (thumb !== 0 && !token) {
+        status.textContent = "Finish the check, then post.";
+        return;
+      }
+      status.textContent = "Saving…";
+      try {
+        const res = await fetch("/api/reviews", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ mod: key, thumb, note: note.value, turnstileToken: token ?? "" }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          status.textContent = data.error || "That didn't save. Try again.";
+        } else {
+          if (thumb === 0) {
+            picked = 0;
+            note.value = "";
+            more.hidden = true;
+          }
+          render(data);
+          if (thumb === 0) status.textContent = "Your review is gone.";
+          else more.hidden = true;
+        }
+      } catch {
+        status.textContent = "That didn't save. Try again.";
+      }
+      window.turnstile?.reset(form.dataset.widgetId);
+    };
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      if (!picked) {
+        status.textContent = "Pick a thumb first.";
+        return;
+      }
+      send(picked);
+    });
+    removeButton.addEventListener("click", () => send(0));
+  })();
+</script>

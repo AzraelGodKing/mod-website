@@ -491,3 +491,12 @@
 .home a:visited {
   color: inherit;
 }
+
+/* A [hidden] element stays hidden even when a display utility (flex, inline-flex) is on it.
+   !important in this layer beats the utilities layer. */
+@layer revamp {
+  .tw [hidden],
+  .tw[hidden] {
+    display: none !important;
+  }
+}

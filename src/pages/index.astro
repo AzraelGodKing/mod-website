@@ -66,6 +66,15 @@ const featured = (slug: string) =>
     .filter((entry) => entry.thumb)
     .slice(0, 4);
 
+// Names and pictures for the "Popular this week" and "Rising" rows, which the browser fills
+// from /api/trending (the hourly ranking).
+const trendInfo = Object.fromEntries(
+  allMods.map((mod) => [
+    `${mod.game}/${mod.slug}`,
+    { n: mod.name, g: gameName(mod.game), gs: mod.game, u: `/${mod.game}/${mod.slug}`, t: previewFor(mod)?.thumb ?? null },
+  ]),
+);
+
 const examples = [
   "How do I set up Zombie and Animal Bait on a server?",
   "What does Strata conflict with?",
@@ -134,7 +143,7 @@ const examples = [
           <p class="text-sm font-bold tracking-[0.14em] text-brand uppercase">Catalogs</p>
           <h2 id="games-title" class="mt-2 font-display text-3xl font-bold tracking-tight text-ink sm:text-4xl">Pick a game</h2>
         </div>
-        <p class="max-w-md text-ink-soft">Each catalog has filters, install notes and one-click downloads. 7 Days to Die servers can grab a single zip for the server and one for players.</p>
+        <p class="max-w-md text-ink-soft">Each catalog has filters, install notes and one-click downloads. Tick mods to make a pack: one zip and a link to share.</p>
       </div>
       <div class="mt-10 grid gap-5 lg:grid-cols-3">
         {
@@ -179,6 +188,28 @@ const examples = [
         }
       </div>
     </section>
+
+
+    <section id="trending" class="mx-auto max-w-[76rem] px-6 pb-20" aria-labelledby="trending-title" hidden>
+      <div class="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p class="text-sm font-bold tracking-[0.14em] text-brand uppercase">Trending</p>
+          <h2 id="trending-title" class="mt-2 font-display text-3xl font-bold tracking-tight text-ink sm:text-4xl">What players are grabbing</h2>
+        </div>
+        <p class="max-w-md text-sm text-muted">New downloads and Steam subscribers over the last 7 days, across this site, Thunderstore, Nexus and Steam. Updated every hour.</p>
+      </div>
+      <div class="mt-10 grid gap-8 lg:grid-cols-2">
+        <div data-trend-row="popular" hidden>
+          <h3 class="font-display text-lg font-semibold text-ink">Popular this week</h3>
+          <ol class="mt-4 space-y-2" data-trend-list></ol>
+        </div>
+        <div data-trend-row="rising" hidden>
+          <h3 class="font-display text-lg font-semibold text-ink">Rising fast</h3>
+          <ol class="mt-4 space-y-2" data-trend-list></ol>
+        </div>
+      </div>
+    </section>
+    <script type="application/json" id="trend-info" set:html={JSON.stringify(trendInfo).replace(/</g, "\\u003c")} />
 
     <section class="border-y border-line bg-raised" aria-labelledby="ask-title">
       <div class="mx-auto grid max-w-[76rem] gap-10 px-6 py-20 lg:grid-cols-2 lg:items-center">
@@ -259,6 +290,69 @@ const examples = [
         document.dispatchEvent(new CustomEvent("palette:open", { detail: { mode: "ask", query, autoAsk: Boolean(query) } }));
       });
     }
+    // "Popular this week" and "Rising fast": the hourly ranking from /api/trending.
+    (async () => {
+      const section = document.getElementById("trending");
+      const info = JSON.parse(document.getElementById("trend-info")?.textContent || "{}");
+      if (!section) return;
+      let data: any;
+      try {
+        const res = await fetch("/api/trending");
+        if (!res.ok) return;
+        data = await res.json();
+      } catch {
+        return;
+      }
+      const number = new Intl.NumberFormat("en-US");
+      const spark = (values: number[]) => {
+        const max = Math.max(1, ...values);
+        const points = values.map((value, at) => `${(at / Math.max(1, values.length - 1)) * 60},${18 - (value / max) * 16}`).join(" ");
+        return `<svg viewBox="0 0 60 20" width="60" height="20" aria-hidden="true" class="shrink-0 text-game-text"><polyline points="${points}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
+      };
+      let shown = 0;
+      for (const kind of ["popular", "rising"]) {
+        const box = section.querySelector<HTMLElement>(`[data-trend-row="${kind}"]`);
+        const list = box?.querySelector("[data-trend-list]");
+        const rows = (data?.[kind] ?? []).filter((row: any) => info[row.key]);
+        if (!box || !list || rows.length === 0) continue;
+        list.replaceChildren(
+          ...rows.map((row: any, at: number) => {
+            const mod = info[row.key];
+            const li = document.createElement("li");
+            li.dataset.game = mod.gs;
+            const a = document.createElement("a");
+            a.href = mod.u;
+            a.className = "flex items-center gap-3 rounded-xl border border-line bg-panel p-2.5 pr-4 no-underline transition hover:border-faint";
+            const rank = document.createElement("span");
+            rank.className = "w-5 shrink-0 text-center font-display text-sm font-bold text-faint";
+            rank.textContent = String(at + 1);
+            const pic = mod.t ? document.createElement("img") : document.createElement("span");
+            if (mod.t) Object.assign(pic, { src: mod.t, alt: "", width: 64, height: 40, loading: "lazy", decoding: "async" });
+            else pic.textContent = mod.n.charAt(0);
+            pic.className = mod.t ? "h-10 w-16 shrink-0 rounded-md object-cover" : "grid h-10 w-16 shrink-0 place-items-center rounded-md bg-panel-2 font-display font-bold text-muted";
+            const text = document.createElement("span");
+            text.className = "min-w-0 flex-1";
+            const name = document.createElement("strong");
+            name.className = "block truncate font-display text-[0.98rem] font-semibold text-ink";
+            name.textContent = mod.n;
+            const meta = document.createElement("span");
+            meta.className = "block text-xs text-muted";
+            const gain = kind === "rising" ? (row.isNew ? "new this week" : `▲ ${number.format(row.growth)}% vs last week`) : `${number.format(row.week)} this week`;
+            meta.innerHTML = `<span class="font-semibold text-game-text"></span> · `;
+            (meta.firstChild as HTMLElement).textContent = mod.g;
+            meta.append(gain);
+            text.append(name, meta);
+            a.append(rank, pic, text);
+            a.insertAdjacentHTML("beforeend", spark(row.spark ?? []));
+            li.append(a);
+            return li;
+          }),
+        );
+        box.hidden = false;
+        shown += 1;
+      }
+      section.hidden = shown === 0;
+    })();
     // Live download totals: the game cards update themselves; the big number adds them up.
     document.addEventListener("stats:loaded", (event) => {
       const games = (event as CustomEvent).detail?.games ?? {};

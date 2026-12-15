@@ -130,6 +130,8 @@ const { game, mod, name, gameName } = Astro.props;
   const loadTurnstile = () => {
     if (requested) return;
     requested = true;
+    // The follow or review box may have loaded Turnstile already.
+    if (window.turnstile) return window.onAzraelTurnstile();
     const script = document.createElement("script");
     script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?onload=onAzraelTurnstile";
     script.async = true;

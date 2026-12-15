@@ -212,3 +212,28 @@ export function bundleReadme(side, rows, leftOut) {
   }
   return `${lines.join("\r\n")}\r\n`;
 }
+
+const PACK_INSTALL = {
+  rimworld: "Extract everything into RimWorld's Mods folder (next to Data), then turn the mods on in the game's Mods menu. Mods that need Harmony say so on their page.",
+  "sun-haven": "These are BepInEx plugins. Extract everything into Sun Haven/BepInEx/plugins (install BepInEx 5 first), then start the game.",
+  "7-days-to-die": "Extract everything into the Mods folder (7 Days To Die/Mods, or the server's Mods folder), then start the game with EAC off.",
+};
+
+/**
+ * The README in a pack zip for any game.
+ * @param {{ slug: string, name: string }} game
+ * @param {{ name: string; version: string }[]} rows
+ * @param {string} [packUrl]  the share link, when the zip came from a saved pack
+ */
+export function packReadme(game, rows, packUrl) {
+  const lines = [
+    `Azrael's ${game.name} mods: pack of ${rows.length}`,
+    packUrl ?? `https://azraelsmods.com/${game.slug}`,
+    "",
+    PACK_INSTALL[game.slug] ?? "Each folder in this zip is one mod. Install each one the way its page says.",
+    "",
+    "Included:",
+    ...rows.map((row) => `- ${row.name} v${row.version}`),
+  ];
+  return `${lines.join("\r\n")}\r\n`;
+}

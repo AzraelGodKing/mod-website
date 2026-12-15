@@ -942,3 +942,48 @@
 .adm-day.is-today strong {
   color: var(--adm-gold-2);
 }
+/* Players tab */
+#panel-players {
+  display: grid;
+  gap: 0.75rem;
+}
+#panel-players[hidden] {
+  display: none;
+}
+.adm-watch .adm-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.adm-watch-games {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  gap: 0.75rem;
+}
+.adm-watch-game {
+  display: grid;
+  align-content: start;
+  gap: 0.35rem;
+  padding: 0.8rem 0.9rem;
+  border: 1px solid var(--adm-line);
+}
+.adm-watch-game h3 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+.adm-watch-game p {
+  margin: 0;
+}
+.adm-watch-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: 0.3rem !important;
+}
+.adm-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}

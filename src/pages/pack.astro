@@ -1,0 +1,126 @@
+---
+import Base from "../layouts/Base.astro";
+import { games } from "../data/games";
+import { mods, previewFor } from "../data/mods";
+import { indexInfo, installLabels } from "../data/sevendays-index";
+
+// A shared mod pack: /p/<id> lands here as /pack/?id=<id>. The browser reads the pack from
+// /api/packs/<id>; the names and pictures below come from the build.
+const info = Object.fromEntries(
+  mods.map((mod) => [
+    `${mod.game}/${mod.slug}`,
+    {
+      n: mod.name,
+      v: mod.version,
+      t: previewFor(mod)?.thumb ?? null,
+      i: mod.game === "7-days-to-die" ? installLabels[indexInfo(mod).installs] : null,
+      s: mod.description,
+    },
+  ]),
+);
+const gameNames = Object.fromEntries(games.map((game) => [game.slug, game.name]));
+---
+
+<Base title="Mod pack" description="A pack of Azrael's mods someone shared, with one download for all of them." noindex>
+  <div class="tw mx-auto max-w-[56rem] px-6 py-16" id="pack" data-game="">
+    <p class="text-sm font-bold tracking-[0.14em] text-game-text uppercase" data-pack-game>Mod pack</p>
+    <h1 class="mt-2 font-display text-4xl font-bold tracking-tight text-ink" data-pack-title>Loading the pack…</h1>
+    <p class="mt-3 text-ink-soft" data-pack-meta></p>
+    <div class="mt-6 flex flex-wrap gap-3" data-pack-actions hidden>
+      <a data-pack-all class="inline-flex items-center gap-2 rounded-xl bg-game px-5 py-3 font-semibold text-game-ink no-underline transition hover:brightness-110" rel="nofollow">Download the pack</a>
+      <a data-pack-server hidden class="inline-flex items-center gap-2 rounded-xl bg-game px-5 py-3 font-semibold text-game-ink no-underline transition hover:brightness-110" rel="nofollow">Server zip</a>
+      <a data-pack-players hidden class="inline-flex items-center gap-2 rounded-xl border border-line bg-panel px-5 py-3 font-semibold text-ink no-underline transition hover:border-faint" rel="nofollow">Player zip</a>
+      <a data-pack-edit class="inline-flex items-center gap-2 rounded-xl border border-line bg-panel px-5 py-3 font-semibold text-ink no-underline transition hover:border-faint">Change it in the catalog</a>
+      <button type="button" data-pack-copy class="inline-flex items-center gap-2 rounded-xl border border-line bg-panel px-5 py-3 font-semibold text-ink transition hover:border-faint">Copy link</button>
+    </div>
+    <ol class="mt-10 space-y-3" data-pack-list></ol>
+    <p class="mt-6 text-sm text-muted" data-pack-gone hidden></p>
+  </div>
+  <script type="application/json" id="pack-info" set:html={JSON.stringify({ mods: info, games: gameNames }).replace(/</g, "\\u003c")} />
+</Base>
+
+<script is:inline>
+  (async () => {
+    const root = document.getElementById("pack");
+    const { mods: info, games } = JSON.parse(document.getElementById("pack-info").textContent);
+    const $ = (selector) => root.querySelector(selector);
+    const id = new URLSearchParams(location.search).get("id") ?? "";
+    const fail = (text) => {
+      $("[data-pack-title]").textContent = "Pack not found";
+      $("[data-pack-meta]").textContent = text;
+    };
+    if (!/^[a-z2-9]{8}$/.test(id)) return fail("This link is broken. Ask whoever shared it for a new one.");
+    let pack;
+    try {
+      const res = await fetch(`/api/packs/${id}?view=1`);
+      if (!res.ok) return fail("This pack doesn't exist. Ask whoever shared it for a new link.");
+      pack = await res.json();
+    } catch {
+      return fail("The pack couldn't be loaded. Try again in a minute.");
+    }
+    const gameName = games[pack.game] ?? pack.game;
+    root.dataset.game = pack.game;
+    document.body.dataset.game = pack.game;
+    const title = pack.name || `${gameName} pack`;
+    document.title = `${title} · Azrael's Mods`;
+    $("[data-pack-game]").textContent = `${gameName} mod pack`;
+    $("[data-pack-title]").textContent = title;
+    const made = new Intl.DateTimeFormat("en-US", { dateStyle: "medium" }).format(new Date(pack.createdAt));
+    $("[data-pack-meta]").textContent = `${pack.mods.length} ${pack.mods.length === 1 ? "mod" : "mods"} · made ${made} · opened ${pack.views.toLocaleString("en-US")} ${pack.views === 1 ? "time" : "times"}`;
+    const list = pack.mods.join(",");
+    if (pack.game === "7-days-to-die") {
+      $("[data-pack-all]").hidden = true;
+      for (const side of ["server", "players"]) {
+        const link = $(`[data-pack-${side}]`);
+        link.href = `/download/7-days-to-die/bundle?side=${side}&mods=${list}`;
+        link.hidden = false;
+      }
+    } else {
+      $("[data-pack-all]").href = `/download/${pack.game}/bundle?mods=${list}&pack=${id}`;
+    }
+    $("[data-pack-edit]").href = `/${pack.game}?pick=${list}`;
+    $("[data-pack-copy]").addEventListener("click", async (event) => {
+      const button = event.currentTarget;
+      try {
+        await navigator.clipboard.writeText(`${location.origin}/p/${id}`);
+        button.textContent = "Copied";
+      } catch {
+        button.textContent = `${location.origin}/p/${id}`;
+      }
+    });
+    $("[data-pack-actions]").hidden = false;
+    $("[data-pack-list]").replaceChildren(
+      ...pack.mods.map((slug) => {
+        const mod = info[`${pack.game}/${slug}`] ?? { n: slug, v: "", t: null, s: "" };
+        const li = document.createElement("li");
+        const a = document.createElement("a");
+        a.href = `/${pack.game}/${slug}`;
+        a.className = "flex gap-4 rounded-2xl border border-line bg-panel p-3 no-underline transition hover:border-faint";
+        const pic = mod.t ? document.createElement("img") : document.createElement("span");
+        if (mod.t) Object.assign(pic, { src: mod.t, alt: "", width: 112, height: 70, loading: "lazy", decoding: "async" });
+        else pic.textContent = mod.n.charAt(0);
+        pic.className = mod.t ? "h-[70px] w-28 shrink-0 rounded-lg object-cover" : "grid h-[70px] w-28 shrink-0 place-items-center rounded-lg bg-panel-2 font-display text-xl font-bold text-muted";
+        const text = document.createElement("span");
+        text.className = "min-w-0";
+        const name = document.createElement("strong");
+        name.className = "block font-display text-lg font-semibold text-ink";
+        name.textContent = mod.n;
+        const meta = document.createElement("span");
+        meta.className = "block text-xs font-semibold text-game-text";
+        meta.textContent = [mod.v && `v${mod.v}`, mod.i].filter(Boolean).join(" · ");
+        const about = document.createElement("span");
+        about.className = "mt-1 line-clamp-2 block text-sm text-muted";
+        about.textContent = mod.s;
+        text.append(name, meta, about);
+        a.append(pic, text);
+        li.append(a);
+        return li;
+      }),
+    );
+    if (pack.gone?.length) {
+      const gone = $("[data-pack-gone]");
+      gone.textContent = `${pack.gone.length} ${pack.gone.length === 1 ? "mod in this pack is" : "mods in this pack are"} no longer on the site: ${pack.gone.join(", ")}.`;
+      gone.hidden = false;
+    }
+  })();
+</script>
