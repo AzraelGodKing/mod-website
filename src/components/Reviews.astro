@@ -76,6 +76,17 @@ const { modKey, name } = Astro.props;
           const body = document.createElement("p");
           body.textContent = entry.note;
           li.append(head, body);
+          if (entry.reply) {
+            const reply = document.createElement("div");
+            reply.className = "reviews-reply";
+            const who = document.createElement("p");
+            who.className = "reviews-note-head";
+            who.textContent = "Azrael replied";
+            const text = document.createElement("p");
+            text.textContent = entry.reply;
+            reply.append(who, text);
+            li.append(reply);
+          }
           return li;
         }),
       );

@@ -66,3 +66,49 @@ export function checkLoadOrder(ids, mods) {
   }
   return results;
 }
+
+/**
+ * Load order advice for a shared RimWorld pack: the picked mods in an order that keeps every
+ * loadAfter/loadBefore/dependency rule between them, what else they need, and picks that clash.
+ * @param {{ name: string; slug: string; rules: LoadRules }[]} picked Azrael's mods in the pack, in pack order.
+ * @returns {{ order: { name: string; slug: string }[]; needs: string[]; clashes: [string, string][] }}
+ */
+export function packLoadOrder(picked) {
+  const byId = new Map(picked.map((mod) => [mod.rules.packageId, mod]));
+  /** @type {Map<string, Set<string>>} mod id -> ids that must load above it */
+  const above = new Map(picked.map((mod) => [mod.rules.packageId, new Set()]));
+  for (const mod of picked) {
+    const id = mod.rules.packageId;
+    for (const other of [...mod.rules.loadAfter, ...mod.rules.dependencies.map((dep) => dep.id)]) {
+      if (byId.has(other) && other !== id) above.get(id).add(other);
+    }
+    for (const other of mod.rules.loadBefore) {
+      if (byId.has(other) && other !== id) above.get(other).add(id);
+    }
+  }
+  // Stable: among mods that are free to go next, keep the pack's own order.
+  const order = [];
+  const placed = new Set();
+  while (order.length < picked.length) {
+    const next = picked.find((mod) => !placed.has(mod.rules.packageId) && [...above.get(mod.rules.packageId)].every((id) => placed.has(id)))
+      // A loop in the rules: place the first unplaced mod and carry on.
+      ?? picked.find((mod) => !placed.has(mod.rules.packageId));
+    placed.add(next.rules.packageId);
+    order.push({ name: next.name, slug: next.slug });
+  }
+  const needs = new Map();
+  for (const mod of picked) {
+    for (const dep of mod.rules.dependencies) {
+      if (!byId.has(dep.id)) needs.set(dep.id, dep.name || KNOWN_NAMES[dep.id] || dep.id);
+    }
+  }
+  /** @type {[string, string][]} */
+  const clashes = [];
+  for (const mod of picked) {
+    for (const id of mod.rules.incompatible) {
+      const other = byId.get(id);
+      if (other && !clashes.some(([a, b]) => (a === other.name && b === mod.name) || (a === mod.name && b === other.name))) clashes.push([mod.name, other.name]);
+    }
+  }
+  return { order, needs: [...needs.values()], clashes };
+}

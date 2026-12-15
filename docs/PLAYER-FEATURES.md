@@ -66,3 +66,26 @@ download and the date each pack will be deleted.
 The widget (site key in `src/data/turnstile-sitekey.ts`) must allow the new actions `follow` and
 `review`. Cloudflare's widgets accept any action name, so nothing needs changing unless the widget was
 locked down.
+
+## December 2026 extras
+
+- **Follow a pack**: the pack page has "Follow this pack on Discord", which opens `/<game>/follow/?pack=<id>`
+  with the pack's mods ticked.
+- **Weekly digest**: the follow page's "How often?" step. Digest followers (`mod_follows.digest = 1`) have
+  their updates queued in `follow_digest` and get one message on the Monday 00:00 UTC cron run
+  (`sendDigests` in `src/follow/follow.mjs`).
+- **Replies on reviews**: Admin › Players › Review notes › Reply. Stored in `mod_reviews.reply`, shown as
+  "Azrael replied" under an approved note.
+- **Works on this patch votes**: `src/gamewatch/votes.mjs`, table `patch_votes`, `/api/patch-votes`. One vote
+  per visitor (salted IP hash) per mod per Steam build, so a new patch starts the count again. Admin shows
+  👍/👎 per mod in Game patches, and "players say X broke" in Waiting on you until the mod is checked.
+- **Pack load order (RimWorld)**: `packLoadOrder` in `src/data/load-order.mjs` orders the picks by their
+  About.xml rules and lists missing requirements (Harmony) and clashes.
+- **Often downloaded with**: `relatedMods` in `src/packs/packs.mjs`, worked out with the trending rows into
+  KV `related`, read through `/api/related?mod=`. A pair needs two shared packs; downloads add weight.
+- **Site banner**: Admin › Overview › Site banner. KV `banner`, public `/api/banner` (cached 60 s). It can end
+  on its own; visitors can close it.
+- **Weekly summary**: Admin › Overview › Weekly summary. Saves a Discord webhook in KV `summary:webhook`;
+  posts the week every Monday 00:00 UTC (`src/summary/weekly.mjs`). "Send one now" tests it.
+- **Backup**: Admin › Overview › Download backup, `GET /api/admin/export`: every player-feature table as JSON
+  (includes follower webhook links).

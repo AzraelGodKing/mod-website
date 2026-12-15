@@ -4,6 +4,7 @@
 // board uses, so no IP is stored). Thumbs count straight away. A note stays off the page
 // until it is approved in /admin; changing the note sends it back to the queue.
 
+import { addMissingColumns } from "../db/columns.mjs";
 import { cleanField, hostnameSet, readLimited, turnstileCheck } from "../report/handle.mjs";
 import { voterId } from "../requests/requests.mjs";
 
@@ -21,8 +22,11 @@ const SCHEMA = `CREATE TABLE IF NOT EXISTS mod_reviews (
   status TEXT NOT NULL DEFAULT 'none',
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
+  reply TEXT NOT NULL DEFAULT '',
+  reply_at TEXT,
   UNIQUE (mod_key, voter)
 )`;
+export const REPLY_MAX = 500;
 
 // none: no note. pending: note waiting for approval. approved: note shown. hidden: note kept off.
 export const NOTE_STATUSES = ["none", "pending", "approved", "hidden"];
@@ -32,7 +36,11 @@ const ready = new WeakMap();
 function ensureTable(db) {
   let promise = ready.get(db);
   if (!promise) {
-    promise = db.prepare(SCHEMA).run();
+    // reply: Azrael's answer from /admin, shown under an approved note.
+    promise = db
+      .prepare(SCHEMA)
+      .run()
+      .then(() => addMissingColumns(db, "mod_reviews", { reply: "TEXT NOT NULL DEFAULT ''", reply_at: "TEXT" }));
     promise.catch(() => ready.delete(db));
     ready.set(db, promise);
   }
@@ -94,7 +102,7 @@ export async function reviewsFor(db, key, voter) {
   await ensureTable(db);
   const [counts, notes, mine] = await db.batch([
     db.prepare("SELECT SUM(thumb = 1) AS up, SUM(thumb = -1) AS down FROM mod_reviews WHERE mod_key = ?1").bind(key),
-    db.prepare("SELECT thumb, note, updated_at FROM mod_reviews WHERE mod_key = ?1 AND status = 'approved' ORDER BY updated_at DESC LIMIT 30").bind(key),
+    db.prepare("SELECT thumb, note, updated_at, reply, reply_at FROM mod_reviews WHERE mod_key = ?1 AND status = 'approved' ORDER BY updated_at DESC LIMIT 30").bind(key),
     db.prepare("SELECT thumb, note, status FROM mod_reviews WHERE mod_key = ?1 AND voter = ?2").bind(key, voter ?? ""),
   ]);
   const row = counts.results?.[0] ?? {};
@@ -102,7 +110,13 @@ export async function reviewsFor(db, key, voter) {
   return {
     up: Number(row.up ?? 0),
     down: Number(row.down ?? 0),
-    notes: (notes.results ?? []).map((entry) => ({ thumb: Number(entry.thumb), note: String(entry.note), at: String(entry.updated_at) })),
+    notes: (notes.results ?? []).map((entry) => ({
+      thumb: Number(entry.thumb),
+      note: String(entry.note),
+      at: String(entry.updated_at),
+      reply: String(entry.reply ?? "") || null,
+      replyAt: entry.reply_at ? String(entry.reply_at) : null,
+    })),
     mine: own ? { thumb: Number(own.thumb), note: String(own.note ?? ""), status: String(own.status) } : null,
   };
 }
@@ -118,7 +132,7 @@ export async function reviewTotals(db) {
 export async function listNotes(db) {
   await ensureTable(db);
   const { results } = await db
-    .prepare("SELECT id, mod_key, thumb, note, status, updated_at FROM mod_reviews WHERE status != 'none' ORDER BY (status = 'pending') DESC, updated_at DESC LIMIT 500")
+    .prepare("SELECT id, mod_key, thumb, note, status, updated_at, reply FROM mod_reviews WHERE status != 'none' ORDER BY (status = 'pending') DESC, updated_at DESC LIMIT 500")
     .all();
   return (results ?? []).map((row) => ({
     id: String(row.id),
@@ -127,7 +141,19 @@ export async function listNotes(db) {
     note: String(row.note),
     status: String(row.status),
     at: String(row.updated_at),
+    reply: String(row.reply ?? ""),
   }));
+}
+
+/** Admin: Azrael's reply under a note (empty removes it). @param {D1Database} db */
+export async function setReply(db, id, reply, now = new Date()) {
+  await ensureTable(db);
+  const text = String(reply ?? "").trim().slice(0, REPLY_MAX);
+  const result = await db
+    .prepare("UPDATE mod_reviews SET reply = ?2, reply_at = ?3 WHERE id = ?1 AND status != 'none'")
+    .bind(id, text, text ? now.toISOString() : null)
+    .run();
+  return (result.meta?.changes ?? 0) > 0;
 }
 
 /** Admin: approve or hide a note. @param {D1Database} db */

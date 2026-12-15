@@ -6,7 +6,7 @@ import { turnstileSitekey } from "../../data/turnstile-sitekey";
 
 // One follow page per game: add a Discord webhook (or a DM) once, then tick every mod of this
 // game that should ping it. ?mod=<slug> ticks one mod to start; ?t=<token> (the link in every
-// ping) opens the follower's current picks to change them.
+// ping) opens the follower's current picks to change them. ?pack=<id> ticks a shared pack's mods.
 export function getStaticPaths() {
   return games.map((game) => ({ params: { slug: game.slug }, props: { game } }));
 }
@@ -94,6 +94,26 @@ const others = games.filter((entry) => entry.slug !== game.slug);
         </ul>
       </section>
 
+      <section class="rounded-2xl border border-line bg-panel p-6">
+        <h2 class="font-display text-xl font-semibold text-ink"><span class="text-game-text">3.</span> How often?</h2>
+        <div class="mt-4 grid gap-3 sm:grid-cols-2">
+          <label class="flex cursor-pointer gap-3 rounded-xl border border-line p-4 has-[:checked]:border-[var(--game)]">
+            <input type="radio" name="digest" value="now" checked class="mt-1 accent-[var(--game)]" />
+            <span>
+              <strong class="block text-ink">Every update</strong>
+              <span class="block text-sm text-muted">One message as soon as a picked mod gets a new version.</span>
+            </span>
+          </label>
+          <label class="flex cursor-pointer gap-3 rounded-xl border border-line p-4 has-[:checked]:border-[var(--game)]">
+            <input type="radio" name="digest" value="weekly" class="mt-1 accent-[var(--game)]" />
+            <span>
+              <strong class="block text-ink">Weekly summary</strong>
+              <span class="block text-sm text-muted">One message on Mondays listing the week's updates. Nothing is sent in a quiet week.</span>
+            </span>
+          </label>
+        </div>
+      </section>
+
       <div class="grid gap-3">
         <div id="follow-turnstile" data-new-only></div>
         <div class="flex flex-wrap items-center gap-4">
@@ -135,6 +155,26 @@ const others = games.filter((entry) => entry.slug !== game.slug);
     const start = params.get("mod");
     if (start) for (const box of boxes) if (box.value === `${game}/${start}`) box.checked = true;
     count();
+    // ?pack=<id>: tick every mod in a shared pack.
+    const pack = params.get("pack");
+    if (pack && /^[a-z2-9]{8}$/.test(pack)) {
+      fetch(`/api/packs/${pack}`)
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (!data || data.game !== game || manage) return;
+          const picked = new Set(data.mods.map((slug) => `${game}/${slug}`));
+          let ticked = 0;
+          for (const box of boxes)
+            if (picked.has(box.value)) {
+              box.checked = true;
+              ticked += 1;
+            }
+          count();
+          // A pack can hold a mod that has no updates to follow yet (not released).
+          status.textContent = `Ticked ${ticked} ${ticked === 1 ? "mod" : "mods"} from the pack ${data.name ? `"${data.name}"` : pack}${ticked < picked.size ? ` (${picked.size - ticked} more can't be followed yet)` : ""}.`;
+        })
+        .catch(() => {});
+    }
 
     // New follower: webhook or (when the bot is set up) a DM.
     const target = form.elements.target;
@@ -176,6 +216,7 @@ const others = games.filter((entry) => entry.slug !== game.slug);
       $("[data-stop]").href = `/api/follow/stop?t=${token}`;
       const picked = new Set(data.mods);
       for (const box of boxes) box.checked = picked.has(box.value);
+      form.elements.digest.value = data.digest ? "weekly" : "now";
       save.textContent = "Save my picks";
       count();
     };
@@ -200,14 +241,15 @@ const others = games.filter((entry) => entry.slug !== game.slug);
         return;
       }
       let body;
-      if (manage) body = { t: token, game, mods };
+      const digest = form.elements.digest.value === "weekly";
+      if (manage) body = { t: token, game, mods, digest };
       else {
         const check = window.turnstile?.getResponse(form.dataset.widgetId);
         if (!check) {
           status.textContent = "Finish the check, then press the button.";
           return;
         }
-        body = { game, mods, kind: form.elements.kind.value, target: target.value, turnstileToken: check };
+        body = { game, mods, digest, kind: form.elements.kind.value, target: target.value, turnstileToken: check };
       }
       save.disabled = true;
       status.textContent = "Saving…";

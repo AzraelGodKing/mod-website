@@ -828,7 +828,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.adm input[type="date"] {
+.adm input[type="date"],.adm input[type="datetime-local"] {
   box-sizing: border-box;
   width: 100%;
   height: 2.5rem;
@@ -1019,4 +1019,25 @@
 }
 .adm-todo a {
   color: inherit;
+}
+.adm-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  grid-column: 1 / -1;
+  margin: 0;
+}
+.adm-subhead {
+  margin-top: 1.5rem;
+}
+.adm-reply {
+  display: block;
+  margin-top: 0.35rem;
+  color: var(--adm-muted);
+  font-weight: 400;
+  font-style: italic;
+}
+.is-warn-text {
+  color: #e0a040;
+  font-weight: 600;
 }
