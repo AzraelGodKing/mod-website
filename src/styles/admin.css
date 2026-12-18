@@ -1577,3 +1577,67 @@ body.admin-site {
     font-size: 0.8rem;
   }
 }
+
+/* Delta: day, week and month against the period before */
+.adm-delta {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 0.75rem;
+}
+.adm-delta-row {
+  display: grid;
+  align-content: start;
+  gap: 0.55rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--adm-line-soft);
+  border-radius: var(--adm-r);
+  background: var(--adm-field);
+}
+.adm-delta-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+.adm-delta-now,
+.adm-delta-then {
+  display: grid;
+  gap: 0.1rem;
+}
+.adm-delta-pair strong {
+  font-family: var(--font-display);
+  font-size: 1.4rem;
+  white-space: nowrap;
+  font-weight: 600;
+  line-height: 1.1;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.adm-delta-then strong {
+  color: var(--adm-soft);
+}
+.adm-delta-name {
+  color: var(--adm-muted);
+  font-size: 0.78rem;
+}
+.adm-delta-vs {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.2rem 0.6rem;
+  margin: 0;
+  padding-top: 0.45rem;
+  border-top: 1px solid var(--adm-line-soft);
+  font-size: 0.85rem;
+}
+.adm-delta-change {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.adm-delta-change.is-up {
+  color: var(--adm-ok);
+}
+.adm-delta-change.is-down {
+  color: var(--adm-bad);
+}
+.adm-delta-change.is-flat {
+  color: var(--adm-muted);
+}
