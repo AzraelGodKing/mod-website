@@ -1,0 +1,14 @@
+---
+// Inline Lucide icon (lucide-static, ISC), read at build time so pages ship no icon font.
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+const require = createRequire(import.meta.url);
+const { name, class: cls = "ln-icon" } = Astro.props;
+const raw = readFileSync(require.resolve(`lucide-static/icons/${name}.svg`), "utf8");
+const svg = raw
+  .replace(/<!--[\s\S]*?-->/g, "")
+  .replace(/\s(width|height)="24"/g, "")
+  .replace(/class="[^"]*"/, `class="${cls}" aria-hidden="true" focusable="false"`)
+  .trim();
+---
+<Fragment set:html={svg} />

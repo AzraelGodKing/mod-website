@@ -1,0 +1,116 @@
+---
+/**
+ * The Lantern app shell: a side rail of modules on wide screens, a top bar of
+ * tools, and a bottom bar on phones (the same rail, laid flat).
+ */
+import "../styles/app.css";
+import Mark from "../components/Mark.astro";
+import CommandPalette from "../components/CommandPalette.vue";
+import ThemeMenu from "../components/ThemeMenu.vue";
+
+const {
+  title,
+  description,
+  role = "player",
+  tag = "A light for the table",
+  chip,
+  bodyClass = "",
+  palette = [],
+  rail = true,
+  skip = "#main",
+  manifest = true,
+} = Astro.props;
+---
+<!DOCTYPE html>
+<html lang="en" data-theme={role === "dm" ? "midnight" : "ember"}>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>{title}</title>
+  <meta name="description" content={description}>
+  <meta name="theme-color" content={role === "dm" ? "#0c1016" : "#0f0c0a"}>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  {manifest && <link rel="manifest" href="/manifest.webmanifest">}
+  <link rel="apple-touch-icon" href="/icons/lantern-192.png">
+  <slot name="head" />
+  <script is:inline define:vars={{ role }}>
+    // Pick the colour theme before the first paint so the page never flashes.
+    try {
+      var saved = localStorage.getItem("lantern.theme") || "auto";
+      var theme = saved === "auto" ? (role === "dm" ? "midnight" : "ember") : saved;
+      document.documentElement.dataset.theme = theme;
+      if (theme === "parchment") document.querySelector('meta[name="theme-color"]').setAttribute("content", "#f4ede1");
+    } catch (e) {}
+  </script>
+</head>
+<body class:list={["ln", bodyClass, rail ? "has-rail" : "no-rail"]} data-role={role}>
+  <slot name="boot" />
+  <a class="skip" href={skip}>Skip to the table</a>
+  <div class="ln-app">
+    {rail && (
+      <aside class="ln-rail" aria-label="Lantern">
+        <a class="ln-brand" href="/" title="Lantern home">
+          <Mark />
+          <span class="ln-brand-text">
+            <span class="ln-brand-name">Lantern</span>
+            <span class="ln-brand-tag">{tag}</span>
+          </span>
+        </a>
+        {chip && <p class="role-chip ln-chip">{chip}</p>}
+        <div class="ln-rail-nav">
+          <slot name="rail" />
+        </div>
+        <div class="ln-rail-foot">
+          <button type="button" class="ln-search" data-palette-open>
+            <svg class="ln-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            <span>Jump to</span>
+            <kbd>Ctrl K</kbd>
+          </button>
+          <slot name="rail-foot" />
+        </div>
+      </aside>
+    )}
+    <div class="ln-stage">
+      <header class="ln-topbar">
+        <a class="ln-brand ln-brand-sm" href="/" title="Lantern home">
+          <Mark />
+          <span class="ln-brand-text">
+            <span class="ln-brand-name">Lantern</span>
+            {chip && <span class="ln-brand-chip">{chip}</span>}
+          </span>
+        </a>
+        <div class="ln-topbar-main">
+          <h1 class="sr-only">Lantern{chip ? ` — ${chip}` : ""}</h1>
+          <slot name="topbar" />
+        </div>
+        <div class="ln-topbar-tools head-actions">
+          <slot name="pinned" />
+          {Astro.slots.has("tools") && (
+            <button type="button" class="ln-tool ln-more" aria-expanded="false" aria-controls="ln-tools-menu">More</button>
+            <div id="ln-tools-menu" class="ln-tools-menu">
+              <slot name="tools" />
+            </div>
+          )}
+          <ThemeMenu client:idle />
+        </div>
+      </header>
+      <slot />
+    </div>
+  </div>
+  <slot name="after" />
+  <script is:inline>
+    // Phones: the top bar's tools fold into More.
+    (function () {
+      var more = document.querySelector(".ln-more");
+      var menu = document.getElementById("ln-tools-menu");
+      if (!more || !menu) return;
+      function set(open) { menu.classList.toggle("is-open", open); more.setAttribute("aria-expanded", open ? "true" : "false"); }
+      more.addEventListener("click", function (e) { e.stopPropagation(); set(!menu.classList.contains("is-open")); });
+      menu.addEventListener("click", function () { set(false); });
+      document.addEventListener("click", function (e) { if (!e.target.closest(".ln-tools-menu")) set(false); });
+      document.addEventListener("keydown", function (e) { if (e.key === "Escape") set(false); });
+    })();
+  </script>
+  {palette.length > 0 && <CommandPalette client:idle items={palette} />}
+</body>
+</html>

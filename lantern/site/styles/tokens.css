@@ -1,0 +1,104 @@
+/*
+ * Lantern colour themes. Every colour in the app reads these variables.
+ * The page sets html[data-theme] before first paint: the saved choice, or
+ * Ember on the player seat and Midnight on the DM screen.
+ */
+:root,
+html[data-theme="ember"] {
+  --bg: #0f0c0a;
+  --bg-2: #15110d;
+  --raise: #1b1612;
+  --raise-2: #251e18;
+  --raise-3: #2f261e;
+  --line: #3a3027;
+  --line-soft: #2a221c;
+  --field: #120f0c;
+  --btn: #2a2119;
+  --btn-line: #4d3d2d;
+  --btn-hover: #34291f;
+  --cream: #f6ead8;
+  --muted: #cdbda7;
+  --faint: #a1907a;
+  --ember: #ee8645;
+  --ember-ink: #2a140c;
+  --gold: #ecc980;
+  --moss: #a3c28a;
+  --blood: #ec9384;
+  --ash: #a3b7cc;
+  --ash-ink: #10141a;
+  --accent: var(--ember);
+  --accent-ink: var(--ember-ink);
+  --glow: color-mix(in srgb, var(--ember) 22%, transparent);
+  --scrim: rgba(6, 4, 3, 0.66);
+  --shadow: 0 1px 0 rgba(255, 240, 220, 0.03) inset, 0 10px 30px -12px rgba(0, 0, 0, 0.6);
+  color-scheme: dark;
+}
+
+html[data-theme="midnight"] {
+  --bg: #0c1016;
+  --bg-2: #10161e;
+  --raise: #161d27;
+  --raise-2: #1e2733;
+  --raise-3: #283341;
+  --line: #2f3c4c;
+  --line-soft: #222c38;
+  --field: #0e131a;
+  --btn: #1f2935;
+  --btn-line: #3b4b5e;
+  --btn-hover: #273444;
+  --cream: #e8eef6;
+  --muted: #b8c6d6;
+  --faint: #90a2b6;
+  --ember: #ee8645;
+  --ember-ink: #2a140c;
+  --gold: #ecc980;
+  --moss: #a3c28a;
+  --blood: #ec9384;
+  --ash: #a7bdd4;
+  --ash-ink: #0c1016;
+  --accent: var(--ash);
+  --accent-ink: var(--ash-ink);
+  --glow: color-mix(in srgb, var(--ash) 18%, transparent);
+  --scrim: rgba(3, 5, 8, 0.68);
+  --shadow: 0 1px 0 rgba(220, 235, 255, 0.03) inset, 0 10px 30px -12px rgba(0, 0, 0, 0.65);
+  color-scheme: dark;
+}
+
+html[data-theme="parchment"] {
+  --bg: #f4ede1;
+  --bg-2: #efe6d6;
+  --raise: #fbf7ef;
+  --raise-2: #f1e8d8;
+  --raise-3: #e8dcc8;
+  --line: #d6c6ab;
+  --line-soft: #e4d8c4;
+  --field: #fffdf8;
+  --btn: #f0e5d2;
+  --btn-line: #c9b28c;
+  --btn-hover: #e8d9bf;
+  --cream: #2a2018;
+  --muted: #5b4a39;
+  --faint: #725f4b;
+  --ember: #b9551d;
+  --ember-ink: #fffaf3;
+  --gold: #8c6213;
+  --moss: #46702f;
+  --blood: #a8382a;
+  --ash: #3e5f80;
+  --ash-ink: #ffffff;
+  --accent: var(--ember);
+  --accent-ink: var(--ember-ink);
+  --glow: color-mix(in srgb, var(--ember) 12%, transparent);
+  --scrim: rgba(40, 28, 16, 0.42);
+  --shadow: 0 1px 0 rgba(255, 255, 255, 0.6) inset, 0 8px 24px -14px rgba(60, 40, 20, 0.35);
+  color-scheme: light;
+}
+
+:root {
+  --serif: "Fraunces Variable", "Iowan Old Style", Palatino, "Palatino Linotype", Georgia, serif;
+  --sans: "Inter Variable", "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
+  --rail: 15.5rem;
+}

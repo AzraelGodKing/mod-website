@@ -1,0 +1,41 @@
+name: Lantern
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - "lantern/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/lantern.yml"
+  pull_request:
+    branches: [ main ]
+    paths:
+      - "lantern/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/lantern.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install
+        run: npm ci
+
+      - name: Test
+        run: npm run test:lantern
+
+      - name: Build pages
+        run: npm run build:lantern
