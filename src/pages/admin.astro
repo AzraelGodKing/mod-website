@@ -46,9 +46,20 @@ const descriptions: Record<string, string> = {
   requests: "What visitors asked for on the Mod requests page.",
   supporters: "Everyone Ko-fi has told the site about.",
   sites: "Your sites and desktop tools, with their live status.",
-  settings: "Site banner, weekly summary, POI token and backup.",
+  settings: "Theme, site banner, weekly summary, POI token and backup.",
   signin: "Passkeys and signed-in browsers.",
 };
+
+// Admin themes: [id, name, swatch colours (background, panel, accent)]. CSS in admin.css.
+const THEMES: [string, string, string[]][] = [
+  ["midnight", "Midnight", ["#0a0b0f", "#13161d", "#9d8cff"]],
+  ["ember", "Ember", ["#110e0c", "#17120f", "#c9a15b"]],
+  ["forest", "Forest", ["#08110c", "#0f1c14", "#4fd18b"]],
+  ["ocean", "Ocean", ["#07101b", "#0d1a2a", "#4cc3f5"]],
+  ["rose", "Rose", ["#12090f", "#1c1018", "#ff7eb6"]],
+  ["light", "Light", ["#f4f5f8", "#ffffff", "#5b45e0"]],
+  ["contrast", "High contrast", ["#000000", "#0b0b0b", "#ffd400"]],
+];
 
 // Stroke icons, 24×24.
 const ICONS: Record<string, string> = {
@@ -85,7 +96,15 @@ const links = [
 ---
 
 <Base title="Admin · Azrael's Mods" description="Site admin." admin>
-  <div class="adm">
+  <div class="adm" id="adm-root">
+    <script is:inline>
+      // Set the saved theme before anything paints.
+      (() => {
+        const theme = localStorage.getItem("adm-theme");
+        if (theme && theme !== "midnight") document.getElementById("adm-root").dataset.admTheme = theme;
+        document.body.style.setProperty("--adm-page", getComputedStyle(document.getElementById("adm-root")).getPropertyValue("--adm-bg"));
+      })();
+    </script>
     <div class="adm-login" id="admin-login" hidden>
       <div class="adm-login-card">
         <span class="adm-login-mark">
@@ -153,6 +172,12 @@ const links = [
               <dd id="admin-next">—</dd>
             </div>
           </dl>
+          <label class="adm-theme-pick">
+            <span>Theme</span>
+            <select id="adm-theme-select">
+              {THEMES.map(([id, name]) => <option value={id}>{name}</option>)}
+            </select>
+          </label>
           <div class="adm-side-actions">
             <a class="adm-btn is-quiet" href="/" target="_blank" rel="noopener">View site ↗</a>
             <button type="button" class="adm-btn is-quiet" id="admin-logout">Sign out</button>
@@ -201,6 +226,17 @@ const links = [
 
         <div class="adm-ov">
           <div class="adm-ov-main">
+            <section class="adm-card" id="delta" aria-labelledby="adm-delta-title">
+              <div class="adm-card-head">
+                <h2 id="adm-delta-title">Delta</h2>
+                <span class="adm-tile-note">Downloads gained, against the period before</span>
+              </div>
+              <div class="adm-delta" id="adm-delta">
+                <p class="adm-muted">Loading…</p>
+              </div>
+              <p class="adm-tile-note" id="adm-delta-note"></p>
+            </section>
+
             <section class="adm-card" aria-labelledby="adm-daily-title">
               <div class="adm-card-head">
                 <h2 id="adm-daily-title">Downloads per day</h2>
@@ -319,6 +355,24 @@ const links = [
       </section>
 
       <section class="adm-panel" role="tabpanel" id="panel-settings" aria-labelledby="tab-settings" data-panel="settings" hidden>
+        <section class="adm-card" aria-labelledby="adm-theme-title">
+          <div class="adm-card-head">
+            <h2 id="adm-theme-title">Theme</h2>
+            <span class="adm-tile-note">Only changes this admin screen, on this browser</span>
+          </div>
+          <div class="adm-themes" role="group" aria-label="Theme">
+            {
+              THEMES.map(([id, name, colors]) => (
+                <button type="button" class="adm-theme" data-theme-pick={id} aria-pressed="false">
+                  <span class="adm-theme-swatch" aria-hidden="true">
+                    {colors.map((color) => <i style={`background:${color}`}></i>)}
+                  </span>
+                  {name}
+                </button>
+              ))
+            }
+          </div>
+        </section>
         <div class="adm-split">
           <section class="adm-card">
             <h2>Site banner</h2>
@@ -2034,12 +2088,143 @@ const links = [
           for (const plot of document.querySelectorAll("[data-chart-plot]")) plot.textContent = error.message;
         }
       }
-      // Overview: the last seven days for every mod, today first.
+      // ---- Delta: this day, week and month against the one before ----
+      const monthName = new Intl.DateTimeFormat("en-US", { month: "long", timeZone: "UTC" });
+      const longDay = new Intl.DateTimeFormat("en-US", { weekday: "long", timeZone: "UTC" });
+      const shiftDay = (day, by) => new Date(Date.parse(`${day}T00:00:00Z`) + by * 86400000).toISOString().slice(0, 10);
+      // Monday starts the week.
+      const weekStart = (day) => shiftDay(day, -((new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7));
+      const monthStart = (day) => `${day.slice(0, 8)}01`;
+      function renderDelta(data) {
+        const keys = Object.keys(data.mods);
+        const length = data.days.length;
+        const total = addUp(sumSeries(data.mods, keys, "site", length), sumSeries(data.mods, keys, "store", length));
+        const steam = sumSeries(data.mods, keys, "steam", length);
+        const index = new Map(data.days.map((info, at) => [info.day, at]));
+        const today = data.days[length - 1].day;
+        // Adds up the gains of days from..to (inclusive). Rough when a day is from the older UTC tables or has no readings.
+        const range = (from, to, series = total) => {
+          let sum = 0;
+          let rough = false;
+          let any = false;
+          for (let day = from; day <= to; day = shiftDay(day, 1)) {
+            const at = index.get(day);
+            if (at === undefined || data.days[at].noData) {
+              rough = true;
+              continue;
+            }
+            if (data.days[at].approx) rough = true;
+            if (typeof series[at] === "number") {
+              sum += series[at];
+              any = true;
+            }
+          }
+          return { sum: any ? sum : null, rough };
+        };
+        const thisWeek = weekStart(today);
+        const lastWeek = shiftDay(thisWeek, -7);
+        const thisMonth = monthStart(today);
+        const lastMonth = monthStart(shiftDay(thisMonth, -1));
+        const daysIn = (from, to) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400000) + 1;
+        // The same stretch of the earlier period, to compare like with like ("last week by Thursday").
+        const weekSoFar = daysIn(thisWeek, today);
+        const monthSoFar = daysIn(thisMonth, today);
+        const lastMonthEnd = shiftDay(thisMonth, -1);
+        const lastMonthSoFarEnd = shiftDay(lastMonth, monthSoFar - 1) > lastMonthEnd ? lastMonthEnd : shiftDay(lastMonth, monthSoFar - 1);
+        const rows = [
+          {
+            label: "Day",
+            now: "Today",
+            then: "Yesterday",
+            current: range(today, today),
+            previous: range(shiftDay(today, -1), shiftDay(today, -1)),
+            steamNow: range(today, today, steam),
+            steamThen: range(shiftDay(today, -1), shiftDay(today, -1), steam),
+          },
+          {
+            label: "Week",
+            now: "This week",
+            then: "Last week",
+            current: range(thisWeek, today),
+            previous: range(lastWeek, shiftDay(thisWeek, -1)),
+            soFar: weekSoFar < 7 ? { label: `last week by ${longDay.format(new Date(`${today}T00:00:00Z`))}`, value: range(lastWeek, shiftDay(lastWeek, weekSoFar - 1)) } : null,
+            steamNow: range(thisWeek, today, steam),
+            steamThen: range(lastWeek, shiftDay(thisWeek, -1), steam),
+          },
+          {
+            label: "Month",
+            now: monthName.format(new Date(`${today}T00:00:00Z`)),
+            then: monthName.format(new Date(`${lastMonth}T00:00:00Z`)),
+            current: range(thisMonth, today),
+            previous: range(lastMonth, lastMonthEnd),
+            soFar: { label: `${monthName.format(new Date(`${lastMonth}T00:00:00Z`))} 1–${Number(lastMonthSoFarEnd.slice(8))}`, value: range(lastMonth, lastMonthSoFarEnd) },
+            steamNow: range(thisMonth, today, steam),
+            steamThen: range(lastMonth, lastMonthEnd, steam),
+          },
+        ];
+        const value = (part) => (part.sum === null ? "—" : `${format(part.sum)}${part.rough ? " ≈" : ""}`);
+        const change = (now, then) => {
+          const span = document.createElement("span");
+          if (now.sum === null || then.sum === null) {
+            span.className = "adm-delta-change";
+            span.textContent = "—";
+            return span;
+          }
+          const diff = now.sum - then.sum;
+          const pct = then.sum > 0 ? ` (${diff > 0 ? "+" : ""}${Math.round((diff / then.sum) * 100)}%)` : "";
+          span.className = `adm-delta-change ${diff > 0 ? "is-up" : diff < 0 ? "is-down" : "is-flat"}`;
+          span.textContent = `${diff > 0 ? "▲" : diff < 0 ? "▼" : "●"} ${format(Math.abs(diff))}${pct}`;
+          return span;
+        };
+        const el = (tag, className, text) => Object.assign(document.createElement(tag), { className, textContent: text ?? "" });
+        $("#adm-delta").replaceChildren(
+          ...rows.map((row) => {
+            const card = el("div", "adm-delta-row");
+            card.append(el("span", "adm-tile-label", row.label));
+            const pair = el("div", "adm-delta-pair");
+            const nowBox = el("div", "adm-delta-now");
+            nowBox.append(el("span", "adm-delta-name", `${row.now} so far`), el("strong", "", value(row.current)));
+            const thenBox = el("div", "adm-delta-then");
+            thenBox.append(el("span", "adm-delta-name", row.then), el("strong", "", value(row.previous)));
+            pair.append(nowBox, thenBox);
+            const vs = el("p", "adm-delta-vs");
+            vs.append(el("span", "adm-delta-name", `${row.soFar ? "vs all of" : "vs"} ${row.label === "Month" ? row.then : row.then.toLowerCase()}`), change(row.current, row.previous));
+            card.append(pair, vs);
+            if (row.soFar) {
+              const pace = el("p", "adm-delta-vs");
+              pace.append(el("span", "adm-delta-name", `vs ${row.soFar.label} (${value(row.soFar.value)})`), change(row.current, row.soFar.value));
+              card.append(pace);
+            }
+            if ((row.steamNow.sum ?? 0) > 0 || (row.steamThen.sum ?? 0) > 0) {
+              card.append(el("p", "adm-tile-note", `Steam subscribers: ▲${format(row.steamNow.sum ?? 0)} vs ▲${format(row.steamThen.sum ?? 0)}`));
+            }
+            return card;
+          }),
+        );
+        const rough = rows.some((row) => row.current.rough || row.previous.rough);
+        $("#adm-delta-note").textContent = `Downloads are this site plus Thunderstore and Nexus, midnight to midnight in ${data.timeZone}; weeks start on Monday.${rough ? " ≈ means some of those days are from before the hourly readings (UTC days) or have no readings." : ""}`;
+      }
+
+      // Overview: the last seven days for every mod (oldest first), and the Delta card.
       async function loadDaily() {
         const list = $("#adm-daily-days");
         const note = $("#adm-daily-note");
         try {
-          const data = await call(dailyUrl(7));
+          // 62 days covers this month and all of last month.
+          const full = await call(dailyUrl(62));
+          try {
+            renderDelta(full);
+          } catch (error) {
+            $("#adm-delta").replaceChildren(Object.assign(document.createElement("p"), { className: "adm-muted", textContent: `Could not work out the deltas: ${error.message}` }));
+          }
+          const keep = 7;
+          const data = {
+            ...full,
+            days: full.days.slice(-keep),
+            mods: Object.fromEntries(
+              Object.entries(full.mods).map(([key, series]) => [key, Object.fromEntries(Object.entries(series).map(([field, values]) => [field, values.slice(-keep)]))]),
+            ),
+          };
           const keys = Object.keys(data.mods);
           const total = addUp(sumSeries(data.mods, keys, "site", data.days.length), sumSeries(data.mods, keys, "store", data.days.length));
           const steam = sumSeries(data.mods, keys, "steam", data.days.length);
@@ -2522,6 +2707,23 @@ const links = [
         }
       }
 
+      // ---- Themes ----
+      const root = $("#adm-root");
+      const themeSelect = $("#adm-theme-select");
+      function applyTheme(theme) {
+        if (theme === "midnight") delete root.dataset.admTheme;
+        else root.dataset.admTheme = theme;
+        try {
+          localStorage.setItem("adm-theme", theme);
+        } catch {}
+        document.body.style.setProperty("--adm-page", getComputedStyle(root).getPropertyValue("--adm-bg"));
+        themeSelect.value = theme;
+        for (const button of document.querySelectorAll("[data-theme-pick]")) button.setAttribute("aria-pressed", String(button.dataset.themePick === theme));
+      }
+      applyTheme(root.dataset.admTheme ?? "midnight");
+      themeSelect.addEventListener("change", () => applyTheme(themeSelect.value));
+      for (const button of document.querySelectorAll("[data-theme-pick]")) button.addEventListener("click", () => applyTheme(button.dataset.themePick));
+
       // ---- Jump to (Ctrl+K): sections, actions and shortcut links ----
       const palette = $("#adm-palette");
       const paletteInput = $("#adm-palette-input");
@@ -2542,6 +2744,15 @@ const links = [
             showTab("downloads");
           },
         })),
+        {
+          kind: "Go to",
+          label: "Delta (day, week, month)",
+          hint: "Overview",
+          run: () => {
+            showTab("overview");
+            $("#delta").scrollIntoView({ block: "start" });
+          },
+        },
         { kind: "Action", label: "Refresh counts now", run: () => refreshButton.click() },
         { kind: "Action", label: "Export CSV", run: () => $("#admin-export").click() },
         { kind: "Action", label: "Download backup", run: () => $("#adm-export").click() },
@@ -2553,6 +2764,13 @@ const links = [
           run: () => (href.startsWith("http") ? window.open(href, "_blank", "noopener") : location.assign(href)),
         })),
       ];
+      paletteEntries.push(
+        ...[...document.querySelectorAll("[data-theme-pick]")].map((button) => ({
+          kind: "Theme",
+          label: button.textContent.trim(),
+          run: () => applyTheme(button.dataset.themePick),
+        })),
+      );
       let paletteShown = [];
       let paletteAt = 0;
       function paintPalette() {
