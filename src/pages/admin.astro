@@ -46,9 +46,20 @@ const descriptions: Record<string, string> = {
   requests: "What visitors asked for on the Mod requests page.",
   supporters: "Everyone Ko-fi has told the site about.",
   sites: "Your sites and desktop tools, with their live status.",
-  settings: "Site banner, weekly summary, POI token and backup.",
+  settings: "Theme, site banner, weekly summary, POI token and backup.",
   signin: "Passkeys and signed-in browsers.",
 };
+
+// Admin themes: [id, name, swatch colours (background, panel, accent)]. CSS in admin.css.
+const THEMES: [string, string, string[]][] = [
+  ["midnight", "Midnight", ["#0a0b0f", "#13161d", "#9d8cff"]],
+  ["ember", "Ember", ["#110e0c", "#17120f", "#c9a15b"]],
+  ["forest", "Forest", ["#08110c", "#0f1c14", "#4fd18b"]],
+  ["ocean", "Ocean", ["#07101b", "#0d1a2a", "#4cc3f5"]],
+  ["rose", "Rose", ["#12090f", "#1c1018", "#ff7eb6"]],
+  ["light", "Light", ["#f4f5f8", "#ffffff", "#5b45e0"]],
+  ["contrast", "High contrast", ["#000000", "#0b0b0b", "#ffd400"]],
+];
 
 // Stroke icons, 24×24.
 const ICONS: Record<string, string> = {
@@ -85,7 +96,15 @@ const links = [
 ---
 
 <Base title="Admin · Azrael's Mods" description="Site admin." admin>
-  <div class="adm">
+  <div class="adm" id="adm-root">
+    <script is:inline>
+      // Set the saved theme before anything paints.
+      (() => {
+        const theme = localStorage.getItem("adm-theme");
+        if (theme && theme !== "midnight") document.getElementById("adm-root").dataset.admTheme = theme;
+        document.body.style.setProperty("--adm-page", getComputedStyle(document.getElementById("adm-root")).getPropertyValue("--adm-bg"));
+      })();
+    </script>
     <div class="adm-login" id="admin-login" hidden>
       <div class="adm-login-card">
         <span class="adm-login-mark">
@@ -153,6 +172,12 @@ const links = [
               <dd id="admin-next">—</dd>
             </div>
           </dl>
+          <label class="adm-theme-pick">
+            <span>Theme</span>
+            <select id="adm-theme-select">
+              {THEMES.map(([id, name]) => <option value={id}>{name}</option>)}
+            </select>
+          </label>
           <div class="adm-side-actions">
             <a class="adm-btn is-quiet" href="/" target="_blank" rel="noopener">View site ↗</a>
             <button type="button" class="adm-btn is-quiet" id="admin-logout">Sign out</button>
@@ -330,6 +355,24 @@ const links = [
       </section>
 
       <section class="adm-panel" role="tabpanel" id="panel-settings" aria-labelledby="tab-settings" data-panel="settings" hidden>
+        <section class="adm-card" aria-labelledby="adm-theme-title">
+          <div class="adm-card-head">
+            <h2 id="adm-theme-title">Theme</h2>
+            <span class="adm-tile-note">Only changes this admin screen, on this browser</span>
+          </div>
+          <div class="adm-themes" role="group" aria-label="Theme">
+            {
+              THEMES.map(([id, name, colors]) => (
+                <button type="button" class="adm-theme" data-theme-pick={id} aria-pressed="false">
+                  <span class="adm-theme-swatch" aria-hidden="true">
+                    {colors.map((color) => <i style={`background:${color}`}></i>)}
+                  </span>
+                  {name}
+                </button>
+              ))
+            }
+          </div>
+        </section>
         <div class="adm-split">
           <section class="adm-card">
             <h2>Site banner</h2>
@@ -2664,6 +2707,23 @@ const links = [
         }
       }
 
+      // ---- Themes ----
+      const root = $("#adm-root");
+      const themeSelect = $("#adm-theme-select");
+      function applyTheme(theme) {
+        if (theme === "midnight") delete root.dataset.admTheme;
+        else root.dataset.admTheme = theme;
+        try {
+          localStorage.setItem("adm-theme", theme);
+        } catch {}
+        document.body.style.setProperty("--adm-page", getComputedStyle(root).getPropertyValue("--adm-bg"));
+        themeSelect.value = theme;
+        for (const button of document.querySelectorAll("[data-theme-pick]")) button.setAttribute("aria-pressed", String(button.dataset.themePick === theme));
+      }
+      applyTheme(root.dataset.admTheme ?? "midnight");
+      themeSelect.addEventListener("change", () => applyTheme(themeSelect.value));
+      for (const button of document.querySelectorAll("[data-theme-pick]")) button.addEventListener("click", () => applyTheme(button.dataset.themePick));
+
       // ---- Jump to (Ctrl+K): sections, actions and shortcut links ----
       const palette = $("#adm-palette");
       const paletteInput = $("#adm-palette-input");
@@ -2704,6 +2764,13 @@ const links = [
           run: () => (href.startsWith("http") ? window.open(href, "_blank", "noopener") : location.assign(href)),
         })),
       ];
+      paletteEntries.push(
+        ...[...document.querySelectorAll("[data-theme-pick]")].map((button) => ({
+          kind: "Theme",
+          label: button.textContent.trim(),
+          run: () => applyTheme(button.dataset.themePick),
+        })),
+      );
       let paletteShown = [];
       let paletteAt = 0;
       function paintPalette() {

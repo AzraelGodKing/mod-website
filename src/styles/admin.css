@@ -15,8 +15,9 @@
   /* "gold" kept as the accent name so older rules still read; it is the site's brand violet now. */
   --adm-gold: #9d8cff;
   --adm-gold-2: #c4baff;
-  --adm-accent-soft: rgb(157 140 255 / 0.14);
-  --adm-accent-line: rgb(157 140 255 / 0.45);
+  --adm-accent-soft: color-mix(in srgb, var(--adm-gold) 14%, transparent);
+  --adm-accent-line: color-mix(in srgb, var(--adm-gold) 45%, transparent);
+  --adm-warn-ink: #f6d7a4;
   --adm-on-accent: #0c0a1a;
   --adm-ok: #5fd08f;
   --adm-warn: #f0b252;
@@ -209,7 +210,7 @@
   border: 1px solid rgba(240, 178, 82, 0.3);
   border-left: 3px solid var(--adm-warn);
   background: rgba(240, 178, 82, 0.07);
-  color: #f6d7a4;
+  color: var(--adm-warn-ink);
   font-size: 0.9rem;
 }
 .adm-badge {
@@ -270,10 +271,10 @@
   color: var(--adm-game);
 }
 .adm [data-game="sun-haven"] {
-  --adm-game: #4fd18b;
+  --adm-game: var(--adm-game-sh, #4fd18b);
 }
 .adm [data-game="7-days-to-die"] {
-  --adm-game: #ff7a45;
+  --adm-game: var(--adm-game-7d, #ff7a45);
 }
 .adm-split {
   display: grid;
@@ -727,7 +728,7 @@
   fill: var(--adm-gold);
 }
 .adm-chart .adm-bar:hover .adm-hit {
-  fill: rgb(157 140 255 / 0.08);
+  fill: color-mix(in srgb, var(--adm-gold) 8%, transparent);
 }
 .adm-chart .adm-bar:hover .adm-bar-fill {
   fill: var(--adm-gold-2);
@@ -959,7 +960,7 @@
   font-style: italic;
 }
 .is-warn-text {
-  color: #e0a040;
+  color: var(--adm-warn);
   font-weight: 600;
 }
 
@@ -968,10 +969,10 @@ body.admin-site .site-header {
   display: none;
 }
 body.admin-site {
-  background: #0a0b0f;
+  background: var(--adm-page, #0a0b0f);
 }
 .adm [data-game="rimworld"] {
-  --adm-game: #e0b263;
+  --adm-game: var(--adm-game-rw, #e0b263);
 }
 .adm-login {
   display: grid;
@@ -979,7 +980,7 @@ body.admin-site {
   min-height: 100dvh;
   padding: 1.5rem;
   background:
-    radial-gradient(700px 360px at 50% 0%, rgb(157 140 255 / 0.16), transparent 70%),
+    radial-gradient(700px 360px at 50% 0%, color-mix(in srgb, var(--adm-gold) 16%, transparent), transparent 70%),
     var(--adm-bg);
 }
 .adm-login-card {
@@ -1338,7 +1339,7 @@ body.admin-site {
   font-size: 1.8rem;
 }
 .adm-todo-card {
-  border-color: rgb(240 178 82 / 0.28);
+  border-color: color-mix(in srgb, var(--adm-warn) 28%, transparent);
 }
 .adm-checks li {
   font-size: 0.88rem;
@@ -1386,11 +1387,11 @@ body.admin-site {
   display: block;
   width: 100%;
   border-radius: 7px 7px 0 0;
-  background: linear-gradient(180deg, rgb(95 208 143 / 0.85), rgb(95 208 143 / 0.35));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--adm-ok) 85%, transparent), color-mix(in srgb, var(--adm-ok) 35%, transparent));
   transition: height 0.4s ease;
 }
 .adm-day.is-today .adm-day-bar i {
-  background: linear-gradient(180deg, var(--adm-gold-2), rgb(157 140 255 / 0.45));
+  background: linear-gradient(180deg, var(--adm-gold-2), color-mix(in srgb, var(--adm-gold) 45%, transparent));
 }
 .adm-day.is-today .adm-day-name {
   color: var(--adm-gold-2);
@@ -1516,7 +1517,7 @@ body.admin-site {
     padding: 0.7rem 0.9rem 0;
     border-right: 0;
     border-bottom: 1px solid var(--adm-line-soft);
-    background: rgb(13 15 20 / 0.92);
+    background: color-mix(in srgb, var(--adm-side) 92%, transparent);
     backdrop-filter: blur(10px);
   }
   .adm-jump {
@@ -1640,4 +1641,172 @@ body.admin-site {
 }
 .adm-delta-change.is-flat {
   color: var(--adm-muted);
+}
+
+/* ---------- Themes: picked in Settings, the sidebar or Ctrl+K; kept in localStorage ---------- */
+.adm[data-adm-theme="ember"] {
+  --adm-ink: #f4ece1;
+  --adm-soft: #cbbba8;
+  --adm-muted: #a89882;
+  --adm-faint: #7d6f60;
+  --adm-line: #2d251f;
+  --adm-line-soft: #231c17;
+  --adm-bg: #110e0c;
+  --adm-side: #0d0a09;
+  --adm-panel: #17120f;
+  --adm-raise: #1e1814;
+  --adm-field: #0f0c0a;
+  --adm-head: #1c1612;
+  --adm-gold: #c9a15b;
+  --adm-gold-2: #e8c98a;
+  --adm-on-accent: #181310;
+}
+.adm[data-adm-theme="forest"] {
+  --adm-ink: #e8f1ea;
+  --adm-soft: #bccdc1;
+  --adm-muted: #8fa597;
+  --adm-faint: #6f8577;
+  --adm-line: #22332a;
+  --adm-line-soft: #18261e;
+  --adm-bg: #08110c;
+  --adm-side: #0a140e;
+  --adm-panel: #0f1c14;
+  --adm-raise: #15251b;
+  --adm-field: #0a150f;
+  --adm-head: #12211a;
+  --adm-gold: #4fd18b;
+  --adm-gold-2: #9be8bd;
+  --adm-on-accent: #04170c;
+  --adm-ok: #8fd36b;
+}
+.adm[data-adm-theme="ocean"] {
+  --adm-ink: #e6f0fa;
+  --adm-soft: #bccbdc;
+  --adm-muted: #8ea2b8;
+  --adm-faint: #6e8399;
+  --adm-line: #1f2f42;
+  --adm-line-soft: #172535;
+  --adm-bg: #07101b;
+  --adm-side: #08121f;
+  --adm-panel: #0d1a2a;
+  --adm-raise: #132337;
+  --adm-field: #091422;
+  --adm-head: #102033;
+  --adm-gold: #4cc3f5;
+  --adm-gold-2: #a2e1fb;
+  --adm-on-accent: #031320;
+}
+.adm[data-adm-theme="rose"] {
+  --adm-ink: #f6eaf0;
+  --adm-soft: #d6bfcb;
+  --adm-muted: #ad93a1;
+  --adm-faint: #876e7c;
+  --adm-line: #3a2532;
+  --adm-line-soft: #2a1a24;
+  --adm-bg: #12090f;
+  --adm-side: #150a11;
+  --adm-panel: #1c1018;
+  --adm-raise: #24151f;
+  --adm-field: #140b11;
+  --adm-head: #22141d;
+  --adm-gold: #ff7eb6;
+  --adm-gold-2: #ffbdd9;
+  --adm-on-accent: #24030f;
+}
+.adm[data-adm-theme="light"] {
+  --adm-ink: #12141a;
+  --adm-soft: #343a46;
+  --adm-muted: #555d6c;
+  --adm-faint: #6b7280;
+  --adm-line: #dfe2e8;
+  --adm-line-soft: #eceef2;
+  --adm-bg: #f4f5f8;
+  --adm-side: #ffffff;
+  --adm-panel: #ffffff;
+  --adm-raise: #f0f2f5;
+  --adm-field: #f7f8fa;
+  --adm-head: #f0f2f5;
+  --adm-gold: #5b45e0;
+  --adm-gold-2: #4a35c8;
+  --adm-on-accent: #ffffff;
+  --adm-ok: #1f8a4c;
+  --adm-warn: #b7700a;
+  --adm-bad: #c8382a;
+  --adm-info: #1f5f9e;
+  --adm-warn-ink: #7a4a06;
+  --adm-game-rw: #9a6a14;
+  --adm-game-sh: #1d8a52;
+  --adm-game-7d: #c94e1c;
+  --adm-shadow: 0 1px 2px rgb(16 24 40 / 0.05), 0 10px 28px -16px rgb(16 24 40 / 0.18);
+  color-scheme: light;
+}
+.adm[data-adm-theme="contrast"] {
+  --adm-ink: #ffffff;
+  --adm-soft: #e6e6e6;
+  --adm-muted: #c8c8c8;
+  --adm-faint: #a8a8a8;
+  --adm-line: #5a5a5a;
+  --adm-line-soft: #3c3c3c;
+  --adm-bg: #000000;
+  --adm-side: #000000;
+  --adm-panel: #0b0b0b;
+  --adm-raise: #1a1a1a;
+  --adm-field: #000000;
+  --adm-head: #141414;
+  --adm-gold: #ffd400;
+  --adm-gold-2: #ffe866;
+  --adm-on-accent: #000000;
+  --adm-ok: #3dff8a;
+  --adm-warn: #ffb020;
+  --adm-bad: #ff5a4a;
+}
+.adm-theme-pick {
+  display: grid;
+  gap: 0.3rem;
+}
+.adm-theme-pick select,
+.adm-themes {
+  font: 0.85rem var(--font-body);
+}
+.adm-theme-pick select {
+  height: 2.1rem;
+  padding: 0 0.5rem;
+  border: 1px solid var(--adm-line);
+  border-radius: var(--adm-r);
+  background: var(--adm-field);
+  color: var(--adm-ink);
+}
+.adm-themes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: 0.6rem;
+}
+.adm-theme {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.6rem;
+  border: 1px solid var(--adm-line);
+  border-radius: var(--adm-r);
+  background: var(--adm-field);
+  color: var(--adm-ink);
+  font: 600 0.88rem var(--font-body);
+  text-align: left;
+  cursor: pointer;
+}
+.adm-theme:hover {
+  border-color: var(--adm-accent-line);
+}
+.adm-theme[aria-pressed="true"] {
+  border-color: var(--adm-gold);
+  box-shadow: 0 0 0 1px var(--adm-gold) inset;
+}
+.adm-theme-swatch {
+  display: flex;
+  height: 2.2rem;
+  overflow: hidden;
+  border-radius: 6px;
+  border: 1px solid rgb(128 128 128 / 0.25);
+}
+.adm-theme-swatch i {
+  flex: 1;
 }
