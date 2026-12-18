@@ -1,0 +1,90 @@
+---
+import Shell from "../layouts/Shell.astro";
+import Icon from "../components/Icon.astro";
+import Mark from "../components/Mark.astro";
+
+const player = [
+  ["dices", "Dice with advantage, saved rolls and secret rolls"],
+  ["swords", "Roll for initiative and see whose turn it is"],
+  ["flame", "Torches and lanterns that burn down in real time"],
+  ["backpack", "A six-step character, the pack, the purse and the shop"],
+];
+const dm = [
+  ["users", "Every seat: rolls, hit points, lights and sheets"],
+  ["swords", "The order, monsters, damage and conditions"],
+  ["store", "The shop, rewards, handouts and story"],
+  ["map", "A battle map with fog, and a spectator link"],
+];
+---
+<Shell
+  title="Lantern"
+  description="Lantern is a table companion for 5e: dice, initiative, lights, the party and the DM screen. Pick the player seat or the Dungeon Master screen."
+  role="door"
+  bodyClass="door"
+  skip="#roles"
+  rail={false}
+>
+  <script is:inline slot="head">
+    var room = new URLSearchParams(location.search).get("room");
+    if (room && room.trim()) location.replace("player.html" + location.search + location.hash);
+  </script>
+
+  <main class="door-main" id="roles">
+    <section class="door-hero">
+      <div class="door-glow" aria-hidden="true"><Mark class="door-mark" /></div>
+      <p class="door-kicker">A table companion for 5e</p>
+      <h2 class="door-title">A light for the table.</h2>
+      <p class="door-lede">Dice, the order, the torches and the party, on every screen at the table. No accounts. Read the four-letter code aloud and everyone is in.</p>
+      <p id="door-resume" class="door-resume" hidden></p>
+    </section>
+
+    <div class="roles">
+      <a class="role role-player" href="/player.html">
+        <span class="role-icon"><Icon name="dices" /></span>
+        <p class="role-kicker">Player</p>
+        <p class="role-title">Sit down</p>
+        <p class="role-text">Join with the table code, or play alone in this browser.</p>
+        <ul class="role-list">
+          {player.map(([icon, text]) => <li><Icon name={icon} /><span>{text}</span></li>)}
+        </ul>
+        <span class="role-go">Take a seat <Icon name="chevrons-right" /></span>
+      </a>
+      <a class="role role-dm" href="/dm.html">
+        <span class="role-icon"><Icon name="crown" /></span>
+        <p class="role-kicker">Dungeon Master</p>
+        <p class="role-title">Run the table</p>
+        <p class="role-text">Open a table code and watch every joined seat.</p>
+        <ul class="role-list">
+          {dm.map(([icon, text]) => <li><Icon name={icon} /><span>{text}</span></li>)}
+        </ul>
+        <span class="role-go">Open the screen <Icon name="chevrons-right" /></span>
+      </a>
+    </div>
+
+    <ul class="door-facts">
+      <li><Icon name="shield-check" /><span><strong>Stays in this browser.</strong> Save a copy keeps the whole night in a file.</span></li>
+      <li><Icon name="sun-moon" /><span><strong>Works offline</strong> for solo play, and installs on a phone.</span></li>
+      <li><Icon name="eye" /><span><strong>Spectator link</strong> for a stream or the person running late.</span></li>
+    </ul>
+    <p class="door-foot">You can change seats later. Lantern is part of <a href="https://azraelsmods.com">azraelsmods.com</a>.</p>
+  </main>
+
+  <script is:inline type="module" slot="after">
+    import { registerOffline } from "/src/pwa.js";
+    registerOffline();
+    try {
+      const seat = JSON.parse(localStorage.getItem("lantern.seat") || "{}");
+      const line = document.getElementById("door-resume");
+      const text = seat.solo === true
+        ? "Back to your solo night"
+        : seat.name && seat.room ? `Back to table ${seat.room} as ${seat.name}` : "";
+      if (text) {
+        const link = document.createElement("a");
+        link.href = "/player.html";
+        link.textContent = text;
+        line.append(link);
+        line.hidden = false;
+      }
+    } catch (e) {}
+  </script>
+</Shell>

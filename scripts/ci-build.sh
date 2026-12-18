@@ -42,3 +42,7 @@ fi
 
 npm test
 npm run build
+
+# Lantern (lantern.azraelsmods.com) is its own Astro build and Worker.
+npm run test:lantern
+npm run build:lantern

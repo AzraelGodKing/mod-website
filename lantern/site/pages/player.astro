@@ -1,0 +1,664 @@
+---
+import Shell from "../layouts/Shell.astro";
+import Icon from "../components/Icon.astro";
+import { playerPalette } from "../lib/palette.js";
+---
+<Shell
+  title="Lantern — player"
+  description="The player seat: build a character in steps, roll, keep private drafts, and talk or whisper at the table."
+  role="player"
+  chip="Player"
+  bodyClass="player-page"
+  palette={playerPalette}
+>
+  <script is:inline slot="boot">
+    // Fold the join form before the first paint when this browser already has a seat, so the page doesn't jump.
+    try {
+      var seat = JSON.parse(localStorage.getItem("lantern.seat") || "{}");
+      if (seat.solo === true || (seat.name && seat.room)) document.body.classList.add("is-seated");
+      if (localStorage.getItem("lantern.contrast") === "high") document.documentElement.dataset.contrast = "high";
+      if (localStorage.getItem("lantern.motion") === "reduced") document.documentElement.dataset.motion = "reduced";
+    } catch (e) {}
+  </script>
+
+  <nav class="tabs ln-nav" role="tablist" aria-label="Tools" slot="rail">
+      <button type="button" role="tab" id="tab-dice" data-action="tab" data-tab="dice" aria-controls="panel-dice" aria-selected="true"><Icon name="dices" /><span class="ln-label" data-short="Dice">Dice</span></button>
+      <button type="button" role="tab" id="tab-order" data-action="tab" data-tab="order" aria-haspopup="dialog" aria-controls="module-order" aria-expanded="false" aria-selected="false" tabindex="-1"><Icon name="swords" /><span class="ln-label" data-short="Initiative">Roll for initiative</span></button>
+      <button type="button" role="tab" id="tab-character" data-action="tab" data-tab="character" aria-haspopup="dialog" aria-controls="module-pack" aria-expanded="false" aria-selected="false" tabindex="-1"><Icon name="backpack" /><span class="ln-label" data-short="Pack">Pack</span></button>
+      <button type="button" role="tab" id="tab-notes" data-action="tab" data-tab="notes" aria-haspopup="dialog" aria-controls="module-notes" aria-expanded="false" aria-selected="false" tabindex="-1"><Icon name="notebook-pen" /><span class="ln-label" data-short="Notes">Notes</span></button>
+      <button type="button" role="tab" id="tab-table" data-action="tab" data-tab="table" aria-haspopup="dialog" aria-controls="module-table" aria-expanded="false" aria-selected="false" tabindex="-1"><Icon name="messages-square" /><span class="ln-label" data-short="Table">Table</span></button>
+      <button type="button" role="tab" id="tab-party" data-action="tab" data-tab="party" aria-haspopup="dialog" aria-controls="module-party" aria-expanded="false" aria-selected="false" tabindex="-1"><Icon name="users" /><span class="ln-label" data-short="Party">Party</span></button>
+  </nav>
+  <Fragment slot="rail">
+    <button type="button" class="ln-nav-extra map-open" id="open-map" aria-haspopup="dialog" aria-controls="map-dialog" hidden><Icon name="map" /><span class="ln-label" data-short="Map">Battle map</span></button>
+  </Fragment>
+
+  <Fragment slot="pinned">
+    <button type="button" class="ln-tool xcard-btn" id="xcard" data-action="xcard" hidden title="Pause the scene, no questions asked">X-card</button>
+  </Fragment>
+
+  <Fragment slot="tools">
+    <button type="button" class="ln-tool" id="open-roster" data-action="open-roster" hidden>Characters</button>
+    <button type="button" class="ln-tool" id="text-size">Text: normal</button>
+    <button type="button" class="ln-tool" data-action="open-keys" aria-keyshortcuts="?">Keys and display</button>
+    <a class="ln-tool" href="/">Change seat</a>
+  </Fragment>
+
+  <div class="seat-wrap">
+  <section class="seat" aria-label="Your seat">
+    <form id="seat-form" class="seat-form" autocomplete="off">
+      <label>Your name
+        <input id="seat-name" name="name" maxlength="40" placeholder="Your name" spellcheck="false">
+      </label>
+      <label>Table
+        <input id="seat-room" name="room" maxlength="4" placeholder="Code" autocapitalize="characters" spellcheck="false">
+      </label>
+      <button class="btn" type="submit">Join</button>
+      <button class="btn" type="button" data-action="play-alone">Play alone</button>
+    </form>
+    <div class="seat-line">
+      <p id="seat-status" class="hint" role="status">Play alone, or join with a four-character code.</p>
+      <button type="button" class="text-btn" id="edit-seat" data-action="edit-seat" hidden>Change table</button>
+    </div>
+  </section>
+
+  <section class="save-bar" aria-label="Saved night">
+    <div class="save-actions">
+      <button type="button" class="btn" data-action="export-night">Save a copy</button>
+      <button type="button" class="btn" data-action="import-night">Restore</button>
+      <input id="import-file" type="file" accept="application/json,.json" hidden aria-label="Lantern save file">
+      <button type="button" class="text-btn danger" data-action="reset">Clear this browser</button>
+    </div>
+    <p id="save-status" class="hint" role="status"></p>
+  </section>
+  </div>
+
+  <section id="character-gate" class="character-gate" hidden>
+    <h2 id="character-gate-title">Who sits down?</h2>
+    <p id="character-gate-lede" class="lede"></p>
+    <div id="character-gate-actions" class="save-actions"></div>
+    <div id="character-gate-list" class="stack"></div>
+    <input id="import-character" type="file" accept="application/json,.json,application/pdf,.pdf" hidden aria-label="Lantern character file or character sheet PDF">
+    <p id="character-gate-status" class="hint" role="status"></p>
+  </section>
+
+  <div class="sticky-tools" role="region" aria-label="Tools and lights">
+    <div id="xcard-banner" class="ask-banner xcard-banner" hidden role="alert">
+      <p>Someone tapped the X-card. Change or skip what is happening. Nobody has to explain.</p>
+      <div class="ask-actions">
+        <button type="button" class="text-btn" data-action="xcard-clear">Clear it</button>
+      </div>
+    </div>
+    <div id="ready-banner" class="ask-banner" hidden role="alert"></div>
+    <p id="world-line" class="world-line" hidden></p>
+    <div id="pause-overlay" class="pause-overlay" hidden role="alert">
+      <div class="pause-card">
+        <p class="pause-title">The table is paused</p>
+        <p id="pause-text" class="hint"></p>
+      </div>
+    </div>
+    <div id="gift-banner" class="ask-banner gift-banner" hidden role="status"></div>
+    <div id="turn-strip" class="turn-strip" hidden role="status"></div>
+    <div id="ask-banner" class="ask-banner" hidden role="alert">
+      <p id="ask-text"></p>
+      <div class="ask-actions">
+        <button type="button" class="btn primary" data-action="answer-ask">Roll it</button>
+        <button type="button" class="text-btn" data-action="skip-ask">Not now</button>
+      </div>
+    </div>
+    <section class="wick" aria-label="Light sources">
+      <p id="flame-live" class="sr-only" aria-live="polite"></p>
+      <div id="flames" class="flames"></div>
+      <button type="button" class="btn" id="pause-scene" data-action="toggle-pause">The scene froze</button>
+      <details class="wick-add">
+        <summary>Light a flame</summary>
+        <form id="light-form" data-form="light" class="wick-form" autocomplete="off">
+          <label>Light
+            <select name="kind" aria-label="Light source"></select>
+          </label>
+          <button type="submit" class="btn">Strike</button>
+        </form>
+        <p class="form-error" data-error-for="light"></p>
+      </details>
+    </section>
+  </div>
+
+  <main id="main">
+    <section role="tabpanel" id="panel-dice" aria-labelledby="tab-dice">
+      <h2>Dice</h2>
+      <p class="lede">Roll in front of the table. The last fifty stay here, and a joined table shares each one with the DM.</p>
+      <div id="help-banner" class="ask-banner" hidden role="status"></div>
+      <div id="dice-result" class="readout"></div>
+      <p id="roll-live" class="sr-only" aria-live="polite"></p>
+      <div id="after-roll" class="kit-actions"></div>
+      <p id="dice-formula" class="formula">1d20</p>
+      <p id="dice-hint" class="hint" hidden>Advantage and disadvantage wait for a d20.</p>
+      <div class="dice-setup">
+        <label>Count
+          <input id="dice-count" type="number" min="1" max="40" value="1" inputmode="numeric">
+        </label>
+        <label>Modifier
+          <input id="dice-mod" type="number" min="-100" max="100" value="0" inputmode="numeric">
+        </label>
+        <label>For
+          <input id="roll-for" type="text" maxlength="60" placeholder="Perception, longsword, sneak" spellcheck="false">
+        </label>
+        <div class="purposes" role="group" aria-label="What this roll is for">
+          <button type="button" data-action="purpose" data-purpose="Attack" aria-pressed="false">Attack</button>
+          <button type="button" data-action="purpose" data-purpose="Damage" aria-pressed="false">Damage</button>
+          <button type="button" data-action="purpose" data-purpose="Check" aria-pressed="false">Check</button>
+          <button type="button" data-action="purpose" data-purpose="Save" aria-pressed="false">Save</button>
+          <button type="button" data-action="purpose" data-purpose="Initiative" aria-pressed="false">Initiative</button>
+          <button type="button" data-action="purpose" data-purpose="Healing" aria-pressed="false">Healing</button>
+          <button type="button" data-action="purpose" data-purpose="Death save" aria-pressed="false">Death save</button>
+        </div>
+        <div class="modes" role="group" aria-label="d20 mode">
+          <button type="button" data-action="set-mode" data-mode="normal" aria-pressed="true">Normal</button>
+          <button type="button" data-action="set-mode" data-mode="advantage" aria-pressed="false">Advantage</button>
+          <button type="button" data-action="set-mode" data-mode="disadvantage" aria-pressed="false">Disadvantage</button>
+        </div>
+        <label id="target-field" hidden>Target
+          <select id="roll-target" aria-label="Who this roll is aimed at"></select>
+        </label>
+        <label class="check-line"><input type="checkbox" id="roll-secret"> Secret: only you and the DM see it</label>
+      </div>
+      <div class="tray-row">
+        <div id="dice-tray" class="dice-tray"></div>
+        <button type="button" class="btn primary" data-action="roll">Roll</button>
+      </div>
+      <section class="macros" aria-labelledby="macros-title">
+        <h3 id="macros-title">Saved rolls</h3>
+        <div id="macro-bar" class="kit-actions"></div>
+        <details id="macro-editor" class="wick-add">
+          <summary>Save a roll</summary>
+          <form id="macro-form" data-form="macro" class="form" autocomplete="off">
+            <label>Name
+              <input name="label" maxlength="40" required placeholder="Longsword" spellcheck="false">
+            </label>
+            <label>To hit
+              <input name="hit" maxlength="12" placeholder="1d20+5" spellcheck="false">
+            </label>
+            <label>Damage
+              <input name="damage" maxlength="12" placeholder="1d8+3" spellcheck="false">
+            </label>
+            <label class="check-line"><input type="checkbox" name="ammo"> Uses ammo</label>
+            <button type="submit" class="btn primary">Save</button>
+          </form>
+          <p class="form-error" data-error-for="macro"></p>
+          <div id="macro-list" class="stack"></div>
+        </details>
+      </section>
+      <div class="history-head">
+        <h3>Recent</h3>
+        <label class="inline-field">Show
+          <select id="history-filter" aria-label="Which rolls to show">
+            <option value="">All</option>
+            <option value="attack">Attacks</option>
+            <option value="damage">Damage</option>
+            <option value="check">Checks and skills</option>
+            <option value="save">Saves</option>
+            <option value="secret">Secret</option>
+          </select>
+        </label>
+        <button type="button" class="text-btn" id="clear-rolls" data-action="clear-rolls">Clear rolls</button>
+      </div>
+      <div id="dice-history" class="history"></div>
+    </section>
+
+    <section role="tabpanel" id="panel-character" aria-labelledby="tab-character" hidden>
+      <nav id="creator-nav" class="creator-nav" hidden aria-label="Character steps">
+        <button type="button" data-action="creator-step" data-step="name">Name</button>
+        <button type="button" data-action="creator-step" data-step="people">People</button>
+        <button type="button" data-action="creator-step" data-step="class">Class</button>
+        <button type="button" data-action="creator-step" data-step="scores">Scores</button>
+        <button type="button" data-action="creator-step" data-step="story">Story</button>
+        <button type="button" data-action="creator-step" data-step="review">Sit down</button>
+      </nav>
+      <p id="creator-copy" class="lede" hidden></p>
+      <h2 id="character-heading">Character</h2>
+      <p id="character-intro" class="lede">An SRD subset of the 2014 list. Choose Custom wherever the table uses something else.</p>
+
+      <div data-step="name" class="form">
+        <label>Name
+          <input id="character-name" data-sheet="name" type="text" maxlength="80" spellcheck="false" placeholder="Your hero's name">
+        </label>
+        <label>Level
+          <select id="character-level" data-sheet="level" aria-label="Character level"></select>
+        </label>
+        <label>Alignment
+          <select id="character-alignment" data-sheet="alignment" aria-label="Alignment"></select>
+        </label>
+        <label id="custom-alignment-field" hidden>Custom alignment
+          <input id="character-custom-alignment" data-sheet="custom-alignment" type="text" maxlength="40" spellcheck="false">
+        </label>
+      </div>
+
+      <div data-step="people">
+      <div class="form">
+        <label>Race
+          <select id="character-race" data-sheet="race" aria-label="Race"></select>
+        </label>
+        <label id="lineage-field" hidden><span id="lineage-label">Subrace</span>
+          <select id="character-lineage" data-sheet="lineage" aria-label="Subrace or ancestry"></select>
+        </label>
+        <label id="custom-lineage-field" hidden>Custom subrace
+          <input id="character-custom-lineage" data-sheet="custom-lineage" type="text" maxlength="40" spellcheck="false">
+        </label>
+      </div>
+      <div id="custom-race-field" class="form" hidden>
+        <label>Custom race
+          <input id="character-custom-race" data-sheet="custom-race" type="text" maxlength="40" spellcheck="false" placeholder="River folk">
+        </label>
+        <label>Size
+          <select id="character-custom-size" data-sheet="custom-size" aria-label="Size">
+            <option value="Small">Small</option>
+            <option value="Medium">Medium</option>
+          </select>
+        </label>
+        <label>Speed
+          <input id="character-custom-speed" data-sheet="custom-speed" type="number" min="0" max="120" value="30" inputmode="numeric">
+        </label>
+        <label>Languages
+          <input id="character-custom-languages" data-sheet="custom-languages" type="text" maxlength="80" spellcheck="false" placeholder="Common, and one more">
+        </label>
+        <label>Darkvision, in feet
+          <input id="character-custom-darkvision" data-sheet="custom-darkvision" type="number" min="0" max="120" value="0" inputmode="numeric">
+        </label>
+      </div>
+      <div id="racial-bonus-field" class="form" hidden></div>
+      <div id="heritage-field" hidden>
+        <p class="hint">Half-elves add +1 to two abilities other than Charisma.</p>
+        <div id="heritage-picks" class="skill-grid"></div>
+      </div>
+      <div id="people-grant" class="grant"></div>
+      </div>
+
+      <div data-step="class">
+      <div class="form">
+        <label>Class
+          <select id="character-class" data-sheet="class" aria-label="Class"></select>
+        </label>
+        <label id="subclass-field" hidden>Subclass
+          <select id="character-subclass" data-sheet="subclass" aria-label="Subclass"></select>
+        </label>
+        <label id="custom-subclass-field" hidden>Custom subclass
+          <input id="character-custom-subclass" data-sheet="custom-subclass" type="text" maxlength="40" spellcheck="false">
+        </label>
+      </div>
+      <p id="class-hint" class="hint"></p>
+      <div id="custom-class-field" class="form" hidden>
+        <label>Custom class
+          <input id="character-custom-class" data-sheet="custom-class" type="text" maxlength="40" spellcheck="false" placeholder="Warden">
+        </label>
+        <label>Hit die
+          <select id="character-hit-die" data-sheet="hit-die" aria-label="Hit die">
+            <option value="4">d4</option>
+            <option value="6">d6</option>
+            <option value="8">d8</option>
+            <option value="10">d10</option>
+            <option value="12">d12</option>
+          </select>
+        </label>
+        <label>Skill picks
+          <input id="character-skill-count" data-sheet="skill-count" type="number" min="0" max="6" value="2" inputmode="numeric">
+        </label>
+      </div>
+      <div id="save-field" hidden>
+        <p class="hint">Choose up to two saving throws.</p>
+        <div id="save-picks" class="skill-grid"></div>
+      </div>
+      <div id="class-grant" class="grant"></div>
+      </div>
+
+      <div data-step="scores">
+      <p class="lede">The total includes the people bonus. The modifier updates as the score changes.</p>
+      <h3>Abilities</h3>
+      <div class="modes" id="score-methods" role="group" aria-label="Ability score method">
+        <button type="button" data-action="score-method" data-method="standard" aria-pressed="true">Standard array</button>
+        <button type="button" data-action="score-method" data-method="pointbuy" aria-pressed="false">Point buy</button>
+        <button type="button" data-action="score-method" data-method="rolled" aria-pressed="false">Roll 4d6</button>
+        <button type="button" data-action="score-method" data-method="manual" aria-pressed="false">Manual</button>
+      </div>
+      <p id="point-buy-line" class="hint" hidden></p>
+      <div id="ability-grid" class="ability-grid"></div>
+      <button type="button" class="text-btn" id="roll-again" data-action="roll-scores" hidden>Roll again</button>
+      <div id="roll-panel" class="roll-panel" hidden></div>
+      <p id="roll-status" class="hint" role="status" aria-live="polite"></p>
+      </div>
+
+      <div data-step="story">
+      <div class="form">
+        <label>Background
+          <select id="character-background" data-sheet="background" aria-label="Background"></select>
+        </label>
+        <label id="custom-background-field" hidden>Custom background
+          <input id="character-custom-background" data-sheet="custom-background" type="text" maxlength="40" spellcheck="false">
+        </label>
+        <button type="button" class="btn" id="background-skills" data-action="background-skills">Add background skills</button>
+      </div>
+      <p id="background-hint" class="hint"></p>
+      <h3>Skills</h3>
+      <p id="skill-hint" class="hint"></p>
+      <div id="skill-grid" class="skill-grid"></div>
+      <div class="form">
+        <label>Hit points
+          <input id="character-hp" data-sheet="hp" type="number" min="0" max="999" inputmode="numeric" placeholder="Suggested">
+        </label>
+        <button type="button" class="btn" data-action="suggest-hp">Use suggested</button>
+      </div>
+      <p id="hp-hint" class="hint"></p>
+      <label class="trait-label" for="character-traits">Traits, tools, and anything custom</label>
+      <textarea id="character-traits" data-sheet="traits" maxlength="1000" rows="3" placeholder="A chipped signet, the oath, the language the list forgot."></textarea>
+      </div>
+
+      <div data-step="review">
+        <div id="character-summary" class="summary"></div>
+        <h3>Starting gear</h3>
+        <p id="kit-note" class="hint"></p>
+        <div id="kit-choices" class="kit-stack"></div>
+        <p class="lede">When this looks right, sit down. At the table the pack is what you use.</p>
+        <div class="save-actions">
+          <button type="button" class="btn primary" id="save-character-bottom" data-action="save-character" hidden>Sit down</button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+  <footer>
+    <p>Press <kbd>?</kbd> for keyboard keys. Roll for initiative, the pack, notes, and the table open over the dice. Prompts and the encounter budget are on the Dungeon Master screen.</p>
+  </footer>
+  <noscript><p class="noscript">Lantern needs JavaScript. It still keeps the night on this computer, not on a server.</p></noscript>
+
+  <Fragment slot="after">
+  <dialog id="module-order" class="gear-dialog module-dialog" aria-labelledby="order-heading">
+    <section role="tabpanel" id="panel-order" aria-labelledby="tab-order" data-module-panel="order">
+      <div class="module-head">
+        <h2 id="order-heading">Roll for initiative</h2>
+        <button type="button" class="btn" data-action="close-module">Close</button>
+      </div>
+      <p class="lede">Roll a d20 plus the Dexterity modifier on the sheet. At the table that joins the shared list. Playing alone, it stays in this browser. The Dungeon Master moves the shared round. Ties keep the earlier name.</p>
+      <p id="order-shared-note" class="hint" hidden>Everyone at the table sees the same list. Rolling again updates your place.</p>
+      <div class="save-actions">
+        <button type="button" class="btn primary" id="roll-initiative" data-action="roll-initiative">Roll for initiative</button>
+      </div>
+      <p id="initiative-result" class="hint" role="status"></p>
+      <div id="turn-helper" class="turn-helper"></div>
+      <label class="check-line"><input type="checkbox" id="alert-turn" checked> Ping me when my turn comes up</label>
+      <div class="turn">
+        <div>
+          <p id="turn-banner" class="turn-banner">The round has not started</p>
+          <p id="turn-meta" class="hint">Add the people in the fight.</p>
+        </div>
+        <div class="turn-actions">
+          <button type="button" class="btn" id="turn-back" data-action="back">Back</button>
+          <button type="button" class="btn primary" id="turn-next" data-action="next">Next</button>
+        </div>
+      </div>
+      <form id="combatant-form" data-form="combatant" class="form" autocomplete="off">
+        <label>Name
+          <input name="name" type="text" maxlength="80" required spellcheck="false" placeholder="Mara, or the third guard">
+        </label>
+        <label>Bonus
+          <input name="bonus" type="number" value="0" inputmode="numeric">
+        </label>
+        <label>HP
+          <input name="hp" type="number" value="10" min="0" inputmode="numeric">
+        </label>
+        <label>AC
+          <input name="ac" type="number" min="0" inputmode="numeric" placeholder="—">
+        </label>
+        <label>Initiative
+          <input name="initiative" type="number" inputmode="numeric" placeholder="Blank rolls">
+        </label>
+        <button type="submit" class="btn primary">Add</button>
+      </form>
+      <p class="form-error" data-error-for="combatant"></p>
+      <div class="list-head">
+        <h3>The order</h3>
+        <button type="button" class="text-btn" id="reroll-all" data-action="reroll-all">Reroll initiative</button>
+      </div>
+      <div id="combat-list" class="stack" aria-label="Initiative order"></div>
+    </section>
+  </dialog>
+  <dialog id="module-notes" class="gear-dialog module-dialog" aria-labelledby="notes-heading">
+    <section role="tabpanel" id="panel-notes" aria-labelledby="tab-notes" data-module-panel="notes">
+      <div class="module-head">
+        <h2 id="notes-heading">Notes</h2>
+        <button type="button" class="btn" data-action="close-module">Close</button>
+      </div>
+      <p class="lede">Drafts stay in this browser. The DM does not see them. Scratch is the line the DM can read.</p>
+      <label class="trait-label" for="notes">Scratch the DM can read</label>
+      <textarea id="notes" maxlength="4000" rows="3" placeholder="Names, promises, the thing the rogue palmed."></textarea>
+      <div class="save-actions">
+        <button type="button" class="btn" data-action="add-draft">New draft</button>
+      </div>
+      <div id="draft-list" class="stack"></div>
+    </section>
+  </dialog>
+  <dialog id="module-table" class="gear-dialog module-dialog" aria-labelledby="table-heading">
+    <section role="tabpanel" id="panel-table" aria-labelledby="tab-table" data-module-panel="table">
+      <div class="module-head">
+        <h2 id="table-heading">Table</h2>
+        <button type="button" class="btn" data-action="close-module">Close</button>
+      </div>
+      <p class="lede">Say it to everyone, or whisper one person. A whisper shows only for the two of you. The DM can whisper you back.</p>
+      <div id="table-here" class="here-list" aria-label="Who is at the table"></div>
+      <div id="talk-pins" class="talk-pins" hidden></div>
+      <div id="talk-log" class="talk-log"></div>
+      <p id="talk-live" class="sr-only" aria-live="polite"></p>
+      <p id="talk-typing" class="hint talk-typing"></p>
+      <p id="talk-mode" class="hint talk-mode" hidden></p>
+      <form id="talk-form" class="talk-form" autocomplete="off">
+        <label>To
+          <select id="talk-to" aria-label="Who hears this"></select>
+        </label>
+        <label>Voice
+          <select id="talk-kind" aria-label="In or out of character">
+            <option value="ic">In character</option>
+            <option value="ooc">Out of character</option>
+          </select>
+        </label>
+        <label>Message
+          <input id="talk-text" maxlength="400" placeholder="Say it. /me for an action, @name to call someone, [[Name]] for the glossary." spellcheck="true">
+        </label>
+        <button class="btn primary" type="submit">Send</button>
+      </form>
+      <p id="talk-status" class="hint" role="status"></p>
+      <label class="check-line"><input type="checkbox" id="alert-mention" checked> Ping me when someone @mentions me</label>
+      <button type="button" class="btn" data-action="open-recap">Session recap</button>
+      <h3>Table rolls</h3>
+      <div id="table-rolls" class="table-rolls"></div>
+    </section>
+  </dialog>
+  <dialog id="module-party" class="gear-dialog module-dialog" aria-labelledby="party-heading">
+    <section role="tabpanel" id="panel-party" aria-labelledby="tab-party" data-module-panel="party">
+      <div class="module-head">
+        <h2 id="party-heading">Party</h2>
+        <button type="button" class="btn" data-action="close-module">Close</button>
+      </div>
+      <p class="lede">Shared with everyone at the table, the DM too. Playing alone, the party board waits for a table.</p>
+      <p id="party-status" class="hint" role="status"></p>
+      <div id="party-ready"></div>
+      <div id="party-next"></div>
+      <h3>Handouts</h3>
+      <div id="party-handouts" class="stack"></div>
+      <div id="party-rules"></div>
+      <h3>Party notes</h3>
+      <textarea id="party-notes" maxlength="8000" rows="5" placeholder="Quest leads, the shopping list, who owes whom."></textarea>
+      <p id="party-notes-by" class="hint"></p>
+      <h3>Quests</h3>
+      <div id="party-quests" class="stack"></div>
+      <form data-form="quest" class="form" autocomplete="off">
+        <label>New quest
+          <input name="title" maxlength="120" required placeholder="Find the miller's daughter" spellcheck="true">
+        </label>
+        <button type="submit" class="btn">Add</button>
+      </form>
+      <h3>Glossary</h3>
+      <p class="hint">People and places. Write [[Name]] in chat to link one.</p>
+      <div id="party-glossary" class="stack"></div>
+      <form data-form="glossary" class="form" autocomplete="off">
+        <label>Name
+          <input name="name" maxlength="60" required placeholder="Old Wend" spellcheck="false">
+        </label>
+        <label>What we know
+          <input name="body" maxlength="600" placeholder="Ferryman. Lies about the tolls." spellcheck="true">
+        </label>
+        <button type="submit" class="btn">Save</button>
+      </form>
+      <h3>Party stash</h3>
+      <div id="party-coin"></div>
+      <div id="party-stash" class="stack"></div>
+      <form data-form="stash" class="form" autocomplete="off">
+        <label>From your pack
+          <select name="piece" id="stash-pick" aria-label="Item to put in the stash"></select>
+        </label>
+        <button type="submit" class="btn">Put one in</button>
+      </form>
+      <h3>Help an ally</h3>
+      <p class="hint">The Help action: their next d20 roll has advantage.</p>
+      <form data-form="help" class="form" autocomplete="off">
+        <label>Who
+          <select name="to" id="help-pick" aria-label="Who you help"></select>
+        </label>
+        <button type="submit" class="btn">Help</button>
+      </form>
+      <h3>Poll</h3>
+      <div id="party-poll"></div>
+    </section>
+  </dialog>
+  <dialog id="module-pack" class="gear-dialog module-dialog" aria-labelledby="kit-title">
+    <div id="kit">
+      <div class="module-head">
+        <h2 id="kit-title">Pack</h2>
+        <button type="button" class="btn" data-action="close-module">Close</button>
+      </div>
+      <p id="kit-meta" class="math"></p>
+      <p id="kit-hp"></p>
+      <p id="kit-purse" class="sheet-title"></p>
+      <p class="lede">Tap a skill to set the roll, then press Roll. Revise reopens the sheet and leaves the night where it is.</p>
+      <div id="kit-portrait" class="portrait-row"></div>
+      <input id="portrait-file" type="file" accept="image/*" hidden aria-label="Portrait image">
+      <div id="kit-vitals"></div>
+      <div id="kit-conditions"></div>
+      <div id="kit-abilities"></div>
+      <div id="kit-resources"></div>
+      <div id="kit-slots"></div>
+      <div id="kit-tonight"></div>
+      <div id="kit-spellbook"></div>
+      <input id="spell-file" type="file" accept="application/pdf,.pdf,application/json,.json" hidden aria-label="Spells PDF or Lantern file">
+      <button type="button" class="text-btn" data-action="revise-character">Revise</button>
+      <button type="button" class="btn primary" data-action="open-gear">Market</button>
+      <p id="shop-note" class="hint" hidden>The DM closed the shop.</p>
+      <h3>Skills</h3>
+      <div id="kit-skills" class="kit-actions"></div>
+      <h3>Pack</h3>
+      <p id="kit-weight" class="hint"></p>
+      <div id="kit-items" class="kit-actions"></div>
+      <div id="kit-ammo"></div>
+      <h3>Magic items</h3>
+      <p class="hint">Mark an item that needs attunement. Three can be attuned at once.</p>
+      <div id="kit-trinkets" class="stack"></div>
+      <div class="turn-actions">
+        <button type="button" class="btn" data-action="read-items">Read items from a PDF or Lantern file</button>
+        <input id="item-file" type="file" accept="application/pdf,.pdf,application/json,.json" hidden aria-label="Items PDF or Lantern file">
+      </div>
+      <p id="item-status" class="hint" role="status"></p>
+      <form id="trinket-form" data-form="trinket" class="form" autocomplete="off">
+        <label>Item
+          <input name="name" maxlength="60" required placeholder="Cloak of protection" spellcheck="false">
+        </label>
+        <label>Weight, lb
+          <input name="weight" type="number" min="0" max="500" value="0" inputmode="numeric">
+        </label>
+        <label class="check-line"><input type="checkbox" name="attune"> Needs attunement</label>
+        <button type="submit" class="btn">Add</button>
+      </form>
+      <div id="kit-level"></div>
+      <button type="button" class="text-btn" id="mark-dead" data-action="mark-dead" hidden>This character died</button>
+    </div>
+  </dialog>
+  <dialog id="map-dialog" class="gear-dialog module-map" aria-labelledby="map-title">
+    <div class="module-head">
+      <h2 id="map-title">Battle map</h2>
+      <button type="button" class="btn" id="close-map">Close</button>
+    </div>
+    <p id="map-hint" class="hint"></p>
+    <div id="player-map" role="group" aria-label="Battle map"></div>
+    <p id="map-status" class="hint" role="status"></p>
+  </dialog>
+  <dialog id="recap-dialog" class="gear-dialog" aria-labelledby="recap-title">
+    <div class="module-head">
+      <h2 id="recap-title">Session recap</h2>
+      <button type="button" class="btn" data-action="close-recap">Close</button>
+    </div>
+    <p class="lede">What the table said and rolled, oldest first. Natural 20s and 1s stand out.</p>
+    <div class="turn-actions">
+      <label class="inline-field">Since
+        <select id="recap-since" aria-label="How far back">
+          <option value="6">The last 6 hours</option>
+          <option value="24">The last day</option>
+          <option value="168">The last week</option>
+        </select>
+      </label>
+      <button type="button" class="btn" data-action="copy-recap">Copy as text</button>
+    </div>
+    <p id="recap-status" class="hint" role="status"></p>
+    <div id="recap-list" class="recap-list"></div>
+  </dialog>
+  <dialog id="handout-dialog" class="gear-dialog" aria-labelledby="handout-title">
+    <div class="module-head">
+      <h2 id="handout-title">Handout</h2>
+      <button type="button" class="btn" data-action="close-handout">Close</button>
+    </div>
+    <div id="handout-body" class="handout-body"></div>
+  </dialog>
+  <dialog id="keys-dialog" class="gear-dialog keys-dialog" aria-labelledby="keys-title">
+    <div class="module-head">
+      <h2 id="keys-title">Keys</h2>
+      <button type="button" class="btn" data-action="close-keys">Close</button>
+    </div>
+    <p class="lede">These work while you are not typing in a box.</p>
+    <dl class="keys-list">
+      <dt><kbd>1</kbd>–<kbd>6</kbd></dt><dd>Dice, or Roll for initiative, Pack, Notes, Table, and Party</dd>
+      <dt><kbd>E</kbd></dt><dd>End your turn, when it is yours</dd>
+      <dt><kbd>R</kbd></dt><dd>Roll, while a module is closed</dd>
+      <dt><kbd>N</kbd></dt><dd>Next turn, in Roll for initiative, when playing alone</dd>
+      <dt><kbd>?</kbd></dt><dd>Show this list</dd>
+      <dt><kbd>Esc</kbd></dt><dd>Close it</dd>
+    </dl>
+    <h3>Display</h3>
+    <p class="hint">These stay with this browser.</p>
+    <div class="turn-actions">
+      <button type="button" class="btn" id="contrast-switch" aria-pressed="false">Contrast: normal</button>
+      <button type="button" class="btn" id="motion-switch" aria-pressed="false">Motion: on</button>
+    </div>
+  </dialog>
+  <dialog id="gear-dialog" class="gear-dialog">
+    <div class="module-head">
+      <h2 id="gear-title">Market</h2>
+      <button type="button" class="btn" data-action="close-gear">Close</button>
+    </div>
+    <p class="hint">Coin purse</p>
+    <div id="gear-purse" class="purse-coins" aria-label="Coin purse"></div>
+    <p id="gear-lede" class="lede">Buying takes the price out of the purse. This counter buys those goods back at half price.</p>
+    <p id="gear-restock" class="hint" role="status"></p>
+    <div id="gear-staples" class="stack"></div>
+    <p id="gear-error" class="form-error" role="status"></p>
+    <div class="tabs shop-tabs" role="tablist" aria-label="Buy or sell">
+      <button type="button" id="shop-tab-buy" role="tab" aria-selected="true" aria-controls="shop-buy" data-action="shop-tab" data-shop="buy">Buy</button>
+      <button type="button" id="shop-tab-sell" role="tab" aria-selected="false" aria-controls="shop-sell" data-action="shop-tab" data-shop="sell">Sell</button>
+    </div>
+    <div id="shop-buy" role="tabpanel" aria-labelledby="shop-tab-buy">
+      <div id="gear-shop" class="stack"></div>
+      <h3 id="gear-buyback-title" hidden>Buy back</h3>
+      <p id="gear-buyback-hint" class="hint" hidden>Same coin you were paid, until the DM closes the shop.</p>
+      <div id="gear-buyback" class="stack"></div>
+    </div>
+    <div id="shop-sell" role="tabpanel" aria-labelledby="shop-tab-sell" hidden>
+      <div id="gear-sell" class="stack"></div>
+    </div>
+  </dialog>
+  <script is:inline type="module" src="/src/app.js"></script>
+  </Fragment>
+</Shell>

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Lantern (lantern.azraelsmods.com, the 5e table companion) moved here from the Programs repo into `lantern/`, with its tests (`npm run test:lantern`), build (`npm run build:lantern`), a GitHub Actions check, and a Buildkite deploy step. The deploy step stays off until the deploy agent has `LANTERN_DEPLOY=1`, so Programs keeps deploying it until the cutover.
 - Boss Aura Calm (Fixes, Server only, needs PROJECT Z) and Butcher Knuckles and Mining Driver (Gameplay, Server only) are on the 7 Days to Die list with their own colours, preview image, list line and guide. Neither has a Linear label yet.
 - Storage Backpack guide and commands match 1.1.0: backpacks inside a POI are saved before it resets and handed back to whoever placed them, and the command list has `sbp lost` and `sbp items <id>`.
 - RimWorld: NanoHive Reforged (Base) and Wave Survival Reforged (Storyteller) have their own colours, category and list line instead of the default look and the first sentence of their description.

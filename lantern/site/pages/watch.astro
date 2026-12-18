@@ -1,0 +1,54 @@
+---
+import Shell from "../layouts/Shell.astro";
+---
+<Shell
+  title="Lantern — Watching the table"
+  description="A read-only view of a Lantern table: the order, the map, table talk, and public rolls."
+  role="watch"
+  chip="Spectator"
+  bodyClass="watch-page"
+  skip="#watch-main"
+  rail={false}
+  manifest={false}
+>
+  <Fragment slot="head">
+    <meta name="robots" content="noindex">
+    <meta name="referrer" content="no-referrer">
+  </Fragment>
+  <p id="watch-world" class="hint" slot="topbar"></p>
+
+  <main id="watch-main" class="watch-main">
+    <p id="watch-status" class="lede" role="status">Opening the table…</p>
+    <div id="watch-body" class="watch-grid" hidden>
+      <section class="watch-card watch-wide" id="watch-map-card" hidden aria-labelledby="watch-map-title">
+        <h2 id="watch-map-title">Battle map</h2>
+        <div id="watch-map" role="img" aria-label="Battle map"></div>
+      </section>
+      <section class="watch-card" aria-labelledby="watch-order-title">
+        <h2 id="watch-order-title">Order</h2>
+        <p id="watch-round" class="hint"></p>
+        <ol id="watch-order" class="watch-list"></ol>
+      </section>
+      <section class="watch-card" aria-labelledby="watch-party-title">
+        <h2 id="watch-party-title">At the table</h2>
+        <ul id="watch-party" class="watch-list"></ul>
+        <div id="watch-next"></div>
+      </section>
+      <section class="watch-card" aria-labelledby="watch-talk-title">
+        <h2 id="watch-talk-title">Table talk</h2>
+        <div id="watch-talk" class="talk-log watch-scroll" tabindex="0" role="log" aria-label="Table talk"></div>
+      </section>
+      <section class="watch-card" aria-labelledby="watch-rolls-title">
+        <h2 id="watch-rolls-title">Rolls and what happened</h2>
+        <div id="watch-rolls" class="watch-scroll" tabindex="0" role="log" aria-label="Rolls"></div>
+      </section>
+      <section class="watch-card watch-wide" aria-labelledby="watch-quests-title">
+        <h2 id="watch-quests-title">Quests</h2>
+        <ul id="watch-quests" class="watch-list"></ul>
+      </section>
+    </div>
+    <p class="hint">This page only watches. Whispers, secret rolls, character sheets, and notes are not sent to it.</p>
+  </main>
+
+  <script is:inline type="module" src="/src/watch.js" slot="after"></script>
+</Shell>
