@@ -55,6 +55,16 @@ else
   echo "The Kat's RICS deploy failed. The main site is already live."
 fi
 
+# Lantern deploys from here only once LANTERN_DEPLOY=1 is on the deploy agent. Until then
+# the Programs repo's own Buildkite pipeline keeps deploying lantern.azraelsmods.com.
+if [[ "${LANTERN_DEPLOY:-}" == "1" ]]; then
+  if ! npm run deploy:lantern; then
+    echo "The lantern.azraelsmods.com deploy failed. The main site is already live."
+  fi
+else
+  echo "LANTERN_DEPLOY is not 1 on the deploy agent. Lantern still deploys from the Programs repo."
+fi
+
 # The other subdomains are small Workers of their own. Each failure is reported and
 # leaves everything else live.
 for site in docs live status poi; do

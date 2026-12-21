@@ -1,0 +1,12 @@
+/* Lantern styles: Tailwind v4 (no preflight, so the table's own base rules stand), then the themes, the original rules, and the app shell. */
+@layer theme, tokens, legacy, components, utilities;
+
+@import "@fontsource-variable/fraunces/index.css";
+@import "@fontsource-variable/inter/index.css";
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+@import "./tokens.css" layer(tokens);
+@import "./legacy.css" layer(legacy);
+@import "./shell.css" layer(legacy);
+
+@source "../";

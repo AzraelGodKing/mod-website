@@ -5,6 +5,8 @@
 @layer theme, legacy, revamp, utilities;
 
 @import "tailwindcss/theme.css" layer(theme);
+/* Lantern (lantern/) is its own Astro build with its own Tailwind sources. */
+@source not "../../lantern";
 @import "./fonts.css" layer(legacy);
 @import "./site.css" layer(legacy);
 @import "tailwindcss/utilities.css" layer(utilities);

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Lantern (lantern.azraelsmods.com, the 5e table companion) moved here from the Programs repo into `lantern/`, with its tests (`npm run test:lantern`), build (`npm run build:lantern`), a GitHub Actions check, and a Buildkite deploy step. The deploy step stays off until the deploy agent has `LANTERN_DEPLOY=1`, so Programs keeps deploying it until the cutover.
 - Ease of access: every mod page has a short **How to install** section for its game (where the zip goes, with a Copy button for the folder, and a "Not working?" list), linked from a "First time installing mods?" line under the buttons. Each game also has `/<game>/install/`, linked from its catalog. After a Download click, a small note says which folder to unzip into, with Copy and "Don't show again".
 - Mod pages are calmer: a "Jump to" row at the top, and the download chart, "Often downloaded with", the patch vote and README badges are folded into **More about this mod** at the bottom.
 - **Aa** button in the header: text size (Normal, Large, Larger), less motion, more contrast and easier reading (wider spacing), saved on the device and applied before the page draws. The site also follows the system's reduce-motion setting everywhere.
