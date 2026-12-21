@@ -113,7 +113,7 @@ const sortOptions = [
             ) : (
               <span class="zd-thumb-blank" aria-hidden="true">{mod.name.charAt(0)}</span>
             )}
-            <strong><a class="zd-name-link" href={`/${game}/${mod.slug}`}>{mod.name}</a></strong>
+            <strong data-new-at={updated?.iso}><a class="zd-name-link" href={`/${game}/${mod.slug}`}>{mod.name}</a></strong>
             <span>{short}</span>
           </span>
           <span class="zd-cat" role="cell">{category}</span>
@@ -136,6 +136,9 @@ const sortOptions = [
             <span class="zd-cell-label"> downloads</span>
           </span>
           <span class="zd-act" role="cell">
+            <button type="button" class="zd-fav fav-btn" data-fav={`${mod.game}/${mod.slug}`} aria-pressed="false" title="Star it to find it on the home page">
+              <span class="fav-star" aria-hidden="true">★</span><span class="sr-only">Star {mod.name}</span>
+            </button>
             {bundle && direct && (
               <label class="zd-pick" title="Add to your pack">
                 <input type="checkbox" data-pick={mod.slug} aria-label={`Add ${mod.name} to your pack`} />

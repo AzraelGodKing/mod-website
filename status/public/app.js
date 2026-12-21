@@ -83,10 +83,24 @@ function render(data) {
   );
 }
 
+// Cloudflare's free daily allowance ran out: the last check can't be read until it resets.
+function showLimit(data) {
+  let note = document.getElementById("limit-note");
+  if (!note) {
+    note = document.createElement("p");
+    note.id = "limit-note";
+    note.className = "limit-note";
+    document.querySelector("main")?.prepend(note);
+  }
+  const reset = data.resetsAt ? new Date(data.resetsAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "00:00 UTC";
+  note.textContent = `Status data is paused: the site used its free daily allowance. It comes back at ${reset} your time.`;
+}
+
 async function load() {
   try {
     const response = await fetch("/api/status", { cache: "no-store" });
     if (response.ok) render(await response.json());
+    else if (response.status === 429) showLimit(await response.json().catch(() => ({})));
   } catch {
     // Keep what is on screen; the next refresh tries again.
   }

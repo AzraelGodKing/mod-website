@@ -9,17 +9,19 @@ export const SCHEMA = 1;
 // Big enough for MAX_POIS POIs as the mod writes them (about 450 bytes each, indented): an 8k map
 // lists several thousand POIs, which went past the old 512 KB and was refused with a 413.
 export const MAX_BODY_BYTES = 6 * 1024 * 1024;
-// No report for this long means the game server or the mod is off.
-export const STALE_MINUTES = 30;
+// No report for this long means the game server or the mod is off. Above a heartbeat-and-a-half
+// past REWRITE_SAME_MINUTES, so a quiet server never flickers to "stale" between saves.
+export const STALE_MINUTES = 45;
 // One accepted post per this many seconds.
 export const MIN_POST_SECONDS = 5;
 // A snapshot identical to the stored one is not written again until the stored one is
 // this old, so heartbeats keep the "updated" time fresh without a KV write each time.
 // A snapshot that matches the stored one in everything that matters (POIs, owners, claims,
 // settings) is not written again until the stored one is this old. Heartbeats come every 10
-// minutes, so the stored copy is never much older than this, well inside STALE_MINUTES,
-// while a running server costs about 3 KV writes an hour instead of 6 or more.
-export const REWRITE_SAME_MINUTES = 20;
+// minutes, so a quiet server is saved every third heartbeat (every 30 minutes), well inside
+// STALE_MINUTES: about 2 KV writes an hour instead of 3 (Dec 2026, the account kept reaching
+// half of its free 1,000 KV writes a day).
+export const REWRITE_SAME_MINUTES = 25;
 export const EVENTS_KEPT = 500;
 export const EVENTS_PER_POI = 20;
 

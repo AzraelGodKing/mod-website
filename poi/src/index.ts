@@ -2,6 +2,7 @@
 // Registry server mod posts a snapshot to /api/poi/ingest; the page reads /api/poi.
 // Setup and secrets: poi/README.md.
 import { tokenMatches } from "../../src/donors/donors.mjs";
+import { isDailyLimitError, limitResponse } from "../../src/store/limits.mjs";
 import {
   MAX_BODY_BYTES,
   MIN_POST_SECONDS,
@@ -253,7 +254,19 @@ export async function adminIngestStatus(env: Env, now = new Date()) {
 export default {
   async fetch(request, env): Promise<Response> {
     const url = new URL(request.url);
-    if (url.pathname.startsWith("/api/")) return handleApi(request, env);
+    if (url.pathname.startsWith("/api/")) {
+      try {
+        return await handleApi(request, env);
+      } catch (error) {
+        // Over Cloudflare's daily free KV limit: a clear 429 with the reset time. The game
+        // mod waits and posts again; the page shows a notice.
+        if (isDailyLimitError(error)) {
+          console.error(JSON.stringify({ event: "daily-limit", where: url.pathname, error: String(error) }));
+          return limitResponse(request);
+        }
+        throw error;
+      }
+    }
     return env.ASSETS.fetch(request);
   },
 } satisfies ExportedHandler<Env>;

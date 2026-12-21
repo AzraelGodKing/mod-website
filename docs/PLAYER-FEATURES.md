@@ -7,7 +7,7 @@ Five features built together. All of them keep their data in the `DOWNLOADS_DB` 
 
 `src/downloads/trending.mjs`. The hourly cron ranks mods by new downloads and Steam subscribers
 over the last 7 UTC days (site clicks + Thunderstore, Nexus and Steam gains from `site_downloads_daily`
-and `store_daily`) and saves it in the `STATS` KV as `trending`. `/api/trending` serves it.
+and `store_daily`) and saves it in the D1 `site_values` table as `trending`. `/api/trending` serves it.
 "Popular this week" is the 7-day total; "Rising fast" is growth over the 7 days before (a floor of 5
 keeps tiny numbers from topping the list). A mod needs 5 in the week to rank.
 
@@ -36,7 +36,7 @@ For DMs the token is only ever sent in Discord, never to the browser, so the con
   optionally, `DISCORD_INVITE` (the server's invite link). Players give their Discord user id; the bot
   sends a confirm link first. Discord only lets a bot DM people who share a server with it.
 
-The hourly cron compares live download versions with the ones it saw last hour (`follow:seen` in KV)
+The hourly cron compares live download versions with the ones it saw last hour (`follow:seen` in D1 `site_values`)
 and messages every confirmed follower once per new version. Every message has a stop link. A deleted
 webhook or a closed DM removes the follow. /admin → Players → Discord followers lists every webhook or DM
 (only the last digits of a webhook are shown) with its mods: Remove stops it, a mod's × stops just that mod.
@@ -82,10 +82,10 @@ locked down.
 - **Pack load order (RimWorld)**: `packLoadOrder` in `src/data/load-order.mjs` orders the picks by their
   About.xml rules and lists missing requirements (Harmony) and clashes.
 - **Often downloaded with**: `relatedMods` in `src/packs/packs.mjs`, worked out with the trending rows into
-  KV `related`, read through `/api/related?mod=`. A pair needs two shared packs; downloads add weight.
-- **Site banner**: Admin › Overview › Site banner. KV `banner`, public `/api/banner` (cached 60 s). It can end
+  `related` in D1 `site_values`, read through `/api/related?mod=`. A pair needs two shared packs; downloads add weight.
+- **Site banner**: Admin › Overview › Site banner. `banner` in D1 `site_values`, public `/api/banner` (cached 60 s). It can end
   on its own; visitors can close it.
-- **Weekly summary**: Admin › Overview › Weekly summary. Saves a Discord webhook in KV `summary:webhook`;
+- **Weekly summary**: Admin › Overview › Weekly summary. Saves a Discord webhook as `summary:webhook` in D1 `site_values`;
   posts the week every Monday 00:00 UTC (`src/summary/weekly.mjs`). "Send one now" tests it.
 - **Backup**: Admin › Overview › Download backup, `GET /api/admin/export`: every player-feature table as JSON
   (includes follower webhook links).

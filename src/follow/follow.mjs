@@ -15,6 +15,7 @@
 // one message on the Monday 00:00 UTC run (sendDigests).
 
 import { hostnameSet, readLimited, turnstileCheck } from "../report/handle.mjs";
+import { siteStore } from "../store/site-store.mjs";
 
 const SITE = "https://azraelsmods.com";
 const DISCORD_API = "https://discord.com/api/v10";
@@ -304,7 +305,7 @@ export async function deliver(env, kind, target, message, fetchImpl = fetch) {
 
 /**
  * The hourly step: finds new versions and pings their followers.
- * @param {{ DOWNLOADS_DB?: D1Database, STATS: KVNamespace, DISCORD_BOT_TOKEN?: string }} env
+ * @param {{ DOWNLOADS_DB?: D1Database, STATS?: KVNamespace, DISCORD_BOT_TOKEN?: string }} env
  * @param {Record<string, { version: string }>} latest
  * @param {(key: string) => { name: string, gameName: string } | undefined} describe
  * @param {(a: string, b: string) => number} compare
@@ -312,7 +313,7 @@ export async function deliver(env, kind, target, message, fetchImpl = fetch) {
 export async function notifyFollowers(env, latest, describe, compare, fetchImpl = fetch, site = SITE) {
   const db = env.DOWNLOADS_DB;
   if (!db) return { sent: 0 };
-  const seen = await env.STATS.get(SEEN_KEY, "json");
+  const seen = await siteStore(env).get(SEEN_KEY, "json");
   const { changed, next } = newVersions(seen, latest, compare);
   let sent = 0;
   let pending = false;
@@ -351,7 +352,7 @@ export async function notifyFollowers(env, latest, describe, compare, fetchImpl 
     }
   }
   // With sends left over, the old versions stay so the next run picks them up again.
-  if (!pending) await env.STATS.put(SEEN_KEY, JSON.stringify(next));
+  if (!pending) await siteStore(env).put(SEEN_KEY, JSON.stringify(next));
   if (changed.length) console.log(JSON.stringify({ event: "follow", result: "notified", versions: changed.length, sent }));
   return { sent };
 }

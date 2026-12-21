@@ -154,6 +154,11 @@ async function api(path, init) {
     error.empty = true;
     throw error;
   }
+  if (response.status === 429 && response.headers.get("x-daily-limit")) {
+    const body = await response.json().catch(() => ({}));
+    const reset = body.resetsAt ? new Date(body.resetsAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "00:00 UTC";
+    throw new Error(`daily storage limit reached, back at ${reset} your time`);
+  }
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   return response.json();
 }

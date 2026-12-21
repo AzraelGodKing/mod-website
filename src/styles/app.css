@@ -502,3 +502,416 @@
     display: none !important;
   }
 }
+
+/* ---- Reading comfort (ComfortMenu.vue) ----------------------------------
+   Set on <html> before first paint from localStorage "comfort". Unlayered, so
+   it wins over the page styles and the Tailwind utilities alike. */
+html[data-text="large"] {
+  font-size: 112.5%;
+}
+html[data-text="larger"] {
+  font-size: 125%;
+}
+
+html[data-motion="less"] *,
+html[data-motion="less"] *::before,
+html[data-motion="less"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+html[data-motion="less"]::view-transition-group(*),
+html[data-motion="less"]::view-transition-old(*),
+html[data-motion="less"]::view-transition-new(*) {
+  animation: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+html[data-contrast="more"] {
+  --ink: #ffffff;
+  --ink-soft: #e8ebf1;
+  --muted: #d3d7df;
+  --faint: #bcc2cc;
+  --line: #5a6272;
+  --line-soft: #3d4350;
+}
+html[data-theme="light"][data-contrast="more"] {
+  --ink: #000000;
+  --ink-soft: #15181e;
+  --muted: #23272f;
+  --faint: #343a44;
+  --line: #8a919d;
+  --line-soft: #b4bac4;
+}
+html[data-contrast="more"] main :is(p, li, dd, td):not(.rw-actions) a:not(.zd-get, .download, .rw-report) {
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+html[data-contrast="more"] :focus-visible {
+  outline: 3px solid var(--ink) !important;
+  outline-offset: 2px;
+}
+
+html[data-spacing="wide"] body {
+  letter-spacing: 0.02em;
+  word-spacing: 0.08em;
+}
+html[data-spacing="wide"] :is(p, li, dd, td, summary) {
+  line-height: 1.8;
+}
+
+.comfort-size.is-on {
+  background: var(--brand);
+  color: var(--brand-ink);
+}
+.comfort-size:has(:focus-visible),
+.comfort-row:has(:focus-visible) {
+  outline: 2px solid var(--brand);
+  outline-offset: 1px;
+}
+.comfort-row:hover {
+  background: var(--panel-2);
+}
+
+/* ---- Plain-language tips (Tip.astro) ---------------------------------- */
+.tip {
+  position: relative;
+  display: inline-flex;
+  vertical-align: middle;
+  margin-inline-start: 0.3em;
+}
+.tip-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 1.15rem;
+  height: 1.15rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel-2);
+  color: var(--ink-soft);
+  font: 700 0.72rem/1 var(--font-display);
+  cursor: pointer;
+}
+.tip-btn:hover,
+.tip-btn[aria-expanded="true"] {
+  color: var(--ink);
+  border-color: var(--faint);
+}
+/* A bigger invisible hit area for touch. */
+.tip-btn::after {
+  content: "";
+  position: absolute;
+  inset: -0.6rem;
+}
+.tip-text {
+  position: absolute;
+  z-index: 40;
+  top: calc(100% + 0.4rem);
+  left: 50%;
+  translate: -50% 0;
+  width: max-content;
+  max-width: min(17rem, calc(100vw - 2rem));
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 0.6rem;
+  background: var(--raised);
+  box-shadow: var(--shadow);
+  color: var(--ink);
+  font: 400 0.85rem/1.45 var(--font-body);
+  letter-spacing: normal;
+  text-align: left;
+  text-transform: none;
+  white-space: normal;
+}
+.tip-text[hidden] {
+  display: none;
+}
+
+/* ---- "First time? How to install" + the note after a Download click ---- */
+.install-guide {
+  scroll-margin-top: 5.5rem;
+}
+.install-guide ol {
+  display: grid;
+  gap: 0.55rem;
+  margin: 0.8rem 0 0;
+  padding-left: 1.4rem;
+}
+.install-guide ol li::marker {
+  font-weight: 700;
+  color: var(--game-text);
+}
+.install-path {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.9rem 0 0.2rem;
+  padding: 0.55rem 0.6rem 0.55rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 0.6rem;
+  background: var(--panel-2);
+}
+.install-path code {
+  flex: 1 1 16rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+  font-size: 0.86rem;
+}
+.install-copy,
+.dl-note button {
+  padding: 0.3rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 0.45rem;
+  background: var(--panel);
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+.install-copy:hover,
+.dl-note button:hover {
+  border-color: var(--faint);
+}
+.install-hint {
+  margin: 0.3rem 0 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.install-extra {
+  margin-top: 1rem;
+}
+.install-extra > summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+.install-extra ul {
+  margin: 0.5rem 0 0;
+  padding-left: 1.2rem;
+  color: var(--ink-soft);
+}
+.first-time {
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+.first-time:hover {
+  color: var(--ink);
+}
+
+.dl-note {
+  position: fixed;
+  z-index: 60;
+  right: 1rem;
+  bottom: 1rem;
+  left: 1rem;
+  margin-inline: auto;
+  max-width: 30rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--game, var(--brand));
+  border-radius: 0.8rem;
+  background: var(--raised);
+  box-shadow: var(--shadow), 0 18px 40px -12px rgb(0 0 0 / 0.55);
+  color: var(--ink);
+  font-size: 0.93rem;
+}
+.dl-note[hidden] {
+  display: none;
+}
+.dl-note p {
+  margin: 0;
+}
+.dl-note .dl-note-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-weight: 700;
+}
+.dl-note .dl-note-close {
+  padding: 0 0.5rem;
+  font-size: 1.1rem;
+  line-height: 1.4;
+}
+.dl-note .install-path {
+  margin: 0.55rem 0;
+}
+.dl-note a {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* ---- Mod pages: "Jump to" row and the folded "More" section ------------- */
+.jump-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.5rem;
+  margin: 1.4rem 0 0.4rem;
+  font-size: 0.9rem;
+}
+.jump-row > span {
+  color: var(--muted);
+  font-weight: 600;
+}
+.jump-row a {
+  padding: 0.3rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--ink-soft);
+  font-weight: 600;
+  text-decoration: none;
+}
+.jump-row a:hover {
+  border-color: var(--faint);
+  color: var(--ink);
+}
+.mod-more {
+  scroll-margin-top: 5.5rem;
+  margin-top: 2.2rem;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: var(--raised);
+}
+.mod-more > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.3rem 0.8rem;
+  padding: 1rem 1.25rem;
+  cursor: pointer;
+  list-style: none;
+}
+.mod-more > summary::-webkit-details-marker {
+  display: none;
+}
+.mod-more > summary::before {
+  content: "▸";
+  color: var(--game-text);
+  transition: rotate 0.15s;
+}
+.mod-more[open] > summary::before {
+  rotate: 90deg;
+}
+.mod-more > summary strong {
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  color: var(--ink);
+}
+.mod-more > summary span {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.mod-more-body {
+  padding: 0 1.25rem 1.25rem;
+}
+.mod-more-body > .rw-section:first-child {
+  margin-top: 0;
+}
+.patch-vote {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* ---- Favorites (E7) and "updated since your last visit" (E5) ------------ */
+.fav-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  cursor: pointer;
+}
+.fav-btn .fav-star {
+  color: var(--faint);
+  font-size: 1.05em;
+  line-height: 1;
+}
+.fav-btn[aria-pressed="true"] .fav-star {
+  color: #f5c542;
+}
+.zd-fav {
+  display: inline-grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 0.5rem;
+  background: none;
+  font-size: 1.15rem;
+}
+.zd-fav:hover {
+  border-color: var(--line);
+}
+.new-dot {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin-inline-start: 0.4rem;
+  padding: 0.05rem 0.45rem;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--game, var(--brand)) 22%, transparent);
+  color: var(--ink);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+.new-dot::before {
+  content: "";
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 999px;
+  background: var(--game, var(--brand));
+}
+
+.install-page {
+  padding-block: 2.5rem 1rem;
+}
+.install-page .install-guide {
+  margin-top: 1rem;
+}
+.install-page h1 {
+  font: 700 clamp(1.8rem, 4vw, 2.4rem) / 1.15 var(--font-display);
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+.rw-first {
+  margin: 0.7rem 0 0;
+}
+.comfort-sizes {
+  margin-inline: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.mod-more-body .rw-section > h2,
+.mod-more-body .zd-changelog-head h2 {
+  font-size: 1.3rem;
+}
+.mod-more-body .rw-section {
+  margin-top: 1.6rem;
+}
+.install-page > .rw-intro {
+  margin-top: 1.6rem;
+}
+html[data-contrast="more"] .zd-follow {
+  color: var(--ink);
+}

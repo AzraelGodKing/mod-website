@@ -1,0 +1,78 @@
+---
+// "How to install": the same short steps on every mod page and on /<game>/install/.
+import Tip from "./Tip.astro";
+import { installGuideFor } from "../data/install-guides";
+
+interface Props {
+  game: string;
+  // On a mod page: what this mod needs on top (e.g. Harmony), from mod.requires.
+  needs?: string[];
+  // The heading level and id (the mod page's "Jump to" row links #install).
+  heading?: "h1" | "h2";
+  id?: string;
+  title?: string;
+}
+
+const { game, needs = [], heading = "h2", id = "install", title = "How to install" } = Astro.props;
+const guide = installGuideFor(game);
+const Heading = heading;
+const terms = new Set(needs.map((name) => name.toLowerCase()));
+---
+
+{
+  guide && (
+    <section class="rw-section install-guide" id={id} aria-labelledby={`${id}-title`}>
+      <Heading id={`${id}-title`}>{title}</Heading>
+      {needs.length > 0 && (
+        <p class="rw-intro">
+          This mod also needs <strong>{needs.join(", ")}</strong>.
+          {terms.has("harmony") && <Tip term="harmony" />}
+          {terms.has("bepinex") && <Tip term="bepinex" />}
+        </p>
+      )}
+      {guide.before.map((line) => (
+        <p class="rw-intro">
+          {line}
+          {game === "sun-haven" && line.includes("BepInEx 5") && <Tip term="bepinex" />}
+        </p>
+      ))}
+      <ol>
+        {guide.steps.map((step) => (
+          <li>
+            {step}
+            {step.includes("EasyAntiCheat") && <Tip term="eac" />}
+          </li>
+        ))}
+      </ol>
+      <p class="install-path">
+        <code data-install-folder>{guide.folder}</code>
+        <button type="button" class="install-copy" data-copy-folder>Copy folder</button>
+      </p>
+      <p class="install-hint">{guide.folderHint}</p>
+      <details class="install-extra">
+        <summary>Not working?</summary>
+        <ul>
+          {guide.stuck.map((line) => (
+            <li>{line}</li>
+          ))}
+        </ul>
+      </details>
+    </section>
+  )
+}
+<script is:inline>
+  for (const button of document.querySelectorAll("[data-copy-folder]")) {
+    if (button.dataset.ready) continue;
+    button.dataset.ready = "1";
+    button.addEventListener("click", async () => {
+      const text = button.parentElement?.querySelector("[data-install-folder]")?.textContent ?? "";
+      try {
+        await navigator.clipboard.writeText(text);
+        button.textContent = "Copied";
+      } catch {
+        button.textContent = "Select and copy";
+      }
+      setTimeout(() => (button.textContent = "Copy folder"), 2000);
+    });
+  }
+</script>
