@@ -53,6 +53,14 @@ h2 { font-size: 1.15rem; margin-bottom: 0.5rem; }
 .foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem 2rem; padding: 1.25rem 1.5rem; border-top: 1px solid var(--line); color: var(--muted); font-size: 0.9rem; }
 .foot nav { display: flex; gap: 1rem; flex-wrap: wrap; }
 .foot p { margin: 0; }
+.limit-note {
+  margin: 0 0 1rem;
+  padding: 0.75rem 1rem;
+  border-radius: 8px;
+  border: 1px solid rgba(234, 179, 8, 0.45);
+  background: rgba(234, 179, 8, 0.12);
+}
+
 @media (max-width: 40rem) {
   .row { grid-template-columns: 1fr auto; }
   .bars { grid-column: 1 / -1; }

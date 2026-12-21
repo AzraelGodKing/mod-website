@@ -43,6 +43,8 @@ import { SUMMARY_WEBHOOK_KEY, summaryFacts, summaryMessage } from "./summary/wee
 import { deleteReview, handleReviews, listNotes, reviewTotals, setNoteStatus, setReply } from "./reviews/reviews.mjs";
 import { deletePack, handlePacks, prunePacks, relatedMods, topPacks, touchPack } from "./packs/packs.mjs";
 import { downloadHistory, isBot, modTrend, recordDownload, recordStoreDay, siteCounts, siteDownloadLog, withSiteCounts } from "./downloads/count.mjs";
+import { siteStore } from "./store/site-store.mjs";
+import { isDailyLimitError, limitResponse } from "./store/limits.mjs";
 
 interface CatalogMod {
   slug: string;
@@ -134,7 +136,7 @@ const STATS_KEY = "snapshot";
 
 // A manual refresh keeps lastScheduled, so the hourly cron timeline is unchanged.
 async function refreshStats(env: SiteEnv, source: RefreshSource): Promise<StoredSnapshot> {
-  const previous = await env.STATS.get<StoredSnapshot>(STATS_KEY, "json");
+  const previous = await siteStore(env).get<StoredSnapshot>(STATS_KEY, "json");
   const warnings: string[] = [];
   const next = await collectStats(statsRoster, {
     fetch: (input, init) => fetch(input, init),
@@ -151,7 +153,7 @@ async function refreshStats(env: SiteEnv, source: RefreshSource): Promise<Stored
     lastScheduled: source === "scheduled" ? next.lastFetched : (previous?.lastScheduled ?? null),
     warnings,
   };
-  await env.STATS.put(STATS_KEY, JSON.stringify(stored));
+  await siteStore(env).put(STATS_KEY, JSON.stringify(stored));
   if (env.DOWNLOADS_DB) {
     // The History tab charts the day-to-day change in these totals.
     await recordStoreDay(env.DOWNLOADS_DB, next.mods).catch((error) => console.warn(`[stats] daily totals not saved: ${error}`));
@@ -166,7 +168,7 @@ async function refreshStats(env: SiteEnv, source: RefreshSource): Promise<Stored
 }
 
 async function readStats(env: SiteEnv): Promise<StoredSnapshot> {
-  return (await env.STATS.get<StoredSnapshot>(STATS_KEY, "json")) ?? (await refreshStats(env, "first-request"));
+  return (await siteStore(env).get<StoredSnapshot>(STATS_KEY, "json")) ?? (await refreshStats(env, "first-request"));
 }
 
 // Site counts are read live from D1; the store counts come from the hourly snapshot.
@@ -294,16 +296,16 @@ const TRENDING_KEY = "trending";
 async function refreshTrending(env: SiteEnv) {
   if (!env.DOWNLOADS_DB) return null;
   const result = await trending(env.DOWNLOADS_DB, publicKeys);
-  await env.STATS.put(TRENDING_KEY, JSON.stringify(result));
+  await siteStore(env).put(TRENDING_KEY, JSON.stringify(result));
   // "Often downloaded with" on mod pages, from shared packs.
-  await env.STATS.put(RELATED_KEY, JSON.stringify(await relatedMods(env.DOWNLOADS_DB, publicKeys)));
+  await siteStore(env).put(RELATED_KEY, JSON.stringify(await relatedMods(env.DOWNLOADS_DB, publicKeys)));
   return result;
 }
 const RELATED_KEY = "related";
 async function handleRelated(request: Request, env: SiteEnv, url: URL): Promise<Response> {
   if (request.method !== "GET" && request.method !== "HEAD") return new Response("Method not allowed", { status: 405, headers: { allow: "GET, HEAD" } });
   const key = url.searchParams.get("mod") ?? "";
-  const related = publicKeys.has(key) ? ((await env.STATS.get<Record<string, string[]>>(RELATED_KEY, "json")) ?? {}) : {};
+  const related = publicKeys.has(key) ? ((await siteStore(env).get<Record<string, string[]>>(RELATED_KEY, "json")) ?? {}) : {};
   return new Response(JSON.stringify({ mods: related[key] ?? [] }), {
     headers: { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=900" },
   });
@@ -312,7 +314,7 @@ async function handleRelated(request: Request, env: SiteEnv, url: URL): Promise<
 // Site banner from /admin, shown on every page.
 async function handleBanner(request: Request, env: SiteEnv): Promise<Response> {
   if (request.method !== "GET" && request.method !== "HEAD") return new Response("Method not allowed", { status: 405, headers: { allow: "GET, HEAD" } });
-  const banner = liveBanner(await env.STATS.get(BANNER_KEY, "json"));
+  const banner = liveBanner(await siteStore(env).get(BANNER_KEY, "json"));
   return new Response(JSON.stringify({ banner }), {
     headers: { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=60" },
   });
@@ -320,7 +322,7 @@ async function handleBanner(request: Request, env: SiteEnv): Promise<Response> {
 
 // Weekly summary for Azrael in Discord (Monday 00:00 UTC, or "Send one now" in /admin).
 async function sendWeeklySummary(env: SiteEnv, db: D1Database): Promise<"sent" | "no-webhook" | "failed"> {
-  const webhook = await env.STATS.get(SUMMARY_WEBHOOK_KEY);
+  const webhook = await siteStore(env).get(SUMMARY_WEBHOOK_KEY);
   if (!webhook) return "no-webhook";
   const [week, watch] = await Promise.all([weekGains(db, publicKeys), gameWatch(env)]);
   const votes = await patchVoteTotals(db, watch.games as Record<string, { patch: { build: string } | null }>).catch(() => ({}) as Record<string, { works: number; broke: number }>);
@@ -331,7 +333,7 @@ async function sendWeeklySummary(env: SiteEnv, db: D1Database): Promise<"sent" |
   const unchecked = Object.values(watch.mods as Record<string, string>).filter((state) => state === "unchecked").length;
   const facts = await summaryFacts(db, { week, unchecked, broke });
   const result = await deliver(env, "webhook", webhook, summaryMessage(facts, (key) => describeMod(key)?.name ?? key));
-  await env.STATS.put("summary:last", JSON.stringify({ at: new Date().toISOString(), result }));
+  await siteStore(env).put("summary:last", JSON.stringify({ at: new Date().toISOString(), result }));
   return result === "sent" ? "sent" : "failed";
 }
 
@@ -347,11 +349,11 @@ async function exportTables(env: SiteEnv, db: D1Database) {
       tables[table] = [];
     }
   }
-  return { exportedAt: new Date().toISOString(), site: "azraelsmods.com", banner: await env.STATS.get(BANNER_KEY, "json"), tables };
+  return { exportedAt: new Date().toISOString(), site: "azraelsmods.com", banner: await siteStore(env).get(BANNER_KEY, "json"), tables };
 }
 async function handleTrending(request: Request, env: SiteEnv): Promise<Response> {
   if (request.method !== "GET" && request.method !== "HEAD") return new Response("Method not allowed", { status: 405, headers: { allow: "GET, HEAD" } });
-  const stored = (await env.STATS.get(TRENDING_KEY, "json")) ?? (await refreshTrending(env).catch(() => null)) ?? { updatedAt: null, popular: [], rising: [] };
+  const stored = (await siteStore(env).get(TRENDING_KEY, "json")) ?? (await refreshTrending(env).catch(() => null)) ?? { updatedAt: null, popular: [], rising: [] };
   return new Response(request.method === "HEAD" ? null : JSON.stringify(stored), {
     headers: { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=900" },
   });
@@ -371,7 +373,7 @@ async function runBuildCheck(env: SiteEnv, db: D1Database, log?: (message: strin
     warnings.push(message);
     log?.(message);
   });
-  await env.STATS.put("watch:last", JSON.stringify({ at: new Date().toISOString(), warnings, changed: changed.length }));
+  await siteStore(env).put("watch:last", JSON.stringify({ at: new Date().toISOString(), warnings, changed: changed.length }));
   return { changed, warnings };
 }
 
@@ -684,9 +686,9 @@ const privateAdminRoutes: Record<string, AdminRoute> = {
       db ? listRequests(db).catch(() => []) : [],
       db ? listNotes(db).catch(() => []) : [],
       gameWatch(env).catch(() => ({ games: {}, mods: {} as Record<string, string> })),
-      env.STATS.get("watch:last", "json"),
-      env.STATS.get("follow:last", "json"),
-      env.STATS.get<{ updatedAt?: string }>(TRENDING_KEY, "json"),
+      siteStore(env).get("watch:last", "json"),
+      siteStore(env).get("follow:last", "json"),
+      siteStore(env).get<{ updatedAt?: string }>(TRENDING_KEY, "json"),
     ]);
     const unchecked: Record<string, number> = {};
     for (const [key, state] of Object.entries(watch.mods as Record<string, string>)) {
@@ -712,7 +714,7 @@ const privateAdminRoutes: Record<string, AdminRoute> = {
         unchecked,
         broke,
       },
-      jobs: { watch: watchLast, follow: followLast, trending: trendingNow?.updatedAt ?? null, summary: await env.STATS.get("summary:last", "json") },
+      jobs: { watch: watchLast, follow: followLast, trending: trendingNow?.updatedAt ?? null, summary: await siteStore(env).get("summary:last", "json"), limit: await siteStore(env).get("limit:last", "json").catch(() => null) },
     });
   },
   "GET /api/admin/donors": async (_request, env, _url, db) =>
@@ -810,33 +812,33 @@ const privateAdminRoutes: Record<string, AdminRoute> = {
       ? adminJson(200, { saved: true })
       : adminJson(404, { error: "That review no longer exists." });
   },
-  "GET /api/admin/banner": async (_request, env) => adminJson(200, { banner: await env.STATS.get(BANNER_KEY, "json") }),
+  "GET /api/admin/banner": async (_request, env) => adminJson(200, { banner: await siteStore(env).get(BANNER_KEY, "json") }),
   "POST /api/admin/banner": async (request, env) => {
     const body = await readJson<Record<string, unknown>>(request);
     if (body?.clear) {
-      await env.STATS.delete(BANNER_KEY);
+      await siteStore(env).delete(BANNER_KEY);
       return adminJson(200, { banner: null });
     }
     const cleaned = cleanBanner(body);
     if ("error" in cleaned) return adminJson(400, { error: cleaned.error });
-    await env.STATS.put(BANNER_KEY, JSON.stringify(cleaned.banner));
+    await siteStore(env).put(BANNER_KEY, JSON.stringify(cleaned.banner));
     return adminJson(200, { banner: cleaned.banner });
   },
   "GET /api/admin/summary": async (_request, env) => {
-    const webhook = await env.STATS.get(SUMMARY_WEBHOOK_KEY);
+    const webhook = await siteStore(env).get(SUMMARY_WEBHOOK_KEY);
     const id = webhook?.match(/webhooks\/(\d+)\//)?.[1] ?? "";
-    return adminJson(200, { webhook: webhook ? `Webhook …${id.slice(-6)}` : null, last: await env.STATS.get("summary:last", "json") });
+    return adminJson(200, { webhook: webhook ? `Webhook …${id.slice(-6)}` : null, last: await siteStore(env).get("summary:last", "json") });
   },
   "POST /api/admin/summary": async (request, env, _url, db) => {
     const body = await readJson<{ webhook?: string; remove?: boolean; send?: boolean }>(request);
     if (body?.remove) {
-      await env.STATS.delete(SUMMARY_WEBHOOK_KEY);
+      await siteStore(env).delete(SUMMARY_WEBHOOK_KEY);
       return adminJson(200, { saved: true });
     }
     if (body?.webhook !== undefined) {
       const webhook = cleanWebhook(body.webhook);
       if (!webhook) return adminJson(400, { error: "That isn't a Discord webhook link. It starts with https://discord.com/api/webhooks/" });
-      await env.STATS.put(SUMMARY_WEBHOOK_KEY, webhook);
+      await siteStore(env).put(SUMMARY_WEBHOOK_KEY, webhook);
     }
     if (body?.send) {
       if (!db) return needsDb();
@@ -961,8 +963,39 @@ async function handleAdmin(request: Request, env: SiteEnv, url: URL): Promise<Re
   return removed ? adminJson(200, { removed: true }) : adminJson(404, { error: "That passkey no longer exists." });
 }
 
+// When Cloudflare's daily free allowance for KV or D1 runs out, the bindings throw. Remember
+// when that happened (shown under Health on /admin), at most every 10 minutes per instance.
+let limitNotedAt = 0;
+function noteDailyLimit(env: SiteEnv, error: unknown, where: string): boolean {
+  if (!isDailyLimitError(error)) return false;
+  console.error(JSON.stringify({ event: "daily-limit", where, error: String(error) }));
+  const now = Date.now();
+  if (now - limitNotedAt > 10 * 60_000) {
+    limitNotedAt = now;
+    siteStore(env)
+      .put("limit:last", JSON.stringify({ at: new Date(now).toISOString(), where, error: String(error).slice(0, 300) }))
+      .catch(() => undefined);
+  }
+  return true;
+}
+
 export default {
   async fetch(request, env, ctx): Promise<Response> {
+    try {
+      return await route(request, env, ctx);
+    } catch (error) {
+      // Over the daily free limit: a clear 429 that says when it resets, not a bare error.
+      if (noteDailyLimit(env, error, new URL(request.url).pathname)) return limitResponse(request);
+      throw error;
+    }
+  },
+  async scheduled(controller, env, ctx): Promise<void> {
+    await runScheduled(controller, env, ctx);
+  },
+} satisfies ExportedHandler<SiteEnv>;
+
+async function route(request: Request, env: SiteEnv, ctx: ExecutionContext): Promise<Response> {
+  {
     const url = new URL(request.url);
     if (url.pathname === "/api/report") {
       return handleReport(request, env, catalog);
@@ -1037,13 +1070,16 @@ export default {
       return handleAdmin(request, env, url);
     }
     return env.ASSETS.fetch(request);
-  },
-  async scheduled(controller, env, ctx): Promise<void> {
+  }
+}
+
+async function runScheduled(controller: ScheduledController, env: SiteEnv, ctx: ExecutionContext): Promise<void> {
+  {
     ctx.waitUntil(
       refreshStats(env, "scheduled")
         .then(() => refreshTrending(env))
         .then(() => undefined)
-        .catch((error) => console.error(JSON.stringify({ event: "stats", result: "refresh-error", error: String(error) }))),
+        .catch((error) => noteDailyLimit(env, error, "cron") || console.error(JSON.stringify({ event: "stats", result: "refresh-error", error: String(error) }))),
     );
     // Game update watch: a new Steam build of a game is a patch to check the mods against.
     if (env.DOWNLOADS_DB) {
@@ -1053,17 +1089,17 @@ export default {
           .then(({ changed }) => {
             if (changed.length) console.log(JSON.stringify({ event: "watch", result: "new-build", games: changed.map((entry) => entry.game) }));
           })
-          .catch((error) => console.error(JSON.stringify({ event: "watch", result: "error", error: String(error) }))),
+          .catch((error) => noteDailyLimit(env, error, "cron") || console.error(JSON.stringify({ event: "watch", result: "error", error: String(error) }))),
       );
       // Mondays at the midnight UTC run: weekly digests to followers who picked them, and
       // Azrael's weekly summary.
       const at = new Date(controller.scheduledTime);
       if (at.getUTCDay() === 1 && at.getUTCHours() === 0) {
         ctx.waitUntil(
-          sendDigests(env, describeMod).catch((error) => console.error(JSON.stringify({ event: "follow", result: "digest-error", error: String(error) }))),
+          sendDigests(env, describeMod).catch((error) => noteDailyLimit(env, error, "cron") || console.error(JSON.stringify({ event: "follow", result: "digest-error", error: String(error) }))),
         );
         ctx.waitUntil(
-          sendWeeklySummary(env, db).catch((error) => console.error(JSON.stringify({ event: "summary", result: "error", error: String(error) }))),
+          sendWeeklySummary(env, db).catch((error) => noteDailyLimit(env, error, "cron") || console.error(JSON.stringify({ event: "summary", result: "error", error: String(error) }))),
         );
       }
       // Once a day, at the midnight UTC run: shared packs nobody downloaded for six months are deleted.
@@ -1072,7 +1108,7 @@ export default {
           .then((removed) => {
             if (removed) console.log(JSON.stringify({ event: "packs", result: "pruned", removed }));
           })
-          .catch((error) => console.error(JSON.stringify({ event: "packs", result: "prune-error", error: String(error) }))),
+          .catch((error) => noteDailyLimit(env, error, "cron") || console.error(JSON.stringify({ event: "packs", result: "prune-error", error: String(error) }))),
       );
     }
     // Follow pings for every mod whose live version went up since the last hour.
@@ -1080,17 +1116,17 @@ export default {
       currentDownloads()
         .then((latest) => notifyFollowers(env, latest, describeMod, compareVersions))
         .then(async ({ sent }) => {
-          const before = await env.STATS.get<{ lastSentAt?: string; lastSent?: number }>("follow:last", "json");
+          const before = await siteStore(env).get<{ lastSentAt?: string; lastSent?: number }>("follow:last", "json");
           const now = new Date().toISOString();
-          await env.STATS.put("follow:last", JSON.stringify({ at: now, lastSentAt: sent ? now : (before?.lastSentAt ?? null), lastSent: sent || (before?.lastSent ?? 0) }));
+          await siteStore(env).put("follow:last", JSON.stringify({ at: now, lastSentAt: sent ? now : (before?.lastSentAt ?? null), lastSent: sent || (before?.lastSent ?? 0) }));
         })
-        .catch((error) => console.error(JSON.stringify({ event: "follow", result: "error", error: String(error) }))),
+        .catch((error) => noteDailyLimit(env, error, "cron") || console.error(JSON.stringify({ event: "follow", result: "error", error: String(error) }))),
     );
     // Re-embeds the Ask the mods text after a deploy changed it (nothing to do otherwise).
     ctx.waitUntil(
       ensureAskIndex(env, "https://azraelsmods.com").catch((error) =>
-        console.error(JSON.stringify({ event: "ask", result: "index-error", error: String(error) })),
+        noteDailyLimit(env, error, "cron") || console.error(JSON.stringify({ event: "ask", result: "index-error", error: String(error) })),
       ),
     );
-  },
-} satisfies ExportedHandler<SiteEnv>;
+  }
+}

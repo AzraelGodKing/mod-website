@@ -88,7 +88,7 @@ test("ingest stores a snapshot and GET /api/poi returns it with receivedAt and s
   assert.equal(data.receivedAt, now.toISOString());
   assert.equal(data.stale, false);
   assert.equal(data.pois.length, fixture.pois.length);
-  const later = await (await get(e, "/api/poi", { now: new Date(now.getTime() + 31 * 60_000) })).json();
+  const later = await (await get(e, "/api/poi", { now: new Date(now.getTime() + 46 * 60_000) })).json();
   assert.equal(later.stale, true);
 });
 
@@ -407,7 +407,7 @@ test("with a view token the map images need the login too", async () => {
   assert.equal((await get(e, "/api/poi/map/status", { headers: { authorization: "Bearer ingest-secret" } })).status, 200);
 });
 
-test("players coming and going or a new game day do not cost a KV write until the copy is 20 minutes old", async () => {
+test("players coming and going or a new game day do not cost a KV write until the copy is 25 minutes old", async () => {
   const e = env();
   const start = tick();
   assert.equal((await ingest(e, fixture, { now: start })).status, 200);
@@ -421,20 +421,22 @@ test("players coming and going or a new game day do not cost a KV write until th
   const quiet = await (await ingest(e, moved, { now: later(10) })).json();
   assert.equal(quiet.unchanged, true);
   assert.equal(e.POI.writes, writes);
+  assert.equal((await (await ingest(e, moved, { now: later(20) })).json()).unchanged, true);
+  assert.equal(e.POI.writes, writes);
 
-  // At 20 minutes the heartbeat is saved, players and day included, with no events.
-  const saved = await (await ingest(e, moved, { now: later(20) })).json();
+  // At the third heartbeat (30 minutes) it is saved, players and day included, with no events.
+  const saved = await (await ingest(e, moved, { now: later(30) })).json();
   assert.equal(saved.unchanged, undefined);
   assert.equal(e.POI.writes, writes + 1);
-  const data = await (await get(e, "/api/poi", { now: later(21) })).json();
+  const data = await (await get(e, "/api/poi", { now: later(31) })).json();
   assert.equal(data.server.day, fixture.server.day + 1);
   assert.equal(data.stale, false);
-  assert.deepEqual((await (await get(e, "/api/poi/events", { now: later(21) })).json()).events, []);
+  assert.deepEqual((await (await get(e, "/api/poi/events", { now: later(31) })).json()).events, []);
 
   // A real ownership change is saved straight away.
   const claimed = structuredClone(moved);
   Object.assign(claimed.pois.find((poi) => poi.name === "bank_01"), { status: "claimed", owner: { id: "p_ab12cd", name: "PlayerOne" }, claims: 1 });
-  assert.equal((await (await ingest(e, claimed, { now: later(22) })).json()).unchanged, undefined);
+  assert.equal((await (await ingest(e, claimed, { now: later(32) })).json()).unchanged, undefined);
   assert.equal(e.POI.writes, writes + 2);
 });
 

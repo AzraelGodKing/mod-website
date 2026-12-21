@@ -2363,6 +2363,15 @@ const links = [
               : "Follow pings haven't run yet (hourly)",
           );
           setCheck("trending", jobs.trending ? true : null, jobs.trending ? `Trending rows updated ${ago(jobs.trending)}` : "Trending rows not worked out yet");
+          // Cloudflare's daily free allowance (KV or D1) ran out: features pause until 00:00 UTC.
+          const limitHit = jobs.limit?.at && Date.now() - new Date(jobs.limit.at).getTime() < 24 * 3600_000;
+          setCheck(
+            "limit",
+            limitHit ? false : true,
+            limitHit
+              ? `Hit Cloudflare's daily free limit ${ago(jobs.limit.at)} (${jobs.limit.where}); visitors saw a "paused until 00:00 UTC" notice`
+              : "No daily KV/D1 limit hits in the last 24 hours",
+          );
           if (jobs.summary) setCheck("summary", jobs.summary.result === "sent", `Weekly summary ${jobs.summary.result === "sent" ? "sent" : "failed"} ${ago(jobs.summary.at)}`);
           renderTodo(data.todo ?? {});
           loadSiteTools();
