@@ -222,11 +222,31 @@ const currentFor = (link: { href: string; game?: string }) =>
       (() => {
         const box = document.getElementById("site-banner");
         if (!box) return;
+        // When the site runs out of Cloudflare's free daily allowance, its API answers 429
+        // with x-daily-limit. Say so once, with the reset time in the visitor's own clock,
+        // instead of leaving buttons that quietly do nothing.
+        const plainFetch = window.fetch.bind(window);
+        let limitShown = false;
+        window.fetch = async (...args) => {
+          const res = await plainFetch(...args);
+          if (res.status === 429 && res.headers.get("x-daily-limit") && !limitShown) {
+            limitShown = true;
+            const reset = new Date();
+            reset.setUTCHours(24, 0, 0, 0);
+            const at = reset.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+            const text = document.createElement("span");
+            text.textContent = `The site has used its free daily allowance, so counts, follows, reviews and packs are paused until ${at} your time. Downloads still work.`;
+            box.className = "site-banner is-warn";
+            box.replaceChildren(text);
+            box.hidden = false;
+          }
+          return res;
+        };
         fetch("/api/banner")
           .then((res) => (res.ok ? res.json() : null))
           .then((data) => {
             const banner = data?.banner;
-            if (!banner) return;
+            if (!banner || limitShown) return;
             try {
               if (localStorage.getItem("banner:closed") === banner.id) return;
             } catch {}

@@ -8,7 +8,10 @@
     "binding": "ASSETS",
     "run_worker_first": ["/api/*", "/status.json"]
   },
-  // The latest check and a day of history. Wrangler creates the namespace on the first deploy.
+  // The latest check and a day of history live in D1 (a write every 5 minutes would use over a
+  // quarter of the account's free KV writes). Wrangler creates the database on the first deploy
+  // without an id. The KV namespace stays bound only so the first run can copy the old history.
+  "d1_databases": [{ "binding": "STATUS_DB", "database_name": "azraels-status" }],
   "kv_namespaces": [{ "binding": "STATUS" }],
   // Secret, optional: STATUS_WEBHOOK_URL (Discord webhook for down/up alerts).
   "triggers": {
