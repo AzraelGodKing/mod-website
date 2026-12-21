@@ -1,0 +1,29 @@
+---
+import Base from "../../layouts/Base.astro";
+import InstallGuide from "../../components/InstallGuide.astro";
+import { games, type Game } from "../../data/games";
+
+// A plain how-to for first-time players, one per game. Linked from each catalog,
+// every mod page's "First time?" link and the note after a Download click.
+export function getStaticPaths() {
+  return games.map((game) => ({ params: { slug: game.slug }, props: { game } }));
+}
+
+interface Props {
+  game: Game;
+}
+
+const { game } = Astro.props;
+---
+
+<Base title={`How to install ${game.name} mods`} description={`Step by step: where ${game.name} mod zips go and how to turn them on.`} game={game.slug}>
+  <div class:list={[game.slug === "rimworld" ? "rw-hub rw-mod" : game.slug === "sun-haven" ? "sh-hub sh-mod" : "zd-hub zd-mod", "guide-page"]}>
+    <div class="rw-wrap install-page">
+      <p class="rw-kicker"><a href={`/${game.slug}`}>← All {game.name} mods</a></p>
+      <InstallGuide game={game.slug} heading="h1" id="install" title={`How to install ${game.name} mods`} />
+      <p class="rw-intro">
+        Still stuck? Open any mod's page and use <strong>Ask about this mod</strong> or <strong>Report a problem</strong>.
+      </p>
+    </div>
+  </div>
+</Base>

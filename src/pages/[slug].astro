@@ -108,6 +108,9 @@ const description = `${gameMods.length} free ${game.name} mods${blurb}. Direct d
               </p>
             </>
           )}
+          <p class="zd-hero-link">
+            New to mods? <a href={`/${game.slug}/install/`}>How to install {game.name} mods</a>, step by step.
+          </p>
           <StoreCounts game={game.slug} variant="hero" />
         </header>
         <div class="zd-hazard" aria-hidden="true"></div>

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Ease of access: every mod page has a short **How to install** section for its game (where the zip goes, with a Copy button for the folder, and a "Not working?" list), linked from a "First time installing mods?" line under the buttons. Each game also has `/<game>/install/`, linked from its catalog. After a Download click, a small note says which folder to unzip into, with Copy and "Don't show again".
+- Mod pages are calmer: a "Jump to" row at the top, and the download chart, "Often downloaded with", the patch vote and README badges are folded into **More about this mod** at the bottom.
+- **Aa** button in the header: text size (Normal, Large, Larger), less motion, more contrast and easier reading (wider spacing), saved on the device and applied before the page draws. The site also follows the system's reduce-motion setting everywhere.
+- Small "i" buttons explain SHA-256, Installs on, BepInEx, Harmony, EAC and RSS in one sentence.
+- Star mods on catalogs and mod pages (no account). Starred mods show in a **Your mods** row on the home page.
+- Mods updated since your last visit (30 quiet minutes ends a visit) get an "Updated" tag on the catalogs and the home page's Recently updated cards.
+
 - Boss Aura Calm (Fixes, Server only, needs PROJECT Z) and Butcher Knuckles and Mining Driver (Gameplay, Server only) are on the 7 Days to Die list with their own colours, preview image, list line and guide. Neither has a Linear label yet.
 - Storage Backpack guide and commands match 1.1.0: backpacks inside a POI are saved before it resets and handed back to whoever placed them, and the command list has `sbp lost` and `sbp items <id>`.
 - RimWorld: NanoHive Reforged (Base) and Wave Survival Reforged (Storyteller) have their own colours, category and list line instead of the default look and the first sentence of their description.

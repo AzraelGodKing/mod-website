@@ -2,6 +2,8 @@
 import "../styles/app.css";
 import CommandPalette from "../components/vue/CommandPalette.vue";
 import ThemeToggle from "../components/vue/ThemeToggle.vue";
+import ComfortMenu from "../components/vue/ComfortMenu.vue";
+import { installGuides } from "../data/install-guides";
 import outfit from "../assets/fonts/outfit-latin-wght-normal.woff2?url";
 import redHat from "../assets/fonts/red-hat-text-latin-wght-normal.woff2?url";
 import { games } from "../data/games";
@@ -47,6 +49,10 @@ const navLinks = [
   ...games.map((entry) => ({ href: `/${entry.slug}`, label: entry.name, game: entry.slug })),
   { href: "/requests", label: "Requests", game: undefined },
 ];
+// For the note that shows after a Download click: where that game's zips go.
+const installFolders = Object.fromEntries(
+  Object.values(installGuides).map((guide) => [guide.game, { folder: guide.folder, name: games.find((entry) => entry.slug === guide.game)?.name ?? guide.game }]),
+);
 const currentFor = (link: { href: string; game?: string }) =>
   link.game ? (link.game === game ? (here === link.href ? "page" : "true") : undefined) : here === link.href ? "page" : undefined;
 ---
@@ -57,7 +63,16 @@ const currentFor = (link: { href: string; game?: string }) =>
     {!admin && <script is:inline>
       // Before first paint, so a light-mode visitor never sees a dark flash.
       try {
-        if (localStorage.getItem("theme") === "light") document.documentElement.dataset.theme = "light";
+        const root = document.documentElement;
+        if (localStorage.getItem("theme") === "light") root.dataset.theme = "light";
+        // Reading comfort (ComfortMenu.vue): text size, motion, contrast, spacing.
+        const comfort = JSON.parse(localStorage.getItem("comfort") || "null");
+        if (comfort) {
+          if (comfort.text === "large" || comfort.text === "larger") root.dataset.text = comfort.text;
+          if (comfort.motion) root.dataset.motion = "less";
+          if (comfort.contrast) root.dataset.contrast = "more";
+          if (comfort.spacing) root.dataset.spacing = "wide";
+        }
       } catch {}
     </script>}
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
@@ -127,6 +142,7 @@ const currentFor = (link: { href: string; game?: string }) =>
         <div class="ml-auto flex items-center gap-2">
           {!admin && <CommandPalette client:load game={game} />}
           {/* The admin dashboard has one (dark) look. */}
+          {!admin && <ComfortMenu client:idle />}
           {!admin && <ThemeToggle client:idle />}
           {
             !admin && (
@@ -306,6 +322,163 @@ const currentFor = (link: { href: string; game?: string }) =>
           .catch(() => {});
       })();
     </script>
+    {!admin && <script type="application/json" id="install-folders" set:html={JSON.stringify(installFolders).replace(/</g, "\\u003c")} />}
+    {!admin && <div class="dl-note tw" id="dl-note" role="status" hidden></div>}
+    {!admin && <script is:inline>
+      // Plain-language tips (Tip.astro): one open at a time; Escape or a click elsewhere closes it.
+      (() => {
+        const closeAll = (except) => {
+          for (const btn of document.querySelectorAll("[data-tip][aria-expanded='true']")) {
+            if (btn === except) continue;
+            btn.setAttribute("aria-expanded", "false");
+            document.getElementById(btn.getAttribute("aria-controls"))?.setAttribute("hidden", "");
+          }
+        };
+        document.addEventListener("click", (event) => {
+          const btn = event.target.closest?.("[data-tip]");
+          if (!btn) return closeAll();
+          event.preventDefault();
+          const open = btn.getAttribute("aria-expanded") !== "true";
+          closeAll(btn);
+          btn.setAttribute("aria-expanded", String(open));
+          document.getElementById(btn.getAttribute("aria-controls"))?.toggleAttribute("hidden", !open);
+        });
+        document.addEventListener("keydown", (event) => {
+          if (event.key !== "Escape") return;
+          const open = document.querySelector("[data-tip][aria-expanded='true']");
+          if (!open) return;
+          closeAll();
+          open.focus();
+        });
+      })();
+
+      // After a Download click: where to unzip it, with a Copy button. "Don't show again" turns it off.
+      (() => {
+        const note = document.getElementById("dl-note");
+        let folders = {};
+        try {
+          folders = JSON.parse(document.getElementById("install-folders")?.textContent || "{}");
+        } catch {}
+        if (!note) return;
+        const off = () => {
+          try {
+            return localStorage.getItem("dlnote:off") === "1";
+          } catch {
+            return false;
+          }
+        };
+        const el = (tag, props = {}, ...kids) => {
+          const node = Object.assign(document.createElement(tag), props);
+          node.append(...kids);
+          return node;
+        };
+        document.addEventListener("click", (event) => {
+          const link = event.target.closest?.('a[href^="/download/"]');
+          if (!link || off()) return;
+          const game = link.getAttribute("href").split("/")[2];
+          const info = folders[game];
+          if (!info) return;
+          const copy = el("button", { type: "button", className: "install-copy", textContent: "Copy" });
+          copy.addEventListener("click", async () => {
+            try {
+              await navigator.clipboard.writeText(info.folder);
+              copy.textContent = "Copied";
+            } catch {
+              copy.textContent = "Select and copy";
+            }
+            setTimeout(() => (copy.textContent = "Copy"), 2000);
+          });
+          const close = el("button", { type: "button", className: "dl-note-close", textContent: "×" });
+          close.setAttribute("aria-label", "Close this note");
+          close.addEventListener("click", () => (note.hidden = true));
+          const never = el("button", { type: "button", textContent: "Don't show again" });
+          never.addEventListener("click", () => {
+            try {
+              localStorage.setItem("dlnote:off", "1");
+            } catch {}
+            note.hidden = true;
+          });
+          note.dataset.game = game;
+          note.replaceChildren(
+            el("p", { className: "dl-note-head" }, el("span", { textContent: "Your download is starting." }), close),
+            el("p", { textContent: `Unzip it into your ${info.name} folder:` }),
+            el("p", { className: "install-path" }, el("code", { textContent: info.folder }), copy),
+            el(
+              "p",
+              { className: "flex flex-wrap items-center justify-between gap-2" },
+              el("a", { href: `/${game}/install/`, textContent: "Step-by-step install help →" }),
+              never,
+            ),
+          );
+          note.hidden = false;
+        });
+        document.addEventListener("keydown", (event) => {
+          if (event.key === "Escape" && !note.hidden) note.hidden = true;
+        });
+      })();
+
+      // Starred mods (no account): kept in localStorage "favs" as game/slug keys.
+      (() => {
+        const read = () => {
+          try {
+            const list = JSON.parse(localStorage.getItem("favs") || "[]");
+            return Array.isArray(list) ? list : [];
+          } catch {
+            return [];
+          }
+        };
+        const paint = () => {
+          const favs = new Set(read());
+          for (const btn of document.querySelectorAll("[data-fav]")) {
+            const on = favs.has(btn.dataset.fav);
+            btn.setAttribute("aria-pressed", String(on));
+            const label = btn.querySelector("[data-fav-label]");
+            if (label) label.textContent = on ? "Starred" : "Star";
+          }
+        };
+        document.addEventListener("click", (event) => {
+          const btn = event.target.closest?.("[data-fav]");
+          if (!btn) return;
+          const favs = read().filter((key) => key !== btn.dataset.fav);
+          if (btn.getAttribute("aria-pressed") !== "true") favs.unshift(btn.dataset.fav);
+          try {
+            localStorage.setItem("favs", JSON.stringify(favs));
+          } catch {}
+          paint();
+          document.dispatchEvent(new CustomEvent("favs:changed", { detail: favs }));
+        });
+        paint();
+      })();
+
+      // "Updated since your last visit": a visit ends after 30 quiet minutes. First visits show nothing.
+      (() => {
+        let since = 0;
+        try {
+          const now = Date.now();
+          const last = Number(localStorage.getItem("visit:at")) || 0;
+          since = Number(localStorage.getItem("visit:prev")) || 0;
+          if (last && now - last > 30 * 60 * 1000) {
+            since = last;
+            localStorage.setItem("visit:prev", String(last));
+          }
+          localStorage.setItem("visit:at", String(now));
+        } catch {}
+        if (!since) return;
+        for (const spot of document.querySelectorAll("[data-new-at]")) {
+          const at = Date.parse(spot.dataset.newAt || "");
+          if (!(at > since) || spot.querySelector(".new-dot")) continue;
+          const dot = document.createElement("span");
+          dot.className = "new-dot";
+          dot.textContent = "Updated";
+          const more = document.createElement("span");
+          more.className = "sr-only";
+          more.textContent = " since your last visit";
+          dot.append(more);
+          dot.title = "Updated since your last visit";
+          spot.append(dot);
+        }
+      })();
+    </script>}
     {beaconToken && (
       <script
         is:inline

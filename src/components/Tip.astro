@@ -1,0 +1,21 @@
+---
+// A small "i" button that shows one plain sentence about a word. The click,
+// Escape and click-away handling lives once in Base.astro.
+import { glossary, type GlossaryTerm } from "../data/glossary";
+
+interface Props {
+  term: GlossaryTerm;
+}
+
+const { term } = Astro.props;
+const entry = glossary[term];
+const id = `tip-${term}-${Math.random().toString(36).slice(2, 8)}`;
+---
+
+<span class="tip">
+  <button type="button" class="tip-btn" aria-expanded="false" aria-controls={id} data-tip>
+    <span aria-hidden="true">i</span>
+    <span class="sr-only">What does {entry.label} mean?</span>
+  </button>
+  <span class="tip-text" id={id} role="note" hidden>{entry.text}</span>
+</span>
