@@ -3,6 +3,8 @@ import Base from "../../layouts/Base.astro";
 import ReportForm from "../../components/ReportForm.astro";
 import ConfigBuilder from "../../components/ConfigBuilder.astro";
 import Reviews from "../../components/Reviews.astro";
+import InstallGuide from "../../components/InstallGuide.astro";
+import Tip from "../../components/Tip.astro";
 import { games } from "../../data/games";
 import { hubInfo } from "../../data/hub-index";
 import { fileFacts, gameVersionLabel, isNotReady, mods, modsForGame, previewFor, r2Download, uploadedOn, versionDownload, type ModEntry } from "../../data/mods";
@@ -106,6 +108,14 @@ const structuredData = [
     ],
   },
 ];
+// "Jump to": only the sections this page has. The rest fold under "More about this mod".
+const jumpLinks = [
+  sections.length > 0 && ["#what", "What it does"],
+  commands && ["#commands", "Commands"],
+  ["#install", "How to install"],
+  changelog.length > 0 && ["#changelog", "What's new"],
+  !notReady && ["#more", "More"],
+].filter((entry): entry is [string, string] => Boolean(entry));
 const storeLinks = [
   ["Steam", mod.links.steam],
   ["Thunderstore", mod.links.thunderstore],
@@ -173,6 +183,9 @@ const storeLinks = [
                 {storeLinks.map(([label, href]) => (
                   <a href={href}>{label}</a>
                 ))}
+                <button type="button" class="rw-report fav-btn" data-fav={`${mod.game}/${mod.slug}`} aria-pressed="false" title="Star it to find it on the home page">
+                  <span class="fav-star" aria-hidden="true">★</span> Star<span class="sr-only"> {mod.name}</span>
+                </button>
                 <button type="button" class="rw-report rw-ask" data-ask-mod={`${mod.game}/${mod.slug}`} data-ask-name={mod.name}>
                   <span aria-hidden="true">✦</span> Ask about this mod
                 </button>
@@ -185,6 +198,9 @@ const storeLinks = [
                   Report a problem
                 </button>
               </p>
+              <p class="rw-first">
+                <a class="first-time" href="#install">First time installing mods? Here's how</a>
+              </p>
             </div>
             <aside class="rw-stats zd-details" aria-labelledby="mod-details" data-stat-scope="mod" data-stat-key={`${mod.game}/${mod.slug}`}>
               <h2 class="rw-stat-label" id="mod-details">Details</h2>
@@ -195,7 +211,7 @@ const storeLinks = [
                 </div>
                 {sevenInfo && (
                   <div>
-                    <dt>Installs on</dt>
+                    <dt>Installs on <Tip term="installsOn" /></dt>
                     <dd>
                       <span class:list={["zd-side", `is-${sevenInfo.installs}`]}>{installLabels[sevenInfo.installs]}</span>
                       <small>{installHints[sevenInfo.installs]}</small>
@@ -232,11 +248,6 @@ const storeLinks = [
                   <dt>Game patch</dt>
                   <dd>
                     <span class="zd-watch" data-watch-pill></span><small data-watch-note></small>
-                    <span class="zd-patch-vote" data-patch-vote hidden>
-                      <span data-patch-ask>Works for you on this patch?</span>
-                      <button type="button" data-vote="works" aria-pressed="false">👍 Works <span data-vote-count="works"></span></button>
-                      <button type="button" data-vote="broke" aria-pressed="false">👎 Broke <span data-vote-count="broke"></span></button>
-                    </span>
                   </dd>
                 </div>
                 {direct && (
@@ -251,7 +262,7 @@ const storeLinks = [
                         <details class="zd-verify" hidden={facts.sha256 ? undefined : true} data-fact="sha256">
                           <summary>Verify file</summary>
                           <span class="zd-hash">
-                            <span class="zd-dim">SHA-256</span>
+                            <span class="zd-dim">SHA-256 <Tip term="sha256" /></span>
                             <code data-latest={latestKey} data-latest-field="sha256" data-value={facts.sha256} title={facts.sha256}>
                               {facts.sha256 ? `${facts.sha256.slice(0, 16)}…` : ""}
                             </code>
@@ -263,17 +274,6 @@ const storeLinks = [
                   </div>
                 )}
               </dl>
-              <details class="zd-verify zd-badges">
-                <summary>README badges</summary>
-                <span class="zd-badge-preview">
-                  <img src={`${badgeBase}.svg`} alt="Downloads badge" height="20" loading="lazy" />
-                  <img src={`${badgeBase}/version.svg`} alt="Version badge" height="20" loading="lazy" />
-                </span>
-                <span class="zd-hash">
-                  <code data-value={badgeMarkdown} title={badgeMarkdown}>Markdown</code>
-                  <button type="button" class="zd-copy" data-copy-hash>Copy</button>
-                </span>
-              </details>
             </aside>
           </div>
         </header>
@@ -294,9 +294,15 @@ const storeLinks = [
               </figure>
             )
           }
+          <nav class="jump-row" aria-label="On this page">
+            <span>Jump to</span>
+            {jumpLinks.map(([href, label]) => (
+              <a href={href}>{label}</a>
+            ))}
+          </nav>
           {
             sections.length > 0 && (
-              <section class="rw-section" data-feature-tabs>
+              <section class="rw-section" id="what" data-feature-tabs>
                 <h2>What it does</h2>
                 {
                   sections.length > 1 && (
@@ -342,7 +348,7 @@ const storeLinks = [
           }
           {
             commands && (
-              <section class="rw-section zd-commands">
+              <section class="rw-section zd-commands" id="commands">
                 <h2>Commands</h2>
                 {commands.intro && <p class="rw-intro">{commands.intro}</p>}
                 {commands.groups.map((group) => (
@@ -378,15 +384,19 @@ const storeLinks = [
             )
           }
           {sevendays && mod.configs?.map((config) => <ConfigBuilder config={config} name={mod.name} />)}
+          <InstallGuide game={mod.game} needs={mod.requires} />
           {
             changelog.length > 0 && (
               <section class="rw-section zd-changelog" id="changelog" aria-labelledby="changelog-title">
                 <div class="zd-changelog-head">
                   <h2 id="changelog-title">What's new</h2>
                   {!notReady && (
-                    <a class="zd-follow" href={feedHref} title={`Get new ${mod.name} versions in your RSS reader`}>
-                      Follow updates (RSS)
-                    </a>
+                    <span>
+                      <a class="zd-follow" href={feedHref} title={`Get new ${mod.name} versions in your RSS reader`}>
+                        Follow updates (RSS)
+                      </a>
+                      <Tip term="rss" />
+                    </span>
                   )}
                 </div>
                 {changelog.length > 1 && (
@@ -458,25 +468,6 @@ const storeLinks = [
             )
           }
           {
-            !notReady && (
-              <section class="rw-section zd-trend" id="trend" data-trend={`${mod.game}/${mod.slug}`} aria-labelledby="trend-title" hidden>
-                <div class="zd-changelog-head">
-                  <h2 id="trend-title">Downloads, last 30 days</h2>
-                  <p class="zd-trend-total" data-trend-total></p>
-                </div>
-                <div class="zd-trend-plot" data-trend-plot></div>
-                <p class="zd-trend-note">Downloads from this site plus the daily gain on Thunderstore and Nexus, in UTC days.</p>
-              </section>
-            )
-          }
-          <Reviews modKey={`${mod.game}/${mod.slug}`} name={mod.name} />
-          <section class="rw-section zd-related" data-related={`${mod.game}/${mod.slug}`} aria-labelledby="related-title" hidden>
-            <h2 id="related-title">Often downloaded with</h2>
-            <p class="zd-trend-note">From the mod packs players share.</p>
-            <ul class="zd-related-list" data-related-list></ul>
-            <script type="application/json" data-related-mods set:html={siblings} />
-          </section>
-          {
             guide?.notes?.length ? (
               <section class="rw-section">
                 <h2>Good to know</h2>
@@ -529,6 +520,57 @@ const storeLinks = [
               </section>
             ) : null
           }
+          <Reviews modKey={`${mod.game}/${mod.slug}`} name={mod.name} />
+          <details class="mod-more" id="more">
+            <summary>
+              <strong>More about this mod</strong>
+              <span>{notReady ? "README badges" : "Download chart, often downloaded with, patch check, README badges"}</span>
+            </summary>
+            <div class="mod-more-body">
+              {
+                !notReady && (
+                  <section class="rw-section zd-patch-check" data-patch-section hidden aria-labelledby="patch-title">
+                    <h2 id="patch-title">Does it work on the current patch?</h2>
+                    <p class="patch-vote zd-patch-vote" data-patch-vote>
+                      <span data-patch-ask>Tell other players:</span>
+                      <button type="button" data-vote="works" aria-pressed="false">👍 Works <span data-vote-count="works"></span></button>
+                      <button type="button" data-vote="broke" aria-pressed="false">👎 Broke <span data-vote-count="broke"></span></button>
+                    </p>
+                  </section>
+                )
+              }
+          {
+            !notReady && (
+              <section class="rw-section zd-trend" id="trend" data-trend={`${mod.game}/${mod.slug}`} aria-labelledby="trend-title" hidden>
+                <div class="zd-changelog-head">
+                  <h2 id="trend-title">Downloads, last 30 days</h2>
+                  <p class="zd-trend-total" data-trend-total></p>
+                </div>
+                <div class="zd-trend-plot" data-trend-plot></div>
+                <p class="zd-trend-note">Downloads from this site plus the daily gain on Thunderstore and Nexus, in UTC days.</p>
+              </section>
+            )
+          }
+          <section class="rw-section zd-related" data-related={`${mod.game}/${mod.slug}`} aria-labelledby="related-title" hidden>
+            <h2 id="related-title">Often downloaded with</h2>
+            <p class="zd-trend-note">From the mod packs players share.</p>
+            <ul class="zd-related-list" data-related-list></ul>
+            <script type="application/json" data-related-mods set:html={siblings} />
+          </section>
+              <section class="rw-section zd-badges-section" aria-labelledby="badges-title">
+                <h2 id="badges-title">README badges</h2>
+                <p class="zd-trend-note">For modders: a download count and version badge to paste into a README.</p>
+                <span class="zd-badge-preview">
+                  <img src={`${badgeBase}.svg`} alt="Downloads badge" height="20" loading="lazy" />
+                  <img src={`${badgeBase}/version.svg`} alt="Version badge" height="20" loading="lazy" />
+                </span>
+                <span class="zd-hash">
+                  <code data-value={badgeMarkdown} title={badgeMarkdown}>Markdown</code>
+                  <button type="button" class="zd-copy" data-copy-hash>Copy</button>
+                </span>
+              </section>
+            </div>
+          </details>
           <ReportForm game={mod.game} mod={mod.slug} name={mod.name} gameName={game?.name ?? ""} />
         </div>
         <script is:inline>
@@ -605,7 +647,9 @@ const storeLinks = [
               })
               .catch(() => {});
             // Players' "works on this patch" votes.
-            const box = row.querySelector("[data-patch-vote]");
+            const box = document.querySelector("[data-patch-vote]");
+            const boxSection = document.querySelector("[data-patch-section]");
+            if (!box || !boxSection) return;
             const key = row.dataset.watch;
             const show = (data) => {
               if (!data?.patch) return;
@@ -614,8 +658,7 @@ const storeLinks = [
                 button.setAttribute("aria-pressed", String(data.mine === which));
                 box.querySelector(`[data-vote-count="${which}"]`).textContent = data[which] ? `(${data[which]})` : "";
               }
-              box.hidden = false;
-              row.hidden = false;
+              boxSection.hidden = false;
             };
             let mine = null;
             fetch(`/api/patch-votes?mod=${encodeURIComponent(key)}`)
@@ -639,7 +682,7 @@ const storeLinks = [
                   if (res.ok) {
                     mine = data.mine;
                     show(data);
-                    box.querySelector("[data-patch-ask]").textContent = mine ? "Thanks for telling us." : "Works for you on this patch?";
+                    box.querySelector("[data-patch-ask]").textContent = mine ? "Thanks for telling us." : "Tell other players:";
                   }
                 } catch {}
               });

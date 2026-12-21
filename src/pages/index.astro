@@ -137,6 +137,14 @@ const examples = [
       </div>
     </section>
 
+    <section id="your-mods" class="mx-auto max-w-[76rem] px-6 pt-14" aria-labelledby="your-mods-title" hidden>
+      <div class="flex flex-wrap items-end justify-between gap-4">
+        <h2 id="your-mods-title" class="font-display text-2xl font-bold tracking-tight text-ink"><span aria-hidden="true" class="text-[#f5c542]">★</span> Your mods</h2>
+        <p class="text-sm text-muted">The mods you starred, saved on this device. Tap a star again to remove one.</p>
+      </div>
+      <ul class="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3" data-your-mods></ul>
+    </section>
+
     <section id="games" class="mx-auto max-w-[76rem] scroll-mt-24 px-6 py-20" aria-labelledby="games-title">
       <div class="flex flex-wrap items-end justify-between gap-4">
         <div>
@@ -271,7 +279,7 @@ const examples = [
                       {entry.game} · v{entry.mod.version}
                       {entry.updated && <> · <time datetime={entry.updated.iso}>{entry.updated.label}</time></>}
                     </span>
-                    <strong class="mt-0.5 block font-display text-[1.05rem] font-semibold text-ink">{entry.mod.name}</strong>
+                    <strong class="mt-0.5 block font-display text-[1.05rem] font-semibold text-ink" data-new-at={entry.updated?.iso}>{entry.mod.name}</strong>
                     <span class="mt-1 line-clamp-2 block text-sm text-muted">{entry.note}</span>
                   </span>
                 </a>
@@ -353,6 +361,60 @@ const examples = [
       }
       section.hidden = shown === 0;
     })();
+    // "Your mods": the starred ones (Base.astro keeps the list in localStorage "favs").
+    const drawFavs = (keys?: string[]) => {
+      const section = document.getElementById("your-mods");
+      const list = section?.querySelector("[data-your-mods]");
+      const info = JSON.parse(document.getElementById("trend-info")?.textContent || "{}");
+      if (!section || !list) return;
+      let favs = keys;
+      if (!favs) {
+        try {
+          favs = JSON.parse(localStorage.getItem("favs") || "[]");
+        } catch {
+          favs = [];
+        }
+      }
+      const known = (Array.isArray(favs) ? favs : []).filter((key) => info[key]);
+      section.hidden = known.length === 0;
+      list.replaceChildren(
+        ...known.map((key) => {
+          const mod = info[key];
+          const li = document.createElement("li");
+          li.dataset.game = mod.gs;
+          li.className = "flex items-center gap-3 rounded-xl border border-line bg-panel p-2.5 pr-2";
+          const a = document.createElement("a");
+          a.href = mod.u;
+          a.className = "flex min-w-0 flex-1 items-center gap-3 no-underline";
+          const pic = mod.t ? document.createElement("img") : document.createElement("span");
+          if (mod.t) Object.assign(pic, { src: mod.t, alt: "", width: 64, height: 40, loading: "lazy", decoding: "async" });
+          else pic.textContent = mod.n.charAt(0);
+          pic.className = mod.t ? "h-10 w-16 shrink-0 rounded-md object-cover" : "grid h-10 w-16 shrink-0 place-items-center rounded-md bg-panel-2 font-display font-bold text-muted";
+          const text = document.createElement("span");
+          text.className = "min-w-0";
+          const name = document.createElement("strong");
+          name.className = "block truncate font-display text-[0.98rem] font-semibold text-ink";
+          name.textContent = mod.n;
+          const game = document.createElement("span");
+          game.className = "block text-xs font-semibold text-game-text";
+          game.textContent = mod.g;
+          text.append(name, game);
+          a.append(pic, text);
+          const star = document.createElement("button");
+          star.type = "button";
+          star.className = "zd-fav fav-btn";
+          star.dataset.fav = key;
+          star.setAttribute("aria-pressed", "true");
+          star.title = "Remove the star";
+          star.innerHTML = '<span class="fav-star" aria-hidden="true">★</span><span class="sr-only"></span>';
+          (star.lastChild as HTMLElement).textContent = `Star ${mod.n}`;
+          li.append(a, star);
+          return li;
+        }),
+      );
+    };
+    drawFavs();
+    document.addEventListener("favs:changed", (event) => drawFavs((event as CustomEvent).detail));
     // Live download totals: the game cards update themselves; the big number adds them up.
     document.addEventListener("stats:loaded", (event) => {
       const games = (event as CustomEvent).detail?.games ?? {};
