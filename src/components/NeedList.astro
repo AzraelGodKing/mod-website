@@ -1,0 +1,31 @@
+---
+// A comma list of what a mod needs, each one a link where we know where to get it.
+import type { NeedLink } from "../data/requirements";
+
+interface Props {
+  needs: NeedLink[];
+}
+
+const { needs } = Astro.props;
+---
+
+{
+  needs.map((need, index) => (
+    <>
+      {index > 0 && ", "}
+      {need.href ? (
+        need.external ? (
+          <a class="need-link" href={need.href} target="_blank" rel="noopener">
+            {need.name}
+            <span class="sr-only"> (opens in a new tab)</span>
+            <span aria-hidden="true">↗</span>
+          </a>
+        ) : (
+          <a class="need-link" href={need.href}>{need.name}</a>
+        )
+      ) : (
+        need.name
+      )}
+    </>
+  ))
+}

@@ -1,12 +1,14 @@
 ---
 // "How to install": the same short steps on every mod page and on /<game>/install/.
 import Tip from "./Tip.astro";
+import NeedList from "./NeedList.astro";
+import type { NeedLink } from "../data/requirements";
 import { installGuideFor } from "../data/install-guides";
 
 interface Props {
   game: string;
   // On a mod page: what this mod needs on top (e.g. Harmony), from mod.requires.
-  needs?: string[];
+  needs?: NeedLink[];
   // The heading level and id (the mod page's "Jump to" row links #install).
   heading?: "h1" | "h2";
   id?: string;
@@ -16,7 +18,7 @@ interface Props {
 const { game, needs = [], heading = "h2", id = "install", title = "How to install" } = Astro.props;
 const guide = installGuideFor(game);
 const Heading = heading;
-const terms = new Set(needs.map((name) => name.toLowerCase()));
+const terms = needs.map((need) => need.name.toLowerCase()).join(" ");
 ---
 
 {
@@ -25,9 +27,10 @@ const terms = new Set(needs.map((name) => name.toLowerCase()));
       <Heading id={`${id}-title`}>{title}</Heading>
       {needs.length > 0 && (
         <p class="rw-intro">
-          This mod also needs <strong>{needs.join(", ")}</strong>.
-          {terms.has("harmony") && <Tip term="harmony" />}
-          {terms.has("bepinex") && <Tip term="bepinex" />}
+          This mod also needs{" "}
+          <strong><NeedList needs={needs} /></strong>.
+          {terms.includes("harmony") && <Tip term="harmony" />}
+          {terms.includes("bepinex") && <Tip term="bepinex" />}
         </p>
       )}
       {guide.before.map((line) => (
