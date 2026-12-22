@@ -5,6 +5,8 @@ import ConfigBuilder from "../../components/ConfigBuilder.astro";
 import Reviews from "../../components/Reviews.astro";
 import InstallGuide from "../../components/InstallGuide.astro";
 import Tip from "../../components/Tip.astro";
+import NeedList from "../../components/NeedList.astro";
+import { addOnsFor, needLinks } from "../../data/requirements";
 import { games } from "../../data/games";
 import { hubInfo } from "../../data/hub-index";
 import { fileFacts, gameVersionLabel, isNotReady, mods, modsForGame, previewFor, r2Download, uploadedOn, versionDownload, type ModEntry } from "../../data/mods";
@@ -53,6 +55,17 @@ const siblings = JSON.stringify(
   ),
 ).replace(/</g, "\\u003c");
 const commands = sevendays ? commandsFor(mod.slug) : undefined;
+const needs = needLinks(mod);
+const addOns = addOnsFor(mod);
+// Long command lists get a filter box and fold by group, so install steps aren't screens away.
+const commandCount = commands ? commands.groups.reduce((sum, group) => sum + group.rows.length, 0) : 0;
+const bigCommands = commandCount > 15;
+// The copy button puts in the command up to its first blank to fill, e.g. "/thrall name ".
+const copyText = (cmd: string) => {
+  const words = cmd.split(" ");
+  const fixed = words.findIndex((word) => /^[<[]/.test(word) || word.includes("|") || /^[+\d]/.test(word));
+  return fixed === -1 ? cmd : `${words.slice(0, fixed).join(" ")} `;
+};
 const guide = mod.guide;
 // The "Works with" list links each mod this game has a page for.
 const nameKey = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -235,12 +248,31 @@ const storeLinks = [
                     <dd data-field={row.field}>{statText(countValues, row.field)}</dd>
                   </div>
                 ))}
-                {(worksOn || mod.requires?.length) && (
+                {worksOn && (
                   <div>
-                    <dt>{worksOn ? "Works on" : "Needs"}</dt>
+                    <dt>Works on</dt>
+                    <dd>{worksOn}</dd>
+                  </div>
+                )}
+                {needs.length > 0 && (
+                  <div>
+                    <dt>Needs</dt>
                     <dd>
-                      {worksOn ?? mod.requires?.join(", ")}
-                      {worksOn && mod.requires?.length ? <small>Needs {mod.requires.join(", ")}</small> : null}
+                      <NeedList needs={needs} />
+                    </dd>
+                  </div>
+                )}
+                {addOns.length > 0 && (
+                  <div>
+                    <dt>Add-ons</dt>
+                    <dd>
+                      {addOns.map((addOn, index) => (
+                        <>
+                          {index > 0 && ", "}
+                          <a class="need-link" href={`/${addOn.game}/${addOn.slug}/`}>{addOn.name}</a>
+                        </>
+                      ))}
+                      <small>Optional, works with this mod</small>
                     </dd>
                   </div>
                 )}
@@ -348,43 +380,75 @@ const storeLinks = [
           }
           {
             commands && (
-              <section class="rw-section zd-commands" id="commands">
+              <section class="rw-section zd-commands" id="commands" data-commands>
                 <h2>Commands</h2>
                 {commands.intro && <p class="rw-intro">{commands.intro}</p>}
-                {commands.groups.map((group) => (
-                  <div class="zd-command-group">
-                    <h3>
-                      {group.title}
-                      {group.aliases && <span class="rw-feature-tag">Also: {group.aliases}</span>}
-                    </h3>
-                    {group.note && <p class="rw-intro">{group.note}</p>}
-                    <dl>
-                      {group.rows.map((row) => (
-                        <div>
-                          <dt>
-                            <code>
-                              {row.cmd.split("|").map((part, index) => (
-                                <>
-                                  {index > 0 && <>|<wbr /></>}
-                                  {part}
-                                </>
-                              ))}
-                            </code>
-                          </dt>
-                          <dd>
-                            {row.does}
-                            {row.admin && <span class="rw-feature-tag">Admin</span>}
-                          </dd>
-                        </div>
-                      ))}
-                    </dl>
-                  </div>
-                ))}
+                {bigCommands && (
+                  <p class="zd-command-find">
+                    <label for="command-filter">Find a command</label>
+                    <input
+                      id="command-filter"
+                      type="search"
+                      placeholder={`Search ${commandCount} commands, e.g. heal`}
+                      autocomplete="off"
+                      data-command-filter
+                    />
+                    <span class="zd-command-count" data-command-count aria-live="polite"></span>
+                  </p>
+                )}
+                {commands.groups.map((group) => {
+                  const Wrap = bigCommands ? "details" : "div";
+                  const Title = bigCommands ? "summary" : "h3";
+                  return (
+                    <Wrap class="zd-command-group" data-command-group>
+                      <Title class={bigCommands ? "zd-command-summary" : undefined}>
+                        {group.title}
+                        {bigCommands && <span class="zd-command-n">{group.rows.length}</span>}
+                        {group.aliases && <span class="rw-feature-tag">Also: {group.aliases}</span>}
+                      </Title>
+                      {group.note && <p class="rw-intro">{group.note}</p>}
+                      <dl>
+                        {group.rows.map((row) => (
+                          <div data-command-row>
+                            <dt>
+                              <code>
+                                {row.cmd.split("|").map((part, index) => (
+                                  <>
+                                    {index > 0 && <>|<wbr /></>}
+                                    {part}
+                                  </>
+                                ))}
+                              </code>
+                              <button
+                                type="button"
+                                class="zd-command-copy"
+                                data-copy-command={copyText(row.cmd)}
+                                aria-label={`Copy ${copyText(row.cmd).trim()}`}
+                                title="Copy"
+                              >
+                                Copy
+                              </button>
+                            </dt>
+                            <dd>
+                              {row.does}
+                              {row.admin && <span class="rw-feature-tag">Admin</span>}
+                            </dd>
+                          </div>
+                        ))}
+                      </dl>
+                    </Wrap>
+                  );
+                })}
+                {bigCommands && (
+                  <p class="zd-command-none" data-command-none hidden>
+                    No commands match. Try one word, like <em>team</em> or <em>heal</em>.
+                  </p>
+                )}
               </section>
             )
           }
           {sevendays && mod.configs?.map((config) => <ConfigBuilder config={config} name={mod.name} />)}
-          <InstallGuide game={mod.game} needs={mod.requires} />
+          <InstallGuide game={mod.game} needs={needs} />
           {
             changelog.length > 0 && (
               <section class="rw-section zd-changelog" id="changelog" aria-labelledby="changelog-title">
@@ -819,6 +883,52 @@ const storeLinks = [
           }
         </script>
       </div>
+  <script>
+    // Commands: a copy button on each, and on long lists a filter that opens the groups it finds in.
+    for (const button of document.querySelectorAll<HTMLButtonElement>("[data-copy-command]")) {
+      button.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(button.dataset.copyCommand ?? "");
+          button.textContent = "Copied";
+        } catch {
+          button.textContent = "Select it";
+        }
+        setTimeout(() => (button.textContent = "Copy"), 1500);
+      });
+    }
+    const commandFilter = document.querySelector<HTMLInputElement>("[data-command-filter]");
+    if (commandFilter) {
+      const section = commandFilter.closest<HTMLElement>("[data-commands]")!;
+      const groups = [...section.querySelectorAll<HTMLDetailsElement>("details[data-command-group]")];
+      const wasOpen = groups.map((group) => group.open);
+      const none = section.querySelector<HTMLElement>("[data-command-none]")!;
+      const count = section.querySelector<HTMLElement>("[data-command-count]")!;
+      commandFilter.addEventListener("input", () => {
+        const words = commandFilter.value.toLowerCase().split(/\s+/).filter(Boolean);
+        let total = 0;
+        groups.forEach((group, index) => {
+          let shown = 0;
+          for (const row of group.querySelectorAll<HTMLElement>("[data-command-row]")) {
+            const text = `${row.querySelector("code")?.textContent} ${row.querySelector("dd")?.textContent}`.toLowerCase();
+            const match = words.every((word) => text.includes(word));
+            row.hidden = !match;
+            if (match) shown += 1;
+          }
+          total += shown;
+          group.hidden = words.length > 0 && shown === 0;
+          group.open = words.length ? shown > 0 : wasOpen[index];
+        });
+        none.hidden = !words.length || total > 0;
+        count.textContent = words.length ? `${total} found` : "";
+      });
+      // Remember what's open when the visitor folds groups by hand (not while filtering).
+      groups.forEach((group, index) =>
+        group.addEventListener("toggle", () => {
+          if (!commandFilter.value.trim()) wasOpen[index] = group.open;
+        }),
+      );
+    }
+  </script>
   <script>
     // Opens the quick search in "Ask the mods" mode, about this mod (CommandPalette.vue).
     for (const button of document.querySelectorAll<HTMLElement>("[data-ask-mod]")) {
