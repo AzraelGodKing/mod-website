@@ -2,7 +2,7 @@
 import Base from "../layouts/Base.astro";
 import { games } from "../data/games";
 import { hubInfo } from "../data/hub-index";
-import { mods as allMods, modsForGame, notesFor, previewFor, recentlyUpdated, uploadedOn } from "../data/mods";
+import { isFirstRelease, mods as allMods, modsForGame, notesFor, previewFor, recentlyUpdated, uploadedOn } from "../data/mods";
 import { indexInfo } from "../data/sevendays-index";
 import { plainText } from "../../scripts/release-notes.mjs";
 import { statsSnapshot } from "../data/stats-snapshot";
@@ -279,7 +279,7 @@ const examples = [
                       {entry.game} · v{entry.mod.version}
                       {entry.updated && <> · <time datetime={entry.updated.iso}>{entry.updated.label}</time></>}
                     </span>
-                    <strong class="mt-0.5 block font-display text-[1.05rem] font-semibold text-ink" data-new-at={entry.updated?.iso}>{entry.mod.name}</strong>
+                    <strong class="mt-0.5 block font-display text-[1.05rem] font-semibold text-ink" data-new-at={entry.updated?.iso} data-new-kind={isFirstRelease(entry.mod) ? "new" : undefined}>{entry.mod.name}</strong>
                     <span class="mt-1 line-clamp-2 block text-sm text-muted">{entry.note}</span>
                   </span>
                 </a>

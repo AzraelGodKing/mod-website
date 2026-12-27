@@ -192,6 +192,14 @@ export function recentlyUpdated(limit = 6, list: ModEntry[] = mods): ModEntry[] 
 }
 
 // The notes for the version the site is serving, if the changelog has them.
+// A mod on its first release: version 1.0.0 (or 0.1.0) with no older changelog entry or zip.
+// Its "since your last visit" tag says New instead of Updated.
+export function isFirstRelease(mod: ModEntry): boolean {
+  if (!/^(1(\.0)*|0\.1(\.0)*)$/.test(mod.version.trim())) return false;
+  if (mod.olderDownloads?.length) return false;
+  return !(mod.changelog ?? []).some((entry) => entry.version !== mod.version);
+}
+
 export function notesFor(mod: ModEntry): ModChange | undefined {
   return mod.changelog?.find((entry) => entry.version === mod.version);
 }

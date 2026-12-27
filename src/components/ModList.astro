@@ -4,6 +4,7 @@ import { installHints, installLabels } from "../data/sevendays-index";
 import { heroVars } from "../data/themes";
 import { formatStat, modDownloads } from "../data/stat-values.mjs";
 import { statsSnapshot } from "../data/stats-snapshot";
+import { isFirstRelease } from "../data/mods";
 
 
 interface Props {
@@ -113,7 +114,7 @@ const sortOptions = [
             ) : (
               <span class="zd-thumb-blank" aria-hidden="true">{mod.name.charAt(0)}</span>
             )}
-            <strong data-new-at={updated?.iso}><a class="zd-name-link" href={`/${game}/${mod.slug}`}>{mod.name}</a></strong>
+            <strong data-new-at={updated?.iso} data-new-kind={isFirstRelease(mod) ? "new" : undefined}><a class="zd-name-link" href={`/${game}/${mod.slug}`}>{mod.name}</a></strong>
             <span>{short}</span>
           </span>
           <span class="zd-cat" role="cell">{category}</span>
