@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- 7 Days to Die: Big Magic Box, Butcher Block and Azrael Tame Rabbits (all Gameplay, Server only) are on the list with their own colours, preview image, list line and guide. Big Magic Box and Butcher Block also have a command list and a settings.txt builder. None has a Linear label yet.
+- Drone Loot Filter is now "Server, client optional" (1.3.0 adds an optional client part: storage light, drone label and Drone window), and its command list has `/dai storage`, `/dai alerts` and `/dai ui`.
+- Repair Pad guide and settings builder match 1.1.1: `both` is the default CostMode, overlapping land claims count as one base, and the LogFile, LogFileMaxKB and LogFileKeep settings are explained.
 - Lantern (lantern.azraelsmods.com, the 5e table companion) moved here from the Programs repo into `lantern/`, with its tests (`npm run test:lantern`), build (`npm run build:lantern`), a GitHub Actions check, and a Buildkite deploy step. The deploy step stays off until the deploy agent has `LANTERN_DEPLOY=1`, so Programs keeps deploying it until the cutover.
 - Ease of access: every mod page has a short **How to install** section for its game (where the zip goes, with a Copy button for the folder, and a "Not working?" list), linked from a "First time installing mods?" line under the buttons. Each game also has `/<game>/install/`, linked from its catalog. After a Download click, a small note says which folder to unzip into, with Copy and "Don't show again".
 - Mod pages are calmer: a "Jump to" row at the top, and the download chart, "Often downloaded with", the patch vote and README badges are folded into **More about this mod** at the bottom.

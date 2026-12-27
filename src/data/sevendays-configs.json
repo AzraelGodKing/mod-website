@@ -136,16 +136,19 @@
     "kind": "settings",
     "after": "Put it in the mod folder on the server, then type  rpad reload  in the server console.",
     "options": {
-      "CostMode": ["materials", "kits"]
+      "CostMode": ["both", "materials", "kits"]
     },
     "hints": {
-      "CostMode": "materials: each block costs what a repair hammer would (concrete mix for concrete, forged iron for steel). kits: repair kits",
-      "HpPerKit": "Kits mode only: hit points one repair kit restores, spread over as many blocks as it covers",
-      "KitItem": "Kits mode only: the item that counts as a repair kit",
+      "CostMode": "both: materials first, then repair kits for what the materials couldn't pay. materials: each block costs what a repair hammer would (concrete mix for concrete, forged iron for steel). kits: only repair kits",
+      "HpPerKit": "Both or kits mode: hit points one repair kit restores, spread over as many blocks as it covers",
+      "KitItem": "Both or kits mode: the item that counts as a repair kit",
       "CooldownSeconds": "Seconds before the same pad can run again",
       "RequirePower": "The pad only works while it has electrical power",
       "RepairsPerFrame": "Blocks repaired per frame. Lower it if a big repair causes a hitch on your server",
-      "LogRuns": "Write a server log line for every pad run"
+      "LogRuns": "Write a server log line for every pad run",
+      "LogFile": "The mod's own repairs.log and problems.log in Mods/AzraelRepairPad/logs, written even when LogRuns is off",
+      "LogFileMaxKB": "Size in KB at which a log file rotates (repairs.log becomes repairs.1.log)",
+      "LogFileKeep": "How many rotated files to keep per log. 0 keeps none"
     }
   },
   "biome-cough-sound": {
@@ -179,6 +182,43 @@
       "ChatCommand": "The chat command that opens the menu, without the /",
       "UiScale": "Menu size, 0.7 to 2.0 (1.0 = normal)",
       "Opacity": "Menu background opacity, 0.5 to 1.0"
+    }
+  },
+  "big-magic-box": {
+    "file": "mod/settings.txt",
+    "kind": "settings",
+    "after": "Put it in the mod folder on the server, then type  bmb reload  in the server console.",
+    "options": {
+      "NotifyMode": ["chat", "tooltip", "both", "off"]
+    },
+    "hints": {
+      "DefaultRange": "Metres a box reaches, in every direction, when nobody picked a range",
+      "MaxRange": "The most anyone can get, from a label, /bmb range, a cvar or the block. Only crates in loaded chunks are found",
+      "PlayerRange": "Let players pick their range: Range 15 on a box's label, or /bmb range 15 for all their boxes",
+      "AllyClaims": "Allies' land claims count like your own",
+      "PartyCountsAsAlly": "Party members' land claims count too (needs AllyClaims)",
+      "IgnoreLabels": "Crates whose label holds one of these words are never filled. Comma separated",
+      "NotifyMode": "How the player who closed the box hears how it went: a private chat line, the toolbelt message, both or off",
+      "SettleSeconds": "Seconds to wait after a box or crate closes before sorting (at least 0.5)",
+      "BusyWaitSeconds": "How long to wait for a crate someone has open. 0 skips it",
+      "DefaultDelay": "Seconds between two crates being filled. 0 = all at once",
+      "PlaySounds": "Each crate plays its open and close sound as it is filled, nearest first",
+      "AllowShrink": "Let a box shrink when its owner's slots cvar drops; what no longer fits drops in a bag",
+      "Debug": "Log every sort to the server log. For testing"
+    }
+  },
+  "butcher-block": {
+    "file": "mod/settings.txt",
+    "kind": "settings",
+    "after": "Put it in the mod folder on the server, then type  butcher reload  in the server console.",
+    "hints": {
+      "Animals": "item:entity pairs, comma separated. The yield comes from that creature's butcher drops, so an overhaul's numbers are used",
+      "SecondsPerAnimal": "Seconds per chicken. 0 butchers the whole box at once",
+      "UsePerks": "Add the harvesting bonus (The Huntsman, buffs, armor) of the player who closed the box",
+      "YieldMultiplier": "Extra multiplier on top of everything. 1 = as if cut by hand",
+      "UseWorldHarvestSetting": "Also apply the world's harvest output setting",
+      "Notify": "Tell the player who closed the box when it starts and finishes",
+      "LogRuns": "Write a server log line for every finished batch"
     }
   }
 }
