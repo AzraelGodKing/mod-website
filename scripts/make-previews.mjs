@@ -19,7 +19,9 @@ const { chromium } = require("playwright");
 // Lucide icon names, https://lucide.dev/icons
 const icons = {
   "backpack-plus": "grid-3x3",
+  "big-magic-box": "wand-sparkles",
   "blood-moon-sound": "moon",
+  "butcher-block": "drumstick",
   "boss-aura-calm": "eye-off",
   "craft-from-chests": "package-open",
   craftables: "paintbrush",
@@ -34,6 +36,7 @@ const icons = {
   "no-ding-sound": "bell-off",
   "quest-disconnect-fix": "unplug",
   "remove-any-entity": "skull",
+  "tame-rabbits": "rabbit",
   "repair-pad": "hammer",
   "slot-lock-fix": "lock",
   "spawn-tuner": "sliders-horizontal",

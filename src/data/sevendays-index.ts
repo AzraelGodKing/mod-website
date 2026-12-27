@@ -30,6 +30,11 @@ const known: Record<string, IndexInfo> = {
     installs: "server",
     short: "A 119-slot backpack in one 17x7 grid with no scrolling, carry weight rebalanced to match.",
   },
+  "big-magic-box": {
+    category: "Gameplay",
+    installs: "server",
+    short: "A box that sorts: drop loot in, close it, and each item flies to the nearby crate that already holds it.",
+  },
   "biome-cough-sound": {
     category: "HUD & sound",
     installs: "client",
@@ -44,6 +49,11 @@ const known: Record<string, IndexInfo> = {
     category: "Fixes",
     installs: "server",
     short: "Bosses stop warping and greying your screen, and their warning sound plays once.",
+  },
+  "butcher-block": {
+    category: "Gameplay",
+    installs: "server",
+    short: "Put coop chickens in, close it, and get raw meat, feathers and bone with your harvesting perks.",
   },
   "craft-from-chests": {
     category: "Crafting",
@@ -62,8 +72,8 @@ const known: Record<string, IndexInfo> = {
   },
   "drone-loot-filter": {
     category: "Gameplay",
-    installs: "server",
-    short: "Pick the items your Auto-Loot drone leaves alone.",
+    installs: "optional",
+    short: "Pick the items your Auto-Loot drone leaves alone, and hear when its storage fills up.",
   },
   "gyro-safe": {
     category: "Fixes",
@@ -134,6 +144,11 @@ const known: Record<string, IndexInfo> = {
     category: "Gameplay",
     installs: "optional",
     short: "A placeable backpack that packs up with everything still inside.",
+  },
+  "tame-rabbits": {
+    category: "Gameplay",
+    installs: "server",
+    short: "Grab rabbits bare-handed like chickens, keep them tame, and farm leather and fat in a Rabbit Hutch.",
   },
   "turret-claim-guard": {
     category: "Gameplay",

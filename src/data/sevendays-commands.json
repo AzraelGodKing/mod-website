@@ -148,6 +148,41 @@
       }
     ]
   },
+  "big-magic-box": {
+    "intro": "Players type these in game chat; /magicbox works in place of /bmb. Admins use bmb in the server console.",
+    "groups": [
+      {
+        "title": "Game chat",
+        "aliases": "/magicbox",
+        "rows": [
+          { "cmd": "/bmb", "does": "How the box works and your current range." },
+          { "cmd": "/bmb range <metres>", "does": "Your own range for every box you close, capped at the server's MaxRange. A box with Range on its label still uses its label." },
+          { "cmd": "/bmb range off", "does": "Back to the server's default range." }
+        ]
+      },
+      {
+        "title": "Server: console",
+        "aliases": "bigmagicbox",
+        "rows": [
+          { "cmd": "bmb", "does": "Show the settings, the sorting boxes and how many are sorting right now.", "admin": true },
+          { "cmd": "bmb reload", "does": "Re-read settings.txt. Takes effect on the next close.", "admin": true }
+        ]
+      }
+    ]
+  },
+  "butcher-block": {
+    "intro": "Server console commands. butcherblock works in place of butcher.",
+    "groups": [
+      {
+        "title": "Server: console",
+        "aliases": "butcherblock",
+        "rows": [
+          { "cmd": "butcher", "does": "Show the settings and what one chicken gives.", "admin": true },
+          { "cmd": "butcher reload", "does": "Re-read settings.txt. Takes effect right away.", "admin": true }
+        ]
+      }
+    ]
+  },
   "drone-loot-filter": {
     "intro": "Type these in game chat. The server can change the /dai prefix in its settings.",
     "groups": [
@@ -161,7 +196,12 @@
           { "cmd": "/dai add <item|pattern*|held>", "does": "Ignore an item, a wildcard, or what you're holding. /dai ignore works too." },
           { "cmd": "/dai remove <n|name>", "does": "Let the drone take it again. /dai unignore and /dai allow work too." },
           { "cmd": "/dai clear", "does": "Empty your ignore list." },
-          { "cmd": "/dai find <part of name>", "does": "Look up item names." }
+          { "cmd": "/dai find <part of name>", "does": "Look up item names." },
+          { "cmd": "/dai storage", "does": "How full your drone is." },
+          { "cmd": "/dai alerts on|off", "does": "Turn your storage alerts (75%, 90% and full) on or off. Saved with the world." },
+          { "cmd": "/dai ui", "does": "Open the Drone window (or press End). Needs the optional client part." },
+          { "cmd": "/dai ui light on|off", "does": "Show or hide the storage light beside the toolbelt. Client part only." },
+          { "cmd": "/dai ui label on|off", "does": "Show or hide the storage label over your drone. Client part only." }
         ]
       }
     ]

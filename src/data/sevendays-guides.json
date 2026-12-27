@@ -458,7 +458,7 @@
   "repair-pad": {
     "overview": [
       "A powered Repair Pad that repairs your whole base. Step on it and the server repairs every damaged block in the land claim the pad sits in, most damaged first.",
-      "Supplies come only from Repair Supply Chests placed in that same claim. No other storage is touched. If supplies run short it repairs what it can and tells you in chat what it fixed, what it used and how many blocks still need work."
+      "Supplies come only from Repair Supply Chests in that claim, or in a claim of yours or an ally's that overlaps it. No other storage is touched. If supplies run short it repairs what it can and tells you in chat what it fixed, what it used and how many blocks still need work."
     ],
     "badges": ["Server only", "Not yet tested in game"],
     "sections": [
@@ -490,7 +490,7 @@
           },
           {
             "title": "Where it works",
-            "body": "Only inside an active land claim owned by the player stepping on it or one of their allies. It covers the whole claim at full height, fires once per step, and then waits CooldownSeconds before it can run again."
+            "body": "Only inside an active land claim owned by the player stepping on it or one of their allies. It covers the whole claim at full height, along with any claim of yours or an ally's that overlaps or stacks on it, as one base. It fires once per step, then waits CooldownSeconds before it can run again."
           }
         ]
       },
@@ -500,11 +500,11 @@
         "features": [
           {
             "title": "CostMode",
-            "body": "materials (the default) charges each block what a repair hammer would: concrete mix for concrete, forged iron for steel and so on. kits uses repair kits instead."
+            "body": "both (the default) pays with materials first, then repair kits for whatever the materials couldn't cover. materials charges each block what a repair hammer would: concrete mix for concrete, forged iron for steel and so on. kits uses only repair kits."
           },
           {
             "title": "HpPerKit and KitItem",
-            "body": "Kits mode only. HpPerKit is the hit points one kit restores, spread over as many blocks as it covers (default 10000). KitItem is the item that counts as a kit (default resourceRepairKit)."
+            "body": "Both and kits modes. HpPerKit is the hit points one kit restores, spread over as many blocks as it covers (default 10000). KitItem is the item that counts as a kit (default resourceRepairKit)."
           },
           {
             "title": "CooldownSeconds",
@@ -521,6 +521,10 @@
           {
             "title": "LogRuns",
             "body": "on or off, default on. Writes a server log line for every pad run."
+          },
+          {
+            "title": "Log files",
+            "body": "LogFile (default on) writes repairs.log (every run that repaired something: who, which claims, what was used and missing) and problems.log (runs that repaired nothing and why, refused steps, warnings and errors) to Mods/AzraelRepairPad/logs, even when LogRuns is off. A file rotates at LogFileMaxKB (1024) and LogFileKeep (5) old copies are kept."
           }
         ]
       }
@@ -530,7 +534,7 @@
       "The settings are in settings.txt in the mod folder. Type  rpad reload  in the server console and a change takes effect right away.",
       "Repairs are partial when supplies run short, most damaged blocks first.",
       "The scan and the repairs are spread over many frames, so even a big claim doesn't stall the server.",
-      "Version 1.0.0 is built for V3.4 but hasn't been tested in game yet. Please report anything that doesn't work."
+      "Built for V3.4 but not yet tested in game. Please report anything that doesn't work; problems.log in the mod's logs folder says why a run did nothing."
     ],
     "worksWith": [],
     "avoid": [],
@@ -985,6 +989,215 @@
       "Server only (XML). Works with or without PROJECT Z 3.4.2; checked against V3.5."
     ],
     "worksWith": [],
+    "avoid": [],
+    "compatNotes": []
+  },
+  "big-magic-box": {
+    "overview": [
+      "A storage box that sorts. Drop your loot in and close it, and a second later every item flies into the crate nearby that already holds that item. Anything with no home stays in the box.",
+      "It works inside your land claim or an ally's. Admins set the default range and the cap, and players can pick their own range per box or for all their boxes."
+    ],
+    "badges": [
+      "Server"
+    ],
+    "sections": [
+      {
+        "id": "install",
+        "label": "Install",
+        "features": [
+          {
+            "title": "On the server",
+            "body": "Unzip AzraelBigMagicBox into the server's Mods folder and restart. Players install nothing and can leave EasyAntiCheat on."
+          },
+          {
+            "title": "Swapping from Sorting Box",
+            "body": "It replaces tehAon's Sorting Box. Remove that mod and install this one: boxes already placed keep working, items and all."
+          }
+        ]
+      },
+      {
+        "id": "box",
+        "label": "The box",
+        "features": [
+          {
+            "title": "Craft it",
+            "body": "Known from the start and crafted in your backpack: 5 forged steel, 20 forged iron, 15 mechanical parts and 5 electrical parts. It holds 80 slots and has a padlock and a label."
+          },
+          {
+            "title": "Where it fills",
+            "body": "Only crates in the land claim of the player who closes it, or an ally's. A crate padlocked against that player is never filled, and neither is a crate labelled NoSort or Admin."
+          },
+          {
+            "title": "Busy crates",
+            "body": "A crate someone has open is filled as soon as they close it, for up to 5 minutes."
+          }
+        ]
+      },
+      {
+        "id": "range",
+        "label": "Range",
+        "features": [
+          {
+            "title": "Default",
+            "body": "25 m from the box in every direction, up and down too, with a server cap of 100 m. Only crates in loaded chunks are found."
+          },
+          {
+            "title": "Per box",
+            "body": "Write Range 15 (or Range: 15, Range 15m) anywhere on a box's label. The label wins over your /bmb range."
+          },
+          {
+            "title": "All your boxes",
+            "body": "Type /bmb range 15 in chat. /bmb range off goes back to the default."
+          }
+        ]
+      },
+      {
+        "id": "overhauls",
+        "label": "Overhauls",
+        "features": [
+          {
+            "title": "Same hooks as Sorting Box",
+            "body": "An overhaul that set the sorterRange, sorterSlots or sorterDelay cvars from a perk, book or buff keeps working. Range and delay come from the player who closes the box, slots from its owner."
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Server only (Harmony code + XML). The settings are in settings.txt in the mod folder; type  bmb reload  in the server console to apply a change.",
+      "Who hears how it went is up to NotifyMode: a private chat line (the default), the toolbelt message, both or off."
+    ],
+    "worksWith": [],
+    "avoid": [],
+    "compatNotes": [
+      "Replaces tehAon's Sorting Box. Don't run both: remove that one, and placed boxes keep their items."
+    ]
+  },
+  "butcher-block": {
+    "overview": [
+      "A Butcher Block for the chickens your chicken coops raise. Put them in, close it, and the server butchers them into raw meat, feathers and bone, the same as a hunting knife would, plus your harvesting perk bonus.",
+      "It costs a lot on purpose: it skips the knife work and still gets your perks."
+    ],
+    "badges": [
+      "Server"
+    ],
+    "sections": [
+      {
+        "id": "install",
+        "label": "Install",
+        "features": [
+          {
+            "title": "On the server",
+            "body": "Unzip AzraelButcherBlock into the server's Mods folder and restart. Players install nothing and can leave EasyAntiCheat on."
+          }
+        ]
+      },
+      {
+        "id": "block",
+        "label": "The block",
+        "features": [
+          {
+            "title": "Craft it",
+            "body": "At a workbench: 1500 forged steel, 200 mechanical parts, 500 wood and a hunting knife. It is a lockable crate with a label."
+          },
+          {
+            "title": "Using it",
+            "body": "Put coop chickens in and close it. It works through them one by one, 2 seconds each. Leave room in the box for the meat, feathers and bone, and note that opening the box pauses it."
+          },
+          {
+            "title": "What one chicken gives",
+            "body": "Whatever cutting it up by hand gives: in vanilla 10 raw meat, 23 feathers and 5 bone. It reads the numbers from the game, so an overhaul's chicken yield is used."
+          }
+        ]
+      },
+      {
+        "id": "yield",
+        "label": "Perks and yield",
+        "features": [
+          {
+            "title": "Your perks count",
+            "body": "The harvesting bonus of the player who closes the box is added: The Huntsman, buffs and armor. Their held item never counts, so the base is always a hunting knife's."
+          },
+          {
+            "title": "Server balance",
+            "body": "YieldMultiplier scales everything on top, and the world's harvest output setting applies too (both can be changed in settings.txt)."
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Server only (Harmony code + XML). The settings are in settings.txt in the mod folder; type  butcher reload  in the server console and a change takes effect right away.",
+      "Animals in settings.txt lists which items it butchers, so other coop animals can be added."
+    ],
+    "worksWith": [],
+    "avoid": [],
+    "compatNotes": []
+  },
+  "tame-rabbits": {
+    "overview": [
+      "Grab wild rabbits bare-handed, the same way as chickens. A rabbit you put down is tame: it hops around where you left it and no longer runs from players.",
+      "A Rabbit Hutch, which works like the chicken coop, turns rabbits and chicken feed into leather, animal fat and more rabbits."
+    ],
+    "badges": [
+      "Server"
+    ],
+    "sections": [
+      {
+        "id": "install",
+        "label": "Install",
+        "features": [
+          {
+            "title": "On the server",
+            "body": "Unzip AzraelTameRabbits into the server's Mods folder and restart. Players install nothing and can leave EasyAntiCheat on."
+          }
+        ]
+      },
+      {
+        "id": "rabbits",
+        "label": "Rabbits",
+        "features": [
+          {
+            "title": "Catching",
+            "body": "Wild rabbits still run from you, so sneak up on them like chickens and press the grab key."
+          },
+          {
+            "title": "Carrying",
+            "body": "Carrying a rabbit builds stress like a chicken: moving builds it, running faster, sneaking slowly, standing still calms it. At full stress the server's Chicken Full Stress Event setting decides what happens."
+          },
+          {
+            "title": "Tame rabbits",
+            "body": "A rabbit you put down stays where you left it. It still runs from zombies, bandits and predators and when it gets hurt, and it can be killed and harvested like any rabbit. Grab it again any time."
+          }
+        ]
+      },
+      {
+        "id": "hutch",
+        "label": "Rabbit Hutch",
+        "features": [
+          {
+            "title": "Craft it",
+            "body": "The chicken coop's cost plus 10 leather, and it unlocks with the coop. It looks like a chicken coop, since the game has no hutch model."
+          },
+          {
+            "title": "What it makes",
+            "body": "Put rabbits in the slots and fuel it with chicken feed. It makes leather and animal fat every in-game day, and a new rabbit every 3 days with 2 rabbits in. Install the coop's Lamp, Run and Nesting Box the same way."
+          },
+          {
+            "title": "Placement",
+            "body": "Works best outdoors or with 6 air blocks above it. Repair it with forged iron. Spare Domestic Rabbits can be scrapped for raw meat."
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Server only (XML). Players install nothing.",
+      "How the rabbit sits in your hands is untested: the game has no carried-rabbit model, so it uses its own posed rabbit to keep it server only."
+    ],
+    "worksWith": [
+      {
+        "name": "Zombie and Animal Bait",
+        "note": "Bait 1.18.2 and newer: your tamed rabbits build no stress when carried, and a rabbit thrall you put down comes back as your thrall with its name and level."
+      }
+    ],
     "avoid": [],
     "compatNotes": []
   }
