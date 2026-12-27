@@ -467,14 +467,16 @@ const currentFor = (link: { href: string; game?: string }) =>
         for (const spot of document.querySelectorAll("[data-new-at]")) {
           const at = Date.parse(spot.dataset.newAt || "");
           if (!(at > since) || spot.querySelector(".new-dot")) continue;
+          // A mod on its first release is New, not Updated.
+          const word = spot.dataset.newKind === "new" ? "New" : "Updated";
           const dot = document.createElement("span");
           dot.className = "new-dot";
-          dot.textContent = "Updated";
+          dot.textContent = word;
           const more = document.createElement("span");
           more.className = "sr-only";
-          more.textContent = " since your last visit";
+          more.textContent = word === "New" ? ", added since your last visit" : " since your last visit";
           dot.append(more);
-          dot.title = "Updated since your last visit";
+          dot.title = word === "New" ? "Added since your last visit" : "Updated since your last visit";
           spot.append(dot);
         }
       })();

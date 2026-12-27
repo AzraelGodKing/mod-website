@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The "since your last visit" tag says **New** instead of Updated for a mod on its first release (version 1.0.0 or 0.1.0 with no older changelog entry or zip), on the catalogs and the home page.
 - 7 Days to Die: Big Magic Box, Butcher Block and Azrael Tame Rabbits (all Gameplay, Server only) are on the list with their own colours, preview image, list line and guide. Big Magic Box and Butcher Block also have a command list and a settings.txt builder. None has a Linear label yet.
 - Drone Loot Filter is now "Server, client optional" (1.3.0 adds an optional client part: storage light, drone label and Drone window), and its command list has `/dai storage`, `/dai alerts` and `/dai ui`.
 - Repair Pad guide and settings builder match 1.1.1: `both` is the default CostMode, overlapping land claims count as one base, and the LogFile, LogFileMaxKB and LogFileKeep settings are explained.
