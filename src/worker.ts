@@ -31,6 +31,7 @@ import { belongsOn, bundleReadme, mergeZips, packReadme, pickedSlugs } from "./d
 import { indexInfo, installLabels } from "./data/sevendays-index";
 import type { ModEntry } from "./data/mods";
 import { BADGE_COLORS, compactNumber, downloadTotal, parseBadgePath, renderBadge } from "./badges/badge.mjs";
+import { applyKofiPayment, kofiPayload, kofiWebhookBody } from "../prints/src/kofi.mjs";
 import { deleteManual, listAll as listDonations, listPublic as publicDonors, manualDonation, parseKofi, recordDonation, setHidden as hideDonation, tokenMatches } from "./donors/donors.mjs";
 import { deleteRequest, handleRequests, listAll as listRequests, updateRequest } from "./requests/requests.mjs";
 import { dailyGains, recordReading } from "./downloads/daily.mjs";
@@ -67,7 +68,7 @@ interface CatalogMod {
 // the admin page cannot show the POI ingest token.
 // DISCORD_BOT_TOKEN switches on "Follow" by direct message (src/follow/follow.mjs); DISCORD_INVITE is the
 // server link shown to players the bot can't reach yet. Without them, follows use server webhooks only.
-type SiteEnv = Env & { DISCORD_BOT_TOKEN?: string; DISCORD_INVITE?: string; AI?: { run(model: string, input: unknown): Promise<unknown> }; KOFI_VERIFICATION_TOKEN?: string; LINEAR_READ_KEY?: string; LINEAR_API_KEY?: string; NEXUSMODS_API_KEY?: string; ADMIN_TOKEN?: string; ADMIN_ORIGIN?: string; DOWNLOADS_DB?: D1Database; POI_ADMIN?: PoiAdmin };
+type SiteEnv = Env & { DISCORD_BOT_TOKEN?: string; DISCORD_INVITE?: string; AI?: { run(model: string, input: unknown): Promise<unknown> }; KOFI_VERIFICATION_TOKEN?: string; PRINTS?: R2Bucket; PRINTS_ORDER_WEBHOOK?: string; LINEAR_READ_KEY?: string; LINEAR_API_KEY?: string; NEXUSMODS_API_KEY?: string; ADMIN_TOKEN?: string; ADMIN_ORIGIN?: string; DOWNLOADS_DB?: D1Database; POI_ADMIN?: PoiAdmin };
 
 interface PoiAdmin {
   status(): Promise<{ tokenSet: boolean; receivedAt: string | null; minutesSinceReport: number | null; stale: boolean }>;
@@ -518,11 +519,27 @@ async function handleToolDownload(request: Request, env: SiteEnv, ctx: Execution
 // It retries until it gets a 200, so a repeat of the same transaction is answered 200 too.
 async function handleKofi(request: Request, env: SiteEnv): Promise<Response> {
   if (request.method !== "POST") return new Response("Method not allowed", { status: 405, headers: { allow: "POST" } });
-  const parsed = parseKofi(await request.text());
+  const rawBody = await request.text();
+  const parsed = parseKofi(rawBody);
   if (!parsed) return new Response("Not a Ko-fi payment", { status: 400 });
   if (!(await tokenMatches(parsed.token, env.KOFI_VERIFICATION_TOKEN))) {
     console.log(JSON.stringify({ event: "kofi", result: "denied" }));
     return new Response("Verification token not accepted", { status: 401 });
+  }
+  // A payment for a print shop order pays the order and stays off the Supporters page.
+  if (env.PRINTS) {
+    const shop = await applyKofiPayment(env.PRINTS, kofiPayload(rawBody));
+    if (shop.matched) {
+      console.log(JSON.stringify({ event: "kofi", result: "shop-order", order: shop.order.number, paid: shop.paid, repeat: shop.repeat }));
+      if (!shop.repeat && env.PRINTS_ORDER_WEBHOOK) {
+        await fetch(env.PRINTS_ORDER_WEBHOOK, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(kofiWebhookBody(shop, shop.shopName ?? "Azrael's Prints")),
+        }).catch(() => {});
+      }
+      return new Response("ok");
+    }
   }
   if (!env.DOWNLOADS_DB) return new Response("No database", { status: 503 });
   const added = await recordDonation(env.DOWNLOADS_DB, parsed.donation);

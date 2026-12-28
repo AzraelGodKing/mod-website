@@ -30,6 +30,9 @@ export SUNHAVEN_MODS="$PWD/.catalog-sources/sunhaven"
 export SEVENDAYS_MODS="$PWD/.catalog-sources/sevendays"
 # The live releases list before this deploy, so new versions can be announced after it.
 curl -fsS -H 'Cache-Control: no-cache' https://azraelsmods.com/releases.json -o .releases-before.json || rm -f .releases-before.json
+# The print shop's R2 bucket. The main site binds it too (Ko-fi payments for shop orders land
+# on azraelsmods.com/api/kofi), so it has to exist before the main deploy.
+npx wrangler r2 bucket create azraels-prints >/dev/null 2>&1 || true
 npm run deploy
 if [[ -n "${DISCORD_WEBHOOK_URL:-}" ]]; then
   node scripts/announce-releases.mjs "$( [[ -f .releases-before.json ]] && echo .releases-before.json )" dist/releases.json || true
@@ -44,6 +47,10 @@ else
 fi
 if [[ -n "${ADMIN_TOKEN:-}" ]]; then
   put_secret ADMIN_TOKEN "$ADMIN_TOKEN"
+fi
+# "Paid via Ko-fi" pings for print shop orders come from the main site's /api/kofi.
+if [[ -n "${PRINTS_ORDER_WEBHOOK:-}" ]]; then
+  put_secret PRINTS_ORDER_WEBHOOK "$PRINTS_ORDER_WEBHOOK"
 fi
 
 # Kat's RICS is its own worker. A failure here leaves the main site deploy in place.
@@ -67,8 +74,6 @@ fi
 
 # The other subdomains are small Workers of their own. Each failure is reported and
 # leaves everything else live.
-# The print shop keeps its files in an R2 bucket. Make it once if it isn't there yet.
-npx wrangler r2 bucket create azraels-prints >/dev/null 2>&1 || true
 for site in docs live status poi prints; do
   if ! npm run "deploy:$site"; then
     echo "The $site.azraelsmods.com deploy failed. The main site is already live."

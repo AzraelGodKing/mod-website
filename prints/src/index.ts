@@ -15,6 +15,7 @@ import {
   VIDEO_TYPES,
   cleanCatalog,
   contentTypeFor,
+  defaultSettings,
   emptyCatalog,
   isMediaKey,
   mediaKey,
@@ -43,6 +44,7 @@ import {
   upgradeNotice,
   writeUsage,
 } from "./email.mjs";
+import { numberKey } from "./kofi.mjs";
 import { capturePaypalOrder, createPaypalOrder, paypalConfigured, readCapture } from "./paypal.mjs";
 
 export interface Env {
@@ -86,7 +88,9 @@ export async function readCatalog(env: Env): Promise<Catalog> {
   const object = await env.PRINTS.get(CATALOG_KEY);
   if (!object) return emptyCatalog();
   try {
-    return { ...emptyCatalog(), ...(JSON.parse(await object.text()) as Catalog) };
+    const stored = JSON.parse(await object.text()) as Catalog;
+    // Settings added later (Ko-fi page, shipping…) get their defaults on older saves.
+    return { ...emptyCatalog(), ...stored, settings: { ...defaultSettings(), ...(stored.settings ?? {}) } };
   } catch {
     return emptyCatalog();
   }
@@ -188,12 +192,23 @@ async function handleOrder(request: Request, env: Env, now: Date) {
   const order = parsed.order;
   if (!canPay(env, catalog)) order.amount = null;
   await saveOrder(env, order);
+  // So a Ko-fi payment that names the order number can find it.
+  await env.PRINTS.put(numberKey(order.number), JSON.stringify({ id: order.id }), { httpMetadata: { contentType: "application/json" } });
   await notify(env, orderWebhookBody(order, catalog.settings, new URL(request.url).origin));
   return json({ ok: true, id: order.id, number: order.number, payUrl: order.amount !== null ? payPath(order) : null });
 }
 
-function canPay(env: Env, catalog: Catalog) {
+function paypalOn(env: Env, catalog: Catalog) {
   return paypalConfigured(env) && catalog.settings?.paypalCheckout !== false;
+}
+
+function kofiOn(catalog: Catalog) {
+  return catalog.settings?.kofiCheckout !== false && Boolean(catalog.settings?.kofiUrl);
+}
+
+// Some way to pay online: Ko-fi (default) or PayPal once its keys are added.
+function canPay(env: Env, catalog: Catalog) {
+  return paypalOn(env, catalog) || kofiOn(catalog);
 }
 
 async function saveOrder(env: Env, order: Record<string, unknown>) {
@@ -235,10 +250,15 @@ async function handlePay(request: Request, env: Env, url: URL, now: Date): Promi
   const token = String(body.t ?? url.searchParams.get("t") ?? "");
   if (!order || !order.payToken || !(await tokenMatches(token, order.payToken))) return json({ error: "That payment link isn't valid." }, 404);
   const catalog = await readCatalog(env);
-  const payable = canPay(env, catalog);
+  const payable = paypalOn(env, catalog);
 
   if (!action && request.method === "GET") {
-    return json({ order: publicOrder(order), paypal: payable ? { clientId: env.PAYPAL_CLIENT_ID } : null, shop: catalog.settings.name });
+    return json({
+      order: publicOrder(order),
+      paypal: payable ? { clientId: env.PAYPAL_CLIENT_ID } : null,
+      kofi: kofiOn(catalog) ? { url: catalog.settings.kofiUrl } : null,
+      shop: catalog.settings.name,
+    });
   }
   if (request.method !== "POST") return json({ error: "Use POST" }, 405);
   if (order.paid) return json({ error: "This order is already paid.", order: publicOrder(order) }, 409);

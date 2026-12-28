@@ -2,8 +2,9 @@
 
 Azrael's 3D print shop. Visitors browse prints, look through photos, watch the time-lapse
 of each one, and order. Every order gets a number like `AP-7KQ4MX`. A print with a price is
-paid with PayPal straight away; a custom request lands in `/admin` (and Discord, if a
-webhook is set), Azrael types in a total and sends the buyer its pay link.
+paid straight away on Ko-fi (or PayPal, once its keys are added); a custom request lands in
+`/admin` (and Discord, if a webhook is set), Azrael types in a total and sends the buyer its
+pay link.
 
 ## Adding prints
 
@@ -23,7 +24,26 @@ webhook is set), Azrael types in a total and sends the buyer its pay link.
 - Removing a photo doesn't delete the file straight away. **Shop settings → Remove unused
   files** clears out anything no item uses (files from the last day are kept).
 
-## PayPal
+## Ko-fi (the default checkout)
+
+Ko-fi payment links can't carry a message, so the pay page shows the order number and total
+with Copy buttons and asks the buyer to paste the number into the Ko-fi message. Ko-fi sends
+every payment to the one webhook on the account, **azraelsmods.com/api/kofi** (already set up for
+the Supporters page). That route now looks for an order number (`AP-XXXXXX`, any case, dash
+optional) in the message:
+- Found, or no number but the payer's email is an unpaid order's email and the amount is that
+  order's exact total: the order is marked **Paid via Ko-fi** (transaction id, payer, and
+  shipping address if Ko-fi collected one), the buyer's pay page flips to "Paid" on its own,
+  Discord gets a "Paid" ping, and the payment is **not** listed on /donors.
+- Less than the total: kept on the order ("$20 received, not the full total yet"); a second
+  payment that covers the rest marks it paid.
+- Anything else is a normal donation, as before.
+
+The main site binds the shop's R2 bucket (`PRINTS` in the root `wrangler.jsonc`) for this.
+In Shop settings: Ko-fi on/off and the Ko-fi page link. Keep Ko-fi's currency the same as
+the shop's.
+
+## PayPal (optional, off until its keys are added)
 
 1. At developer.paypal.com, sign in with the PayPal business account, open **Apps & Credentials**,
    and create an app (start on **Sandbox** to test, then do the same on **Live**).
