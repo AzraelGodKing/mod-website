@@ -268,6 +268,9 @@
       if (colors.length) select.append(el("option", { value: "", text: "No preference" }), ...colors.map((c) => el("option", { value: c, text: c })));
       else $(".color-field", form).remove();
       if (item.status === "sold-out") $("textarea", form).placeholder = "This one is sold out, but I can print another. Let me know!";
+      if (shop.checkout && item.price !== null && item.status !== "sold-out") {
+        $("button[type=submit]", form).textContent = "Continue to payment";
+      }
     }
     const status = $(".form-status", form);
     const submit = $("button[type=submit]", form);
@@ -301,11 +304,16 @@
         });
         const body = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(body.error || "That didn't go through. Please try again.");
+        if (body.payUrl) {
+          history.pushState(null, "", body.payUrl);
+          route();
+          return;
+        }
         form.replaceChildren(
           el(
             "div",
             { class: "sent" },
-            el("p", { class: "sent-title", text: "Thanks! Your request is in." }),
+            el("p", { class: "sent-title", text: `Thanks! Your request is in${body.number ? ` as order ${body.number}` : ""}.` }),
             el("p", { class: "muted", text: "I'll reply soon with a price and when it can be printed." }),
           ),
         );
@@ -330,9 +338,145 @@
     if (event.target.id !== "lightbox-img") $("#lightbox").close();
   });
 
+  // ---- Pay ----------------------------------------------------------------------------
+
+  let paypalSdk = null;
+  function loadPaypal(clientId, currency) {
+    paypalSdk ??= new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      const params = new URLSearchParams({ "client-id": clientId, currency, intent: "capture", components: "buttons" });
+      script.src = `https://www.paypal.com/sdk/js?${params}`;
+      script.dataset.namespace = "paypal";
+      script.onload = () => (window.paypal ? resolve(window.paypal) : reject(new Error("PayPal didn't load")));
+      script.onerror = () => {
+        paypalSdk = null;
+        reject(new Error("PayPal didn't load. Check your connection or ad blocker, then refresh."));
+      };
+      document.head.append(script);
+    });
+    return paypalSdk;
+  }
+
+  async function renderPay(id) {
+    const token = new URLSearchParams(location.search).get("t") || "";
+    const status = $("#pay-status");
+    const buttons = $("#paypal-buttons");
+    buttons.replaceChildren();
+    status.textContent = "Loading your order…";
+    status.dataset.kind = "";
+    let data;
+    try {
+      const response = await fetch(`/api/pay/${encodeURIComponent(id)}?t=${encodeURIComponent(token)}`);
+      data = await response.json();
+      if (!response.ok) throw new Error(data.error || "That payment link isn't valid.");
+    } catch (error) {
+      $("#pay-number").textContent = "";
+      $("#pay-lines").replaceChildren();
+      $("#pay-total").textContent = "";
+      status.textContent = error.message;
+      status.dataset.kind = "error";
+      return;
+    }
+    const order = data.order;
+    document.title = `Order ${order.number} · ${data.shop || shop.settings.name || "3D prints"}`;
+    $("#pay-number").textContent = order.number;
+    const currencyMoney = (value) => {
+      try {
+        return new Intl.NumberFormat(undefined, { style: "currency", currency: order.currency }).format(value);
+      } catch {
+        return `${value} ${order.currency}`;
+      }
+    };
+    const lines = [
+      ["Print", order.itemTitle ? `${order.itemTitle} × ${order.quantity}` : "Custom print"],
+      ["Colour", order.color],
+      ["Shipping", order.itemTitle && shop.settings.shippingFee ? currencyMoney(shop.settings.shippingFee) : ""],
+    ];
+    $("#pay-lines").replaceChildren(...lines.filter(([, v]) => v).map(([k, v]) => el("div", {}, el("dt", { text: k }), el("dd", { text: v }))));
+    $("#pay-total").textContent = order.amount !== null ? currencyMoney(order.amount) : "To be confirmed";
+    $("#pay-link-note").textContent = order.paid ? "" : "You can come back to this page later: bookmark it, or use the link I send you.";
+
+    const showPaid = (paid) => {
+      buttons.replaceChildren(
+        el(
+          "div",
+          { class: "sent" },
+          el("p", { class: "sent-title", text: `Paid. Thank you! Order ${paid.number} is in the queue.` }),
+          el("p", { class: "muted", text: "PayPal has emailed you a receipt. I'll be in touch when it ships." }),
+        ),
+      );
+      status.textContent = "";
+      $("#pay-link-note").textContent = "";
+    };
+    if (order.paid) return showPaid(order);
+    if (order.amount === null) {
+      status.textContent = "I haven't priced this one yet. I'll send you this link with a total once I have.";
+      return;
+    }
+    if (!data.paypal) {
+      status.textContent = "Online payment isn't switched on right now. I'll reply with how to pay.";
+      return;
+    }
+    status.textContent = "Loading PayPal…";
+    let paypal;
+    try {
+      paypal = await loadPaypal(data.paypal.clientId, order.currency);
+    } catch (error) {
+      status.textContent = error.message;
+      status.dataset.kind = "error";
+      return;
+    }
+    status.textContent = "";
+    const post = async (path, body) => {
+      const response = await fetch(`/api/pay/${encodeURIComponent(id)}/${path}`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ t: token, ...body }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw Object.assign(new Error(result.error || "Something went wrong."), result);
+      return result;
+    };
+    paypal
+      .Buttons({
+        style: { layout: "vertical", shape: "pill", label: "pay" },
+        createOrder: async () => (await post("create")).id,
+        onApprove: async (approved, actions) => {
+          status.textContent = "Finishing up…";
+          status.dataset.kind = "";
+          try {
+            const result = await post("capture", { paypalOrderId: approved.orderID });
+            showPaid(result.order);
+          } catch (error) {
+            if (error.retry && actions?.restart) return actions.restart();
+            status.textContent = error.message;
+            status.dataset.kind = "error";
+          }
+        },
+        onCancel: () => {
+          status.textContent = "Payment cancelled. Nothing was charged; you can try again whenever you're ready.";
+          status.dataset.kind = "";
+        },
+        onError: (error) => {
+          status.textContent = error?.message || "PayPal ran into a problem. Please try again.";
+          status.dataset.kind = "error";
+        },
+      })
+      .render(buttons);
+  }
+
   // ---- Routing ------------------------------------------------------------------------
 
   function route() {
+    const pay = /^\/pay\/([^/]+)\/?$/.exec(location.pathname);
+    $("#pay-view").hidden = !pay;
+    if (pay) {
+      $("#home-view").hidden = true;
+      $("#item-view").hidden = true;
+      renderPay(decodeURIComponent(pay[1]));
+      window.scrollTo(0, 0);
+      return;
+    }
     const match = /^\/item\/([^/]+)\/?$/.exec(location.pathname);
     const item = match ? shop.items.find((entry) => entry.slug === decodeURIComponent(match[1])) : null;
     $("#home-view").hidden = Boolean(item);

@@ -19,12 +19,17 @@ import {
   isMediaKey,
   mediaKey,
   orderKey,
+  cleanMoney,
   orderWebhookBody,
+  paidWebhookBody,
   parseOrder,
+  payPath,
+  publicOrder,
   parseRange,
   publicCatalog,
   usedMediaKeys,
 } from "./catalog.mjs";
+import { capturePaypalOrder, createPaypalOrder, paypalConfigured, readCapture } from "./paypal.mjs";
 
 export interface Env {
   ASSETS: Fetcher;
@@ -33,6 +38,13 @@ export interface Env {
   ADMIN_TOKEN?: string;
   // Optional Discord webhook, pinged for each new order request.
   PRINTS_ORDER_WEBHOOK?: string;
+  // PayPal Checkout. Without both, the shop takes requests only.
+  PAYPAL_CLIENT_ID?: string;
+  PAYPAL_CLIENT_SECRET?: string;
+  // "sandbox" to test with PayPal's sandbox accounts; anything else is live.
+  PAYPAL_ENV?: string;
+  // Local tests only: a fake PayPal API.
+  PAYPAL_API_BASE?: string;
   ORDER_LIMIT?: { limit(options: { key: string }): Promise<{ success: boolean }> };
 }
 
@@ -155,23 +167,103 @@ async function handleOrder(request: Request, env: Env, now: Date) {
     return json({ error: parsed.error }, 400);
   }
   const order = parsed.order;
+  if (!canPay(env, catalog)) order.amount = null;
+  await saveOrder(env, order);
+  await notify(env, orderWebhookBody(order, catalog.settings, new URL(request.url).origin));
+  return json({ ok: true, id: order.id, number: order.number, payUrl: order.amount !== null ? payPath(order) : null });
+}
+
+function canPay(env: Env, catalog: Catalog) {
+  return paypalConfigured(env) && catalog.settings?.paypalCheckout !== false;
+}
+
+async function saveOrder(env: Env, order: Record<string, unknown>) {
   await env.PRINTS.put(orderKey(order), JSON.stringify(order), {
     httpMetadata: { contentType: "application/json" },
-    customMetadata: { status: order.status },
+    customMetadata: { status: String(order.status) },
   });
-  if (env.PRINTS_ORDER_WEBHOOK) {
-    const origin = new URL(request.url).origin;
+}
+
+async function readOrder(env: Env, id: string) {
+  if (!/^[0-9]{14}-[a-f0-9]{6}$/.test(id)) return null;
+  const object = await env.PRINTS.get(`orders/${id}.json`);
+  return object ? JSON.parse(await object.text()) : null;
+}
+
+async function notify(env: Env, body: unknown) {
+  if (!env.PRINTS_ORDER_WEBHOOK) return;
+  try {
+    await fetch(env.PRINTS_ORDER_WEBHOOK, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  } catch (error) {
+    console.log(JSON.stringify({ event: "prints-order-webhook", error: String(error) }));
+  }
+}
+
+// /api/pay/<order id>: GET shows the order, POST .../create starts a PayPal order and
+// POST .../capture finishes it. All need the order's own token (?t= or "t" in the body),
+// which only the buyer's link and the admin page have.
+async function handlePay(request: Request, env: Env, url: URL, now: Date): Promise<Response> {
+  const match = /^\/api\/pay\/([0-9]{14}-[a-f0-9]{6})(?:\/(create|capture))?$/.exec(url.pathname);
+  if (!match) return json({ error: "Not found" }, 404);
+  const [, id, action] = match;
+  const order = await readOrder(env, id);
+  let body: Record<string, unknown> = {};
+  if (request.method === "POST") body = (await readJson(request, 4096)).value ?? {};
+  const token = String(body.t ?? url.searchParams.get("t") ?? "");
+  if (!order || !order.payToken || !(await tokenMatches(token, order.payToken))) return json({ error: "That payment link isn't valid." }, 404);
+  const catalog = await readCatalog(env);
+  const payable = canPay(env, catalog);
+
+  if (!action && request.method === "GET") {
+    return json({ order: publicOrder(order), paypal: payable ? { clientId: env.PAYPAL_CLIENT_ID } : null, shop: catalog.settings.name });
+  }
+  if (request.method !== "POST") return json({ error: "Use POST" }, 405);
+  if (order.paid) return json({ error: "This order is already paid.", order: publicOrder(order) }, 409);
+  if (!payable) return json({ error: "PayPal isn't set up on this shop yet." }, 503);
+  if (order.amount === null || order.amount === undefined || !(order.amount > 0)) {
+    return json({ error: "This order doesn't have a price yet. I'll send you a link once it does." }, 409);
+  }
+
+  if (action === "create") {
     try {
-      await fetch(env.PRINTS_ORDER_WEBHOOK, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(orderWebhookBody(order, catalog.settings, origin)),
-      });
+      const created = await createPaypalOrder(env, order, catalog.settings);
+      order.paypalOrderId = created.id;
+      await saveOrder(env, order);
+      return json({ id: created.id });
     } catch (error) {
-      console.log(JSON.stringify({ event: "prints-order-webhook", error: String(error) }));
+      console.log(JSON.stringify({ event: "paypal-create", order: order.number, error: String(error) }));
+      return json({ error: "PayPal couldn't start the payment. Please try again in a minute." }, 502);
     }
   }
-  return json({ ok: true, id: order.id });
+
+  // capture
+  const paypalOrderId = String(body.paypalOrderId ?? "");
+  if (!paypalOrderId || paypalOrderId !== order.paypalOrderId) return json({ error: "That payment doesn't belong to this order." }, 400);
+  let result;
+  try {
+    result = await capturePaypalOrder(env, paypalOrderId);
+  } catch (error) {
+    const issue = (error as { issue?: string }).issue;
+    console.log(JSON.stringify({ event: "paypal-capture", order: order.number, error: String(error) }));
+    // The buyer's card or balance was turned down: PayPal lets them pick another way to pay.
+    if (issue === "INSTRUMENT_DECLINED") return json({ error: "PayPal declined that payment method.", retry: true }, 402);
+    return json({ error: "PayPal couldn't finish the payment. You haven't been charged; please try again." }, 502);
+  }
+  const read = readCapture(result, order);
+  if (!read.ok) {
+    console.log(JSON.stringify({ event: "paypal-capture", order: order.number, error: read.error }));
+    return json({ error: read.error }, 402);
+  }
+  order.paid = read.paid;
+  if (order.status === "new" || order.status === "replied") order.status = "printing";
+  order.updatedAt = now.toISOString();
+  await saveOrder(env, order);
+  await notify(env, paidWebhookBody(order, catalog.settings, url.origin));
+  return json({ ok: true, order: publicOrder(order) });
 }
 
 async function listOrders(env: Env) {
@@ -212,7 +304,9 @@ async function handleAdmin(request: Request, env: Env, url: URL, now: Date): Pro
   if (!(await isAdmin(request, env))) return json({ error: "Sign in first." }, 401);
 
   if (path === "/catalog") {
-    if (request.method === "GET") return json(await readCatalog(env));
+    if (request.method === "GET") {
+      return json({ ...(await readCatalog(env)), paypal: { ready: paypalConfigured(env), sandbox: env.PAYPAL_ENV === "sandbox" } });
+    }
     if (request.method === "PUT") {
       const body = await readJson(request, 2 * 1024 * 1024);
       if (body.error) return json({ error: body.error }, 400);
@@ -308,6 +402,13 @@ async function handleAdmin(request: Request, env: Env, url: URL, now: Date): Pro
     const body = await readJson(request, 8192);
     const status = String(body.value?.status ?? "");
     if (ORDER_STATUSES.includes(status)) order.status = status;
+    // A quoted price for a custom request, so the buyer's pay link works.
+    if ("amount" in (body.value ?? {}) && !order.paid) {
+      order.amount = body.value?.amount === null || body.value?.amount === "" ? null : cleanMoney(body.value?.amount);
+      order.currency = order.currency || (await readCatalog(env)).settings.currency;
+    }
+    if (!order.number) order.number = `AP-${order.id.slice(-6).toUpperCase()}`;
+    if (!order.payToken) order.payToken = crypto.randomUUID().replace(/-/g, "");
     if (typeof body.value?.note === "string") order.note = body.value.note.slice(0, 2000);
     order.updatedAt = now.toISOString();
     await env.PRINTS.put(key, JSON.stringify(order), {
@@ -353,7 +454,16 @@ export async function handleRequest(request: Request, env: Env, now = new Date()
   const { pathname } = url;
   try {
     if (pathname === "/api/shop") {
-      return json(publicCatalog(await readCatalog(env)), 200, { "cache-control": "public, max-age=30" });
+      const catalog = await readCatalog(env);
+      return json({ ...publicCatalog(catalog), checkout: canPay(env, catalog) }, 200, { "cache-control": "public, max-age=30" });
+    }
+    if (pathname.startsWith("/api/pay/")) return handlePay(request, env, url, now);
+    if (pathname.startsWith("/pay/")) {
+      const page = await env.ASSETS.fetch(new Request(new URL("/", url), request));
+      const headers = new Headers(page.headers);
+      headers.set("x-robots-tag", "noindex");
+      headers.set("referrer-policy", "no-referrer");
+      return new Response(page.body, { status: page.status, headers });
     }
     if (pathname === "/api/order") return handleOrder(request, env, now);
     if (pathname.startsWith("/api/admin/")) return handleAdmin(request, env, url, now);

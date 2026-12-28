@@ -5,6 +5,8 @@
   // Secret: ADMIN_TOKEN, the same password as azraelsmods.com/admin. scripts/ci-deploy.sh sets
   // it from the deploy agent; or `npx wrangler secret put ADMIN_TOKEN --config prints/wrangler.jsonc`.
   // Optional secret: PRINTS_ORDER_WEBHOOK, a Discord webhook pinged for each new order request.
+  // PayPal Checkout: PAYPAL_CLIENT_ID + PAYPAL_CLIENT_SECRET (secrets) from a PayPal REST app,
+  // and PAYPAL_ENV=sandbox while testing. Without them the shop takes requests only.
   // See prints/README.md.
   "name": "azraels-prints",
   "main": "./src/index.ts",
@@ -14,7 +16,7 @@
     "binding": "ASSETS",
     "html_handling": "drop-trailing-slash",
     "not_found_handling": "none",
-    "run_worker_first": ["/api/*", "/media/*", "/item/*"]
+    "run_worker_first": ["/api/*", "/media/*", "/item/*", "/pay/*"]
   },
   "r2_buckets": [{ "binding": "PRINTS", "bucket_name": "azraels-prints" }],
   "ratelimits": [
