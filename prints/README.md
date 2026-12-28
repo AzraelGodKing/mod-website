@@ -44,6 +44,25 @@ How it works:
   Discord gets a "Paid" message. A capture for a different amount is not marked paid.
 - Without the two secrets, or with the PayPal box unticked, the shop takes requests only.
 
+## Emails to buyers
+
+The order form asks for an email (required) and a Discord name (optional). When an order is
+switched to **Printing** in /admin, the buyer gets a short "your order AP-… is printing" email;
+at **Shipped** they get another, with the tracking note from the order card if you typed one.
+Each goes out once (switching back and forth doesn't repeat it); **Send again** resends.
+Replies go to the Contact email in Shop settings. Paying doesn't move the status, so the
+Printing email only goes out when you switch it.
+
+Sending uses [Resend](https://resend.com) (free for 3,000 emails a month, 100 a day):
+1. Sign up, **Domains → Add domain** `azraelsmods.com`, and add the DNS records it shows in
+   Cloudflare DNS (they don't touch the website or any email you receive).
+2. **API Keys → Create**, with "Sending access".
+3. Put `RESEND_API_KEY` and `PRINTS_EMAIL_FROM` (e.g. `Azrael's Prints <orders@azraelsmods.com>`)
+   on the deploy agent, or `npx wrangler secret put <NAME> --config prints/wrangler.jsonc`.
+
+Cloudflare's own Email Service works too (add a `send_email` binding named `EMAIL` and set
+`PRINTS_EMAIL_FROM`), but it can only email any address on the Workers Paid plan.
+
 ## Storage
 
 One R2 bucket, `azraels-prints` (binding `PRINTS`). `scripts/ci-deploy.sh` creates it if it
@@ -64,6 +83,7 @@ time-lapses; a 1080p minute is roughly 50 to 150 MB.
 | --- | --- | --- |
 | `ADMIN_TOKEN` | Yes | The `/admin` password. `ci-deploy.sh` copies the main site's `ADMIN_TOKEN` across on each deploy. |
 | `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET` | For checkout | From the PayPal REST app. |
+| `RESEND_API_KEY`, `PRINTS_EMAIL_FROM` | For emails | Resend key and the From line. Without them orders still work; /admin says nobody was emailed. |
 | `PAYPAL_ENV` | No | `sandbox` to use PayPal's test accounts. Unset means live. |
 | `PRINTS_ORDER_WEBHOOK` | No | A Discord webhook. Each new request is posted there (mentions are turned off). Put it on the deploy agent, or `npx wrangler secret put PRINTS_ORDER_WEBHOOK --config prints/wrangler.jsonc`. |
 

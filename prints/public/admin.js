@@ -624,6 +624,7 @@
   // ---- Orders -------------------------------------------------------------------------
 
   const ORDER_LABELS = { new: "New", replied: "Replied", printing: "Printing", shipped: "Shipped", done: "Done", declined: "Declined" };
+  const EMAIL_KINDS = ["printing", "shipped"];
   const ORDER_FILTERS = [
     ["open", "Open"],
     ["paid", "Paid"],
@@ -687,8 +688,14 @@
     note.value = order.note || "";
     const update = async (change) => {
       try {
-        Object.assign(order, await api(`/orders/${order.id}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(change) }));
+        const result = await api(`/orders/${order.id}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(change) });
+        const { emailError, ...saved } = result;
+        Object.assign(order, saved);
         renderOrders();
+        if (emailError) setSaveState(emailError, "error");
+        else if (change.status && ["printing", "shipped"].includes(change.status) && saved.emails?.[change.status]) {
+          setSaveState(`Emailed ${saved.email} that ${saved.number} is ${change.status}.`, "ok");
+        }
       } catch (error) {
         alertBox(error.message);
       }
@@ -760,7 +767,29 @@
       ),
       order.message ? el("blockquote", { text: order.message }) : null,
       payment,
+      emailLine(order, update),
       el("div", { class: "order-tools" }, status, note, remove),
+    );
+  }
+
+  // Which update emails went out, a tracking box for the Shipped email, and "send again".
+  function emailLine(order, update) {
+    if (!order.email) return null;
+    const sent = EMAIL_KINDS.filter((kind) => order.emails?.[kind]).map(
+      (kind) => `${kind === "printing" ? "Printing" : "Shipped"} email sent ${new Date(order.emails[kind].at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`,
+    );
+    const tracking = el("input", { class: "tracking", placeholder: "Tracking number or link (goes in the Shipped email)", "aria-label": "Tracking" });
+    tracking.value = order.trackingNote || "";
+    tracking.addEventListener("change", () => update({ trackingNote: tracking.value }));
+    const again = EMAIL_KINDS.includes(order.status) && order.emails?.[order.status]
+      ? el("button", { type: "button", class: "mini", text: "Send again", onclick: () => update({ resendEmail: order.status }) })
+      : null;
+    return el(
+      "div",
+      { class: "email-line" },
+      el("span", { class: "muted", text: sent.length ? `✉ ${sent.join(" · ")}` : catalog.email?.ready ? "✉ Switch to Printing to email them." : "✉ Email isn't set up yet, so no updates go out." }),
+      again,
+      order.status === "printing" || order.status === "shipped" ? tracking : null,
     );
   }
 
@@ -772,6 +801,9 @@
 
   function renderSettings() {
     const form = $("#settings-form");
+    $("#email-state").textContent = catalog.email?.ready
+      ? `Sending from ${catalog.email.from}. Replies go to the contact email below, if you set one.`
+      : "Not connected yet. Add RESEND_API_KEY and PRINTS_EMAIL_FROM to the site (see prints/README.md). Until then orders still work, but nobody gets an email.";
     $("#paypal-state").textContent = catalog.paypal?.ready
       ? `Connected to PayPal${catalog.paypal.sandbox ? " (sandbox: test payments only)" : ""}. Every order number goes to PayPal as the Invoice ID.`
       : "Not connected yet. Add PAYPAL_CLIENT_ID and PAYPAL_CLIENT_SECRET to the site (see prints/README.md). Until then the shop takes requests only.";

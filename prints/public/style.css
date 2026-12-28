@@ -203,3 +203,6 @@ dialog#lightbox::backdrop { background: rgb(0 0 0 / 85%); }
 .pay-total strong { font-size: 1.4rem; }
 #paypal-buttons { max-width: 420px; }
 .small-print { font-size: .88rem; margin-top: 16px; }
+.field-hint { margin: -6px 0 0; font-size: .88rem; }
+label.optional { font-weight: 600; }
+label.optional .muted { font-weight: 400; }

@@ -281,10 +281,16 @@
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
       const data = Object.fromEntries(new FormData(form));
-      if (!String(data.name || "").trim() || !String(data.contact || "").trim()) {
-        status.textContent = "Please add your name and how I can reach you.";
+      if (!String(data.name || "").trim()) {
+        status.textContent = "Please add your name.";
         status.dataset.kind = "error";
-        (String(data.name || "").trim() ? form.contact : form.name).focus();
+        form.name.focus();
+        return;
+      }
+      if (!form.email.checkValidity() || !String(data.email || "").trim()) {
+        status.textContent = "Please add a working email so I can tell you when it's printing.";
+        status.dataset.kind = "error";
+        form.email.focus();
         return;
       }
       if (!item && !String(data.message || "").trim()) {

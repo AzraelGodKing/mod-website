@@ -159,10 +159,11 @@ test("video entries keep their poster and time-lapse flag", () => {
 test("order requests need a name, a contact and something to print", () => {
   const catalog = cleanCatalog({ items: [{ id: "item-0001", title: "Vase", published: true }] }).catalog;
   assert.equal(parseOrder({ name: "Kat", contact: "" }, catalog).ok, false);
-  assert.equal(parseOrder({ name: "Kat", contact: "kat@x.y" }, catalog).ok, false);
-  assert.equal(parseOrder({ name: "Kat", contact: "kat@x.y", itemId: "gone" }, catalog).ok, false);
-  assert.equal(parseOrder({ name: "Bot", contact: "b", message: "hi", website: "spam.example" }, catalog).spam, true);
-  const ok = parseOrder({ name: "Kat", contact: "kat#1234", itemId: "item-0001", quantity: "500", color: "Gold" }, catalog);
+  assert.equal(parseOrder({ name: "Kat", contact: "kat@example.com" }, catalog).ok, false);
+  assert.equal(parseOrder({ name: "Kat", email: "not-an-email", message: "hi" }, catalog).ok, false);
+  assert.equal(parseOrder({ name: "Kat", contact: "kat@example.com", itemId: "gone" }, catalog).ok, false);
+  assert.equal(parseOrder({ name: "Bot", contact: "b@example.com", message: "hi", website: "spam.example" }, catalog).spam, true);
+  const ok = parseOrder({ name: "Kat", contact: "kat@example.com", discord: "kat#1234", itemId: "item-0001", quantity: "500", color: "Gold" }, catalog);
   assert.equal(ok.ok, true);
   assert.equal(ok.order.quantity, 100);
   assert.equal(ok.order.itemTitle, "Vase");
@@ -228,7 +229,7 @@ test("save, upload, serve with ranges, order, and clean up", async () => {
   assert.equal((await call(e, "/media/2026-12/missing.jpg")).status, 404);
 
   // An order lands in orders/ and the admin can mark it.
-  const order = await call(e, "/api/order", { method: "POST", body: { name: "Kat", contact: "kat@x.y", itemId: "vase-0001" } });
+  const order = await call(e, "/api/order", { method: "POST", body: { name: "Kat", contact: "kat@example.com", itemId: "vase-0001" } });
   assert.equal(order.status, 200);
   const { id } = await order.json();
   const list = await (await call(e, "/api/admin/orders", { headers: auth })).json();
@@ -246,7 +247,7 @@ test("save, upload, serve with ranges, order, and clean up", async () => {
 test("orders are refused while the shop is paused", async () => {
   const e = env();
   await call(e, "/api/admin/catalog", { method: "PUT", headers: auth, body: { settings: { acceptingOrders: false }, items: [] } });
-  const order = await call(e, "/api/order", { method: "POST", body: { name: "Kat", contact: "k", message: "a dragon" } });
+  const order = await call(e, "/api/order", { method: "POST", body: { name: "Kat", contact: "k@example.com", message: "a dragon" } });
   assert.equal(order.status, 403);
 });
 
@@ -320,7 +321,7 @@ test("the PayPal order carries the order number and adds up", () => {
 test("without PayPal set up, a priced item is a plain request", async () => {
   const e = env();
   await shopWithVase(e);
-  const body = await (await call(e, "/api/order", { method: "POST", body: { name: "Kat", contact: "k", itemId: "vase-0001" } })).json();
+  const body = await (await call(e, "/api/order", { method: "POST", body: { name: "Kat", contact: "k@example.com", itemId: "vase-0001" } })).json();
   assert.equal(body.payUrl, null);
   assert.match(body.number, /^AP-/);
   assert.equal((await (await call(e, "/api/shop")).json()).checkout, false);
@@ -332,7 +333,7 @@ test("pay for a priced item with PayPal: server sets the amount, order is marked
   try {
     await shopWithVase(e);
     assert.equal((await (await call(e, "/api/shop")).json()).checkout, true);
-    const placed = await (await call(e, "/api/order", { method: "POST", body: { name: "Kat", contact: "k@x.y", itemId: "vase-0001", quantity: 2 } })).json();
+    const placed = await (await call(e, "/api/order", { method: "POST", body: { name: "Kat", contact: "k@example.com", itemId: "vase-0001", quantity: 2 } })).json();
     assert.match(placed.payUrl, /^\/pay\/\d{14}-[a-f0-9]{6}\?t=[a-f0-9]{32}$/);
     const [path, query] = placed.payUrl.slice("/pay/".length).split("?t=");
     // The link needs its token.
@@ -341,7 +342,7 @@ test("pay for a priced item with PayPal: server sets the amount, order is marked
     assert.equal(view.order.amount, 30);
     assert.equal(view.order.number, placed.number);
     assert.equal(view.paypal.clientId, "client-id");
-    assert.equal(JSON.stringify(view).includes("k@x.y"), false);
+    assert.equal(JSON.stringify(view).includes("k@example.com"), false);
 
     const { id } = await (await call(e, `/api/pay/${path}/create`, { method: "POST", body: { t: query, amount: 0.01 } })).json();
     const sent = paypal.created.get(id).purchase_units[0];
@@ -355,7 +356,7 @@ test("pay for a priced item with PayPal: server sets the amount, order is marked
     const stored = (await (await call(e, "/api/admin/orders", { headers: auth })).json()).orders[0];
     assert.equal(stored.paid.captureId, "CAP1");
     assert.equal(stored.paid.shipTo, "Kat R, 1 Main St, Town NY 10001, US");
-    assert.equal(stored.status, "printing");
+    assert.equal(stored.status, "new");
     // Paid is final: no second payment, no new price.
     assert.equal((await call(e, `/api/pay/${path}/create`, { method: "POST", body: { t: query } })).status, 409);
     const patched = await (await call(e, `/api/admin/orders/${path}`, { method: "PATCH", headers: auth, body: { amount: "1" } })).json();
@@ -370,7 +371,7 @@ test("a capture for the wrong amount is not marked paid", async () => {
   const paypal = fakePaypal({ payAmount: "1.00" });
   try {
     await shopWithVase(e);
-    const placed = await (await call(e, "/api/order", { method: "POST", body: { name: "Kat", contact: "k", itemId: "vase-0001" } })).json();
+    const placed = await (await call(e, "/api/order", { method: "POST", body: { name: "Kat", contact: "k@example.com", itemId: "vase-0001" } })).json();
     const [path, query] = placed.payUrl.slice("/pay/".length).split("?t=");
     const { id } = await (await call(e, `/api/pay/${path}/create`, { method: "POST", body: { t: query } })).json();
     assert.equal((await call(e, `/api/pay/${path}/capture`, { method: "POST", body: { t: query, paypalOrderId: id } })).status, 402);
@@ -385,7 +386,7 @@ test("a custom request can be paid once a price is quoted", async () => {
   const paypal = fakePaypal();
   try {
     await shopWithVase(e);
-    const placed = await (await call(e, "/api/order", { method: "POST", body: { name: "Kat", contact: "k", message: "A dragon please" } })).json();
+    const placed = await (await call(e, "/api/order", { method: "POST", body: { name: "Kat", contact: "k@example.com", message: "A dragon please" } })).json();
     assert.equal(placed.payUrl, null);
     const order = (await (await call(e, "/api/admin/orders", { headers: auth })).json()).orders[0];
     assert.equal((await call(e, `/api/pay/${order.id}/create`, { method: "POST", body: { t: order.payToken } })).status, 409);
@@ -398,4 +399,75 @@ test("a custom request can be paid once a price is quoted", async () => {
   } finally {
     paypal.restore();
   }
+});
+
+// ---- Emails ---------------------------------------------------------------------------
+
+import { statusEmail } from "../prints/src/email.mjs";
+
+function fakeResend() {
+  const sent = [];
+  const real = globalThis.fetch;
+  globalThis.fetch = async (url, init = {}) => {
+    if (String(url) === "https://api.resend.com/emails") {
+      sent.push({ headers: init.headers, body: JSON.parse(init.body) });
+      return Response.json({ id: `re_${sent.length}` });
+    }
+    return real(url, init);
+  };
+  return { sent, restore: () => (globalThis.fetch = real) };
+}
+
+test("switching to Printing emails the buyer once; Shipped carries tracking", async () => {
+  const e = env({ RESEND_API_KEY: "re_key", PRINTS_EMAIL_FROM: "Shop <orders@shop.test>" });
+  const mail = fakeResend();
+  try {
+    await shopWithVase(e, { contactEmail: "me@shop.test" });
+    await call(e, "/api/order", { method: "POST", body: { name: "Kat Smith", email: "Kat@Example.com", discord: "katr", itemId: "vase-0001", quantity: 2 } });
+    const order = (await (await call(e, "/api/admin/orders", { headers: auth })).json()).orders[0];
+    assert.equal(order.email, "kat@example.com");
+    assert.equal(order.contact, "kat@example.com · Discord katr");
+    const patch = (body) => call(e, `/api/admin/orders/${order.id}`, { method: "PATCH", headers: auth, body }).then((r) => r.json());
+
+    await patch({ status: "replied" });
+    assert.equal(mail.sent.length, 0);
+    const printing = await patch({ status: "printing" });
+    assert.equal(mail.sent.length, 1);
+    assert.deepEqual(mail.sent[0].body.to, ["kat@example.com"]);
+    assert.equal(mail.sent[0].body.from, "Shop <orders@shop.test>");
+    assert.equal(mail.sent[0].body.reply_to, "me@shop.test");
+    assert.equal(mail.sent[0].body.subject, `Your order ${order.number} is printing`);
+    assert.match(mail.sent[0].body.text, /Hi Kat,\nGood news: Vase × 2 is on the printer now\./);
+    assert.ok(printing.emails.printing.at);
+    // Saving a note, or flipping back and forth, doesn't email again.
+    await patch({ note: "quoted" });
+    await patch({ status: "replied" });
+    await patch({ status: "printing" });
+    assert.equal(mail.sent.length, 1);
+    await patch({ resendEmail: "printing" });
+    assert.equal(mail.sent.length, 2);
+
+    await patch({ trackingNote: "USPS 9400 1000 0000 0000 0000 00" });
+    await patch({ status: "shipped" });
+    assert.equal(mail.sent.length, 3);
+    assert.match(mail.sent[2].body.text, /Tracking: USPS 9400/);
+  } finally {
+    mail.restore();
+  }
+});
+
+test("without email set up the switch still saves and says so", async () => {
+  const e = env();
+  await shopWithVase(e);
+  await call(e, "/api/order", { method: "POST", body: { name: "Kat", email: "kat@example.com", itemId: "vase-0001" } });
+  const order = (await (await call(e, "/api/admin/orders", { headers: auth })).json()).orders[0];
+  const result = await (await call(e, `/api/admin/orders/${order.id}`, { method: "PATCH", headers: auth, body: { status: "printing" } })).json();
+  assert.equal(result.status, "printing");
+  assert.match(result.emailError, /isn't set up/);
+});
+
+test("email text is escaped in HTML", () => {
+  const { html } = statusEmail("printing", { number: "AP-2", name: "<b>x</b>", itemTitle: "Vase <script>", quantity: 1 }, { name: "Shop & Co" }, "https://prints.test");
+  assert.ok(!html.includes("<script>"));
+  assert.ok(html.includes("Shop &amp; Co"));
 });
