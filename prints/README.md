@@ -54,10 +54,10 @@ Replies go to the Contact email in Shop settings. Paying doesn't move the status
 Printing email only goes out when you switch it.
 
 Sending uses [Resend](https://resend.com) (free for 3,000 emails a month, 100 a day):
-1. Sign up, **Domains → Add domain** `azraelsmods.com`, and add the DNS records it shows in
+1. Sign up, **Domains → Add domain** `mail.azraelsmods.com` (a subdomain, as Resend recommends; already done and verified), and add the DNS records it shows in
    Cloudflare DNS (they don't touch the website or any email you receive).
 2. **API Keys → Create**, with "Sending access".
-3. Put `RESEND_API_KEY` and `PRINTS_EMAIL_FROM` (e.g. `Azrael's Prints <orders@azraelsmods.com>`)
+3. Put `RESEND_API_KEY` and `PRINTS_EMAIL_FROM` (e.g. `Azrael's Prints <orders@mail.azraelsmods.com>`)
    on the deploy agent, or `npx wrangler secret put <NAME> --config prints/wrangler.jsonc`.
 
 **Free-plan limit and queue.** The site counts what it sends (`meta/email-usage.json`). Past

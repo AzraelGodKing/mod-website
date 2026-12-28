@@ -1,6 +1,6 @@
 // Emails to buyers when their order moves to Printing or Shipped. Sent through Resend
 // (RESEND_API_KEY) or, if the Worker has one, a Cloudflare Email Service binding (EMAIL),
-// from PRINTS_EMAIL_FROM, e.g. "Azrael's Prints <orders@azraelsmods.com>".
+// from PRINTS_EMAIL_FROM, e.g. "Azrael's Prints <orders@mail.azraelsmods.com>".
 // Each kind goes out once per order; order.emails remembers when.
 
 export const EMAIL_KINDS = ["printing", "shipped"];
