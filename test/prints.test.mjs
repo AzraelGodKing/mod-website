@@ -471,3 +471,90 @@ test("email text is escaped in HTML", () => {
   assert.ok(!html.includes("<script>"));
   assert.ok(html.includes("Shop &amp; Co"));
 });
+
+// ---- Email limits and queue -------------------------------------------------------------
+
+import { runQueue } from "../prints/src/index.ts";
+import { rollUsage, upgradeNotice } from "../prints/src/email.mjs";
+
+test("past the daily limit emails wait, then go out the next day; Discord hears once", async () => {
+  const e = env({ RESEND_API_KEY: "k", PRINTS_EMAIL_FROM: "Shop <o@shop.test>", PRINTS_EMAIL_DAILY_LIMIT: "2", PRINTS_ORDER_WEBHOOK: "https://discord.test/hook" });
+  const sent = [];
+  const pings = [];
+  const real = globalThis.fetch;
+  globalThis.fetch = async (url, init = {}) => {
+    if (String(url) === "https://api.resend.com/emails") {
+      sent.push(JSON.parse(init.body));
+      return Response.json({ id: `re_${sent.length}` });
+    }
+    if (String(url) === "https://discord.test/hook") {
+      pings.push(JSON.parse(init.body).content);
+      return new Response(null, { status: 204 });
+    }
+    return real(url, init);
+  };
+  try {
+    await shopWithVase(e);
+    const ids = [];
+    for (const n of [1, 2, 3, 4]) {
+      await call(e, "/api/order", { method: "POST", body: { name: `Buyer ${n}`, email: `b${n}@example.com`, itemId: "vase-0001" } });
+    }
+    const orders = (await (await call(e, "/api/admin/orders", { headers: auth })).json()).orders;
+    pings.length = 0; // the new-order pings
+    for (const order of orders) {
+      const r = await (await call(e, `/api/admin/orders/${order.id}`, { method: "PATCH", headers: auth, body: { status: "printing" } })).json();
+      ids.push(r);
+    }
+    assert.equal(sent.length, 2);
+    assert.ok(ids[2].emails.printing.queuedAt);
+    assert.ok(ids[2].emails.printing.resumesAt.endsWith("T00:00:00.000Z"));
+    assert.equal(pings.length, 1, "one Discord note for the day, not one per email");
+    assert.match(pings[0], /Upgrade to a paid Resend plan/);
+    assert.match(pings[0], /1 email is waiting/);
+
+    const status = (await (await call(e, "/api/admin/catalog", { headers: auth })).json()).email;
+    assert.equal(status.queued, 2);
+    assert.equal(status.today, 2);
+    assert.match(status.notice.text, /sent 2 emails this month/);
+
+    // Same day: nothing moves.
+    assert.deepEqual(await runQueue(e, new Date()), { sent: 0, left: 2 });
+    // Tomorrow: both go out, oldest first, and the orders say so.
+    const tomorrow = new Date(Date.now() + 86_400_000);
+    assert.deepEqual(await runQueue(e, tomorrow), { sent: 2, left: 0 });
+    assert.deepEqual(sent.slice(2).map((m) => m.to[0]), [ids[2].email, ids[3].email]);
+    const after = (await (await call(e, "/api/admin/orders", { headers: auth })).json()).orders.find((o) => o.id === ids[2].id);
+    assert.ok(after.emails.printing.at);
+  } finally {
+    globalThis.fetch = real;
+  }
+});
+
+test("a quota error from Resend queues the email instead of losing it", async () => {
+  const e = env({ RESEND_API_KEY: "k", PRINTS_EMAIL_FROM: "Shop <o@shop.test>" });
+  const real = globalThis.fetch;
+  globalThis.fetch = async (url) =>
+    String(url) === "https://api.resend.com/emails"
+      ? Response.json({ name: "daily_quota_exceeded", message: "You have reached your daily email sending quota." }, { status: 429 })
+      : new Response(null, { status: 204 });
+  try {
+    await shopWithVase(e);
+    await call(e, "/api/order", { method: "POST", body: { name: "Kat", email: "kat@example.com", itemId: "vase-0001" } });
+    const order = (await (await call(e, "/api/admin/orders", { headers: auth })).json()).orders[0];
+    const result = await (await call(e, `/api/admin/orders/${order.id}`, { method: "PATCH", headers: auth, body: { status: "printing" } })).json();
+    assert.equal(result.emailError, undefined);
+    assert.ok(result.emails.printing.queuedAt);
+  } finally {
+    globalThis.fetch = real;
+  }
+});
+
+test("usage rolls over by day and month, and the upgrade note starts at 80% of the month", () => {
+  const usage = rollUsage({ day: "2026-11-30", dayCount: 99, month: "2026-11", monthCount: 2500, months: {} }, new Date("2026-12-01T05:00:00Z"));
+  assert.deepEqual([usage.dayCount, usage.monthCount, usage.months["2026-11"]], [0, 0, 2500]);
+  const limits = { daily: 100, monthly: 3000, provider: "resend" };
+  assert.equal(upgradeNotice({ dayCount: 10, monthCount: 100 }, limits), null);
+  assert.equal(upgradeNotice({ dayCount: 10, monthCount: 2400 }, limits).level, "near");
+  assert.equal(upgradeNotice({ dayCount: 100, monthCount: 2400 }, limits, 3).level, "limit");
+  assert.equal(upgradeNotice({ dayCount: 100, monthCount: 2400 }, { ...limits, provider: "cloudflare" }, 3), null);
+});

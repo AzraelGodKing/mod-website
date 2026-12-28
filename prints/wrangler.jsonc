@@ -28,6 +28,8 @@
     }
   ],
   "routes": [{ "pattern": "prints.azraelsmods.com", "custom_domain": true }],
+  // Sends emails that waited for Resend's free daily/monthly allowance to reset.
+  "triggers": { "crons": ["7 * * * *"] },
   "observability": {
     "enabled": true,
     "logs": { "enabled": true, "head_sampling_rate": 1 }

@@ -105,6 +105,7 @@
           <h1>Order requests</h1>
           <div class="filters" id="order-filters"></div>
         </div>
+        <div class="upgrade-note" id="upgrade-note" role="status" hidden></div>
         <p class="muted" id="orders-empty" hidden>No requests yet. They show up here when someone sends the form on the shop.</p>
         <ul class="orders" id="orders"></ul>
       </section>
@@ -123,6 +124,7 @@
           <label class="check"><input type="checkbox" name="acceptingOrders" /> Taking order requests</label>
           <h2 class="settings-sub">Emails to buyers</h2>
           <p class="muted" id="email-state"></p>
+          <p class="muted" id="email-usage"></p>
           <label class="check"><input type="checkbox" name="emailUpdates" /> Email the buyer when I switch an order to Printing, and again at Shipped</label>
           <h2 class="settings-sub">PayPal checkout</h2>
           <p class="muted" id="paypal-state"></p>
