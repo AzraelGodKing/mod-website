@@ -1,0 +1,32 @@
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  // prints.azraelsmods.com: Azrael's 3D print shop. Photos, time-lapse videos, the item list
+  // and order requests all live in one R2 bucket (no KV, so the free KV limit is not touched).
+  // Secret: ADMIN_TOKEN, the same password as azraelsmods.com/admin. scripts/ci-deploy.sh sets
+  // it from the deploy agent; or `npx wrangler secret put ADMIN_TOKEN --config prints/wrangler.jsonc`.
+  // Optional secret: PRINTS_ORDER_WEBHOOK, a Discord webhook pinged for each new order request.
+  // See prints/README.md.
+  "name": "azraels-prints",
+  "main": "./src/index.ts",
+  "compatibility_date": "2026-10-02",
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "html_handling": "drop-trailing-slash",
+    "not_found_handling": "none",
+    "run_worker_first": ["/api/*", "/media/*", "/item/*"]
+  },
+  "r2_buckets": [{ "binding": "PRINTS", "bucket_name": "azraels-prints" }],
+  "ratelimits": [
+    {
+      "name": "ORDER_LIMIT",
+      "namespace_id": "4102",
+      "simple": { "limit": 5, "period": 60 }
+    }
+  ],
+  "routes": [{ "pattern": "prints.azraelsmods.com", "custom_domain": true }],
+  "observability": {
+    "enabled": true,
+    "logs": { "enabled": true, "head_sampling_rate": 1 }
+  }
+}

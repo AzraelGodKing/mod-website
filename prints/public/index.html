@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Azrael's Prints</title>
+    <meta name="description" content="Small-batch 3D prints, made to order. Photos and time-lapse videos of every piece." />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Azrael's Prints" />
+    <meta property="og:description" content="Small-batch 3D prints, made to order. Photos and time-lapse videos of every piece." />
+    <meta property="og:image" content="" />
+    <meta name="theme-color" content="#f6f1ea" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#16130f" media="(prefers-color-scheme: dark)" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/style.css" />
+    <script src="/shop.js" defer></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="top">
+      <div class="wrap top-row">
+        <a class="brand" href="/" data-nav>
+          <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+            <path d="M16 3 28 9.5v13L16 29 4 22.5v-13Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
+            <path d="M4 13.5 16 20l12-6.5M4 17.5 16 24l12-6.5" fill="none" stroke="currentColor" stroke-width="1.5" opacity=".55" />
+          </svg>
+          <span data-shop-name>Azrael's Prints</span>
+        </a>
+        <nav class="top-nav" aria-label="Main">
+          <a href="/#shop" data-nav>Shop</a>
+          <a href="/#timelapses" data-nav data-timelapse-link>Time-lapses</a>
+          <a href="/#request" data-nav class="pill-link">Request a print</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main">
+      <!-- The shop: hero, item grid, time-lapses, custom request. Hidden while an item is open. -->
+      <div id="home-view">
+        <section class="hero">
+          <div class="wrap hero-grid">
+            <div class="hero-copy">
+              <p class="eyebrow">3D printed, one layer at a time</p>
+              <h1 data-shop-tagline>Small-batch 3D prints, made to order.</h1>
+              <p class="lede" data-shop-about></p>
+              <div class="hero-actions">
+                <a class="button" href="#shop">Browse prints</a>
+                <a class="button ghost" href="#timelapses" data-timelapse-link>Watch them print</a>
+              </div>
+            </div>
+            <figure class="hero-media" id="hero-media" hidden>
+              <video id="hero-video" muted loop playsinline preload="none" aria-label="Time-lapse of a print"></video>
+              <figcaption><span class="rec" aria-hidden="true"></span> <span id="hero-caption">Time-lapse</span></figcaption>
+            </figure>
+          </div>
+        </section>
+
+        <section class="wrap section" id="shop" aria-labelledby="shop-title">
+          <div class="section-head">
+            <h2 id="shop-title">Prints</h2>
+            <div class="filters" id="filters" role="group" aria-label="Filter prints"></div>
+          </div>
+          <p class="status-line" id="shop-status" role="status">Loading the shop…</p>
+          <ul class="grid" id="grid"></ul>
+        </section>
+
+        <section class="section band" id="timelapses" aria-labelledby="tl-title" hidden>
+          <div class="wrap">
+            <div class="section-head">
+              <h2 id="tl-title">Time-lapses</h2>
+              <p class="muted">Hours of printing, squeezed into a minute.</p>
+            </div>
+            <ul class="tl-grid" id="tl-grid"></ul>
+          </div>
+        </section>
+
+        <section class="wrap section narrow" id="request" aria-labelledby="request-title">
+          <h2 id="request-title">Something else in mind?</h2>
+          <p class="muted">Send me a link to a model, a sketch of an idea, or a colour you'd like. I'll reply with what's possible and a price.</p>
+          <div data-order-form="custom"></div>
+        </section>
+      </div>
+
+      <!-- One item, at /item/<slug>. -->
+      <article id="item-view" class="wrap item" hidden>
+        <a class="back" href="/#shop" data-nav>← All prints</a>
+        <div class="item-grid">
+          <div class="gallery">
+            <div class="stage" id="stage"></div>
+            <ul class="thumbs" id="thumbs" aria-label="Photos and videos"></ul>
+          </div>
+          <div class="item-info">
+            <p class="eyebrow" id="item-category"></p>
+            <h1 id="item-title"></h1>
+            <p class="price" id="item-price"></p>
+            <p class="status-pill" id="item-status"></p>
+            <p class="item-summary" id="item-summary"></p>
+            <dl class="specs" id="item-specs"></dl>
+            <div class="item-description" id="item-description"></div>
+            <section class="item-order" aria-labelledby="order-title">
+              <h2 id="order-title">Request this print</h2>
+              <div data-order-form="item"></div>
+            </section>
+          </div>
+        </div>
+      </article>
+    </main>
+
+    <footer class="foot">
+      <div class="wrap foot-row">
+        <span>© <span id="year"></span> <span data-shop-name>Azrael's Prints</span></span>
+        <span class="muted" id="foot-note"></span>
+        <a href="https://azraelsmods.com">azraelsmods.com</a>
+      </div>
+    </footer>
+
+    <dialog id="lightbox" aria-label="Photo">
+      <button class="lightbox-close" type="button" aria-label="Close">×</button>
+      <img id="lightbox-img" alt="" />
+    </dialog>
+
+    <template id="order-template">
+      <form class="order-form" novalidate>
+        <div class="field-row">
+          <label>Your name <input name="name" autocomplete="name" required maxlength="80" /></label>
+          <label>Email or Discord <input name="contact" autocomplete="email" required maxlength="200" /></label>
+        </div>
+        <div class="field-row item-only">
+          <label>How many <input name="quantity" type="number" min="1" max="100" value="1" inputmode="numeric" /></label>
+          <label class="color-field">Colour <select name="color"></select></label>
+        </div>
+        <label>Anything I should know? <textarea name="message" rows="4" maxlength="3000"></textarea></label>
+        <label class="hp" aria-hidden="true">Website <input name="website" tabindex="-1" autocomplete="off" /></label>
+        <p class="order-note muted" data-order-note></p>
+        <div class="form-actions">
+          <button class="button" type="submit">Send request</button>
+          <p class="form-status" role="status" aria-live="polite"></p>
+        </div>
+      </form>
+    </template>
+  </body>
+</html>

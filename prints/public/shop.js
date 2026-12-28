@@ -1,0 +1,385 @@
+// The shop page. Reads /api/shop once and shows either the shop (/) or one item
+// (/item/<slug>). Everything from the catalog goes in with textContent, never as HTML.
+(() => {
+  const $ = (selector, root = document) => root.querySelector(selector);
+  const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+  const el = (tag, props = {}, ...children) => {
+    const node = document.createElement(tag);
+    for (const [key, value] of Object.entries(props)) {
+      if (value === undefined || value === null || value === false) continue;
+      if (key === "class") node.className = value;
+      else if (key === "text") node.textContent = value;
+      else if (key in node && typeof value !== "string") node[key] = value;
+      else node.setAttribute(key, value === true ? "" : value);
+    }
+    node.append(...children.filter((child) => child !== null && child !== undefined && child !== false));
+    return node;
+  };
+  const mediaUrl = (key) => (key ? `/${key.split("/").map(encodeURIComponent).join("/")}` : "");
+  const STATUS_LABEL = { available: "Ready to ship", "made-to-order": "Made to order", "sold-out": "Sold out" };
+
+  let shop = { settings: {}, items: [] };
+  let filter = { category: "", timelapseOnly: false };
+
+  const money = (value) => {
+    if (value === null || value === undefined) return "";
+    try {
+      return new Intl.NumberFormat(undefined, { style: "currency", currency: shop.settings.currency || "USD" }).format(value);
+    } catch {
+      return `$${value.toFixed(2)}`;
+    }
+  };
+  const priceText = (item) => {
+    const price = money(item.price);
+    if (price && item.priceNote) return `${price} ${item.priceNote}`;
+    return price || item.priceNote || "Ask for a price";
+  };
+  const cover = (item) => item.media.find((media) => media.type === "image") ?? item.media[0];
+  const coverSrc = (media, big = false) => {
+    if (!media) return "";
+    if (media.type === "video") return media.poster ? mediaUrl(media.poster) : "";
+    return mediaUrl(big ? media.key : (media.thumb ?? media.key));
+  };
+  const timelapses = (item) => item.media.filter((media) => media.type === "video");
+
+  // ---- Shop view ----------------------------------------------------------------------
+
+  function applySettings() {
+    const { settings } = shop;
+    for (const node of $$("[data-shop-name]")) node.textContent = settings.name || "3D prints";
+    $("[data-shop-tagline]").textContent = settings.tagline || "3D prints";
+    $("[data-shop-about]").textContent = settings.about || "";
+    $("#year").textContent = String(new Date().getFullYear());
+    $("#foot-note").textContent = settings.contactEmail ? `Questions? ${settings.contactEmail}` : "";
+  }
+
+  function renderFilters() {
+    const box = $("#filters");
+    box.replaceChildren();
+    const categories = [...new Set(shop.items.map((item) => item.category).filter(Boolean))].sort();
+    const chip = (label, active, onClick, pressed = active) =>
+      el("button", { type: "button", class: `chip${active ? " on" : ""}`, "aria-pressed": String(pressed), text: label, onclick: onClick });
+    if (categories.length > 1) {
+      box.append(chip("All", !filter.category, () => setFilter({ category: "" })));
+      for (const category of categories) box.append(chip(category, filter.category === category, () => setFilter({ category })));
+    }
+    if (shop.items.some((item) => timelapses(item).length)) {
+      box.append(
+        chip("▶ Has time-lapse", filter.timelapseOnly, () => setFilter({ timelapseOnly: !filter.timelapseOnly })),
+      );
+    }
+  }
+
+  function setFilter(change) {
+    filter = { ...filter, ...change };
+    renderFilters();
+    renderGrid();
+  }
+
+  function card(item) {
+    const media = cover(item);
+    const src = coverSrc(media);
+    const hasVideo = timelapses(item).length > 0;
+    const link = el("a", { href: `/item/${encodeURIComponent(item.slug)}`, class: "card-link", "data-nav": true });
+    const pic = el("div", { class: "card-pic" });
+    if (src) pic.append(el("img", { src, alt: media.alt || item.title, loading: "lazy", decoding: "async" }));
+    else pic.append(el("div", { class: "card-blank", "aria-hidden": "true" }));
+    if (hasVideo) pic.append(el("span", { class: "badge", text: "▶ Time-lapse" }));
+    if (item.status === "sold-out") pic.append(el("span", { class: "badge sold", text: "Sold out" }));
+    link.append(
+      pic,
+      el(
+        "div",
+        { class: "card-body" },
+        el("h3", { text: item.title }),
+        item.summary ? el("p", { class: "card-summary", text: item.summary }) : null,
+        el("p", { class: "card-price", text: priceText(item) }),
+      ),
+    );
+    return el("li", { class: `card${item.featured ? " featured" : ""}` }, link);
+  }
+
+  function renderGrid() {
+    const grid = $("#grid");
+    const status = $("#shop-status");
+    const items = shop.items.filter(
+      (item) => (!filter.category || item.category === filter.category) && (!filter.timelapseOnly || timelapses(item).length),
+    );
+    // Featured first, then newest.
+    items.sort((a, b) => Number(b.featured) - Number(a.featured) || String(b.createdAt).localeCompare(String(a.createdAt)));
+    grid.replaceChildren(...items.map(card));
+    if (!shop.items.length) status.textContent = "The first prints are on the bed. Check back soon, or send a request below.";
+    else if (!items.length) status.textContent = "Nothing matches those filters.";
+    else status.textContent = "";
+    status.hidden = !status.textContent;
+  }
+
+  function renderTimelapses() {
+    const list = [];
+    for (const item of shop.items) for (const video of timelapses(item)) if (video.timelapse !== false) list.push({ item, video });
+    const section = $("#timelapses");
+    section.hidden = !list.length;
+    for (const link of $$("[data-timelapse-link]")) link.hidden = !list.length;
+    $("#tl-grid").replaceChildren(
+      ...list.slice(0, 12).map(({ item, video }) =>
+        el(
+          "li",
+          { class: "tl-card" },
+          el("video", {
+            src: mediaUrl(video.key),
+            poster: video.poster ? mediaUrl(video.poster) : undefined,
+            controls: true,
+            muted: true,
+            playsInline: true,
+            preload: "none",
+            "aria-label": `Time-lapse: ${item.title}`,
+          }),
+          el(
+            "div",
+            { class: "tl-meta" },
+            el("a", { href: `/item/${encodeURIComponent(item.slug)}`, "data-nav": true, text: item.title }),
+            video.duration ? el("span", { class: "muted", text: duration(video.duration) }) : null,
+          ),
+        ),
+      ),
+    );
+
+    // The hero plays the newest featured time-lapse (or the newest one), muted, on a loop.
+    const pick = list.find(({ item }) => item.featured) ?? list[0];
+    const hero = $("#hero-media");
+    hero.hidden = !pick;
+    if (pick) {
+      const video = $("#hero-video");
+      if (pick.video.poster) video.poster = mediaUrl(pick.video.poster);
+      video.src = mediaUrl(pick.video.key);
+      $("#hero-caption").textContent = `Time-lapse · ${pick.item.title}`;
+      const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (calm) video.controls = true;
+      else {
+        video.preload = "auto";
+        video.play().catch(() => (video.controls = true));
+      }
+    }
+  }
+
+  const duration = (seconds) => {
+    const s = Math.round(seconds);
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+  };
+
+  // ---- Item view ----------------------------------------------------------------------
+
+  function showStage(media, item) {
+    const stage = $("#stage");
+    stage.replaceChildren();
+    if (!media) {
+      stage.append(el("div", { class: "card-blank big", "aria-hidden": "true" }));
+      return;
+    }
+    if (media.type === "video") {
+      stage.append(
+        el("video", {
+          src: mediaUrl(media.key),
+          poster: media.poster ? mediaUrl(media.poster) : undefined,
+          controls: true,
+          playsInline: true,
+          preload: "metadata",
+          "aria-label": media.alt || `Time-lapse: ${item.title}`,
+        }),
+      );
+    } else {
+      const img = el("img", { src: mediaUrl(media.key), alt: media.alt || item.title, decoding: "async" });
+      const zoom = el("button", { type: "button", class: "zoom", "aria-label": "Open photo full size" }, img);
+      zoom.addEventListener("click", () => openLightbox(mediaUrl(media.key), media.alt || item.title));
+      stage.append(zoom);
+    }
+    for (const thumb of $$("#thumbs button")) thumb.setAttribute("aria-current", String(thumb.dataset.key === media.key));
+  }
+
+  function renderItem(item) {
+    document.title = `${item.title} · ${shop.settings.name || "3D prints"}`;
+    $("#item-category").textContent = item.category || "";
+    $("#item-title").textContent = item.title;
+    $("#item-price").textContent = priceText(item);
+    const status = $("#item-status");
+    status.textContent = STATUS_LABEL[item.status] ?? "";
+    status.dataset.status = item.status;
+    $("#item-summary").textContent = item.summary || "";
+    const specs = $("#item-specs");
+    specs.replaceChildren();
+    for (const [label, value] of [
+      ["Material", item.material],
+      ["Colours", item.colors?.join(", ")],
+      ["Size", item.size],
+      ["Print time", item.printTime],
+    ]) {
+      if (value) specs.append(el("div", {}, el("dt", { text: label }), el("dd", { text: value })));
+    }
+    const description = $("#item-description");
+    description.replaceChildren(...String(item.description || "").split(/\n{2,}/).filter(Boolean).map((para) => el("p", { text: para })));
+
+    // Videos go first in the strip so the time-lapse is easy to find, but a photo opens first.
+    const ordered = [...item.media];
+    const thumbs = $("#thumbs");
+    thumbs.replaceChildren(
+      ...ordered.map((media, index) => {
+        const src = coverSrc(media);
+        const button = el(
+          "button",
+          {
+            type: "button",
+            "data-key": media.key,
+            "aria-label": media.type === "video" ? `Play time-lapse ${index + 1}` : `Show photo ${index + 1}`,
+          },
+          src ? el("img", { src, alt: "", loading: "lazy" }) : el("span", { class: "thumb-blank" }),
+          media.type === "video" ? el("span", { class: "thumb-play", "aria-hidden": "true", text: "▶" }) : null,
+        );
+        button.addEventListener("click", () => showStage(media, item));
+        return el("li", {}, button);
+      }),
+    );
+    thumbs.hidden = ordered.length < 2;
+    showStage(cover(item), item);
+    mountForms(item);
+  }
+
+  // ---- Order form ---------------------------------------------------------------------
+
+  function mountForms(item) {
+    for (const slot of $$("[data-order-form]")) {
+      const forItem = slot.dataset.orderForm === "item";
+      if (forItem && !item) continue;
+      if (!forItem && slot.childElementCount) continue;
+      slot.replaceChildren(buildForm(forItem ? item : null));
+    }
+  }
+
+  function buildForm(item) {
+    const form = $("#order-template").content.firstElementChild.cloneNode(true);
+    const accepting = shop.settings.acceptingOrders !== false;
+    $("[data-order-note]", form).textContent = shop.settings.orderNote || "";
+    if (!item) {
+      for (const node of $$(".item-only", form)) node.remove();
+      $("textarea", form).required = true;
+      $("textarea", form).previousSibling.textContent = "What would you like printed? ";
+    } else {
+      const select = $("select", form);
+      const colors = item.colors?.length ? item.colors : [];
+      if (colors.length) select.append(el("option", { value: "", text: "No preference" }), ...colors.map((c) => el("option", { value: c, text: c })));
+      else $(".color-field", form).remove();
+      if (item.status === "sold-out") $("textarea", form).placeholder = "This one is sold out, but I can print another. Let me know!";
+    }
+    const status = $(".form-status", form);
+    const submit = $("button[type=submit]", form);
+    if (!accepting) {
+      submit.disabled = true;
+      status.textContent = "Requests are paused for now. Please check back soon.";
+    }
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const data = Object.fromEntries(new FormData(form));
+      if (!String(data.name || "").trim() || !String(data.contact || "").trim()) {
+        status.textContent = "Please add your name and how I can reach you.";
+        status.dataset.kind = "error";
+        (String(data.name || "").trim() ? form.contact : form.name).focus();
+        return;
+      }
+      if (!item && !String(data.message || "").trim()) {
+        status.textContent = "Tell me a little about what you'd like printed.";
+        status.dataset.kind = "error";
+        form.message.focus();
+        return;
+      }
+      submit.disabled = true;
+      status.dataset.kind = "";
+      status.textContent = "Sending…";
+      try {
+        const response = await fetch("/api/order", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ ...data, itemId: item?.id ?? "" }),
+        });
+        const body = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(body.error || "That didn't go through. Please try again.");
+        form.replaceChildren(
+          el(
+            "div",
+            { class: "sent" },
+            el("p", { class: "sent-title", text: "Thanks! Your request is in." }),
+            el("p", { class: "muted", text: "I'll reply soon with a price and when it can be printed." }),
+          ),
+        );
+      } catch (error) {
+        status.textContent = error.message;
+        status.dataset.kind = "error";
+        submit.disabled = false;
+      }
+    });
+    return form;
+  }
+
+  // ---- Lightbox -----------------------------------------------------------------------
+
+  function openLightbox(src, alt) {
+    const box = $("#lightbox");
+    $("#lightbox-img").src = src;
+    $("#lightbox-img").alt = alt;
+    box.showModal();
+  }
+  $("#lightbox").addEventListener("click", (event) => {
+    if (event.target.id !== "lightbox-img") $("#lightbox").close();
+  });
+
+  // ---- Routing ------------------------------------------------------------------------
+
+  function route() {
+    const match = /^\/item\/([^/]+)\/?$/.exec(location.pathname);
+    const item = match ? shop.items.find((entry) => entry.slug === decodeURIComponent(match[1])) : null;
+    $("#home-view").hidden = Boolean(item);
+    $("#item-view").hidden = !item;
+    if (item) {
+      renderItem(item);
+      window.scrollTo(0, 0);
+      return;
+    }
+    document.title = shop.settings.name || "3D prints";
+    if (match) {
+      history.replaceState(null, "", "/");
+      $("#shop-status").textContent = "That print isn't listed any more. Here's everything else.";
+      $("#shop-status").hidden = false;
+    }
+    const target = location.hash && document.getElementById(location.hash.slice(1));
+    if (target) target.scrollIntoView();
+  }
+
+  document.addEventListener("click", (event) => {
+    const link = event.target.closest("a[data-nav]");
+    if (!link || event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
+    const url = new URL(link.href);
+    if (url.origin !== location.origin) return;
+    event.preventDefault();
+    const sameView = url.pathname === location.pathname;
+    history.pushState(null, "", url.pathname + url.hash);
+    if (sameView && url.hash) document.getElementById(url.hash.slice(1))?.scrollIntoView({ behavior: "smooth" });
+    else route();
+  });
+  window.addEventListener("popstate", route);
+
+  async function start() {
+    try {
+      const response = await fetch("/api/shop");
+      if (!response.ok) throw new Error();
+      shop = await response.json();
+    } catch {
+      $("#shop-status").textContent = "The shop didn't load. Please refresh the page.";
+      return;
+    }
+    applySettings();
+    renderFilters();
+    renderGrid();
+    renderTimelapses();
+    mountForms(null);
+    route();
+  }
+  start();
+})();
