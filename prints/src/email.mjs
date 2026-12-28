@@ -56,6 +56,150 @@ export async function sendEmail(env, { to, subject, text, html, replyTo }, fetch
     body: JSON.stringify({ from: env.PRINTS_EMAIL_FROM, to: [to], subject, text, html, ...(replyTo ? { reply_to: replyTo } : {}) }),
   });
   const body = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(body.message || `Resend said ${response.status}`);
+  if (!response.ok) throw new Error(`Resend said ${response.status}${body.message ? `: ${body.message}` : ""}`);
   return { id: body.id ?? "" };
+}
+
+// ---- Free-plan limits and the queue ----------------------------------------------------
+// Resend's free plan sends 100 emails a day and 3,000 a month. Past either, an email waits in
+// email-queue/ and the hourly cron sends it once there is room again (the next UTC day, or
+// the next month). The counts live in meta/email-usage.json. A Cloudflare EMAIL binding is
+// not limited here.
+
+export const USAGE_KEY = "meta/email-usage.json";
+export const QUEUE_PREFIX = "email-queue/";
+export const NOTICE_SHARE = 0.8;
+
+export function emailLimits(env) {
+  if (env.EMAIL) return { daily: Infinity, monthly: Infinity, provider: "cloudflare" };
+  const number = (value, fallback) => (Number(value) > 0 ? Number(value) : fallback);
+  return {
+    daily: number(env.PRINTS_EMAIL_DAILY_LIMIT, 100),
+    monthly: number(env.PRINTS_EMAIL_MONTHLY_LIMIT, 3000),
+    provider: "resend",
+  };
+}
+
+export function rollUsage(usage, now = new Date()) {
+  const day = now.toISOString().slice(0, 10);
+  const month = day.slice(0, 7);
+  const next = { day, dayCount: 0, month, monthCount: 0, months: {}, notices: {}, ...(usage ?? {}) };
+  next.months = { ...(next.months ?? {}) };
+  if (next.day !== day) Object.assign(next, { day, dayCount: 0 });
+  if (next.month !== month) {
+    if (next.month) next.months[next.month] = next.monthCount;
+    Object.assign(next, { month, monthCount: 0 });
+  }
+  // Keep a year of monthly totals.
+  for (const key of Object.keys(next.months).sort().slice(0, -12)) delete next.months[key];
+  return next;
+}
+
+export function hasRoom(usage, limits) {
+  return usage.dayCount < limits.daily && usage.monthCount < limits.monthly;
+}
+
+// When the next email can go: the next UTC midnight, or the 1st of next month.
+export function resumesAt(usage, limits, now = new Date()) {
+  if (usage.monthCount >= limits.monthly) return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1)).toISOString();
+  if (usage.dayCount >= limits.daily) return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1)).toISOString();
+  return null;
+}
+
+// The "time to upgrade" note for /admin and Discord, or null while well under the limits.
+export function upgradeNotice(usage, limits, queued = 0) {
+  if (limits.provider !== "resend") return null;
+  const nearMonth = usage.monthCount >= limits.monthly * NOTICE_SHARE;
+  if (!queued && !nearMonth && usage.dayCount < limits.daily) return null;
+  const parts = [`Hey, the shop has sent ${usage.monthCount} emails this month and ${usage.dayCount} today.`];
+  parts.push(`Resend's free plan stops at ${limits.daily} a day and ${limits.monthly.toLocaleString("en-US")} a month.`);
+  if (queued) parts.push(`${queued} ${queued === 1 ? "email is" : "emails are"} waiting and will go out when the limit resets.`);
+  parts.push("Upgrade to a paid Resend plan so buyers aren't kept waiting.");
+  return { text: parts.join(" "), queued, level: queued || usage.monthCount >= limits.monthly ? "limit" : "near" };
+}
+
+export async function readUsage(bucket, now = new Date()) {
+  const object = await bucket.get(USAGE_KEY);
+  let stored = null;
+  try {
+    stored = object ? JSON.parse(await object.text()) : null;
+  } catch {}
+  return rollUsage(stored, now);
+}
+
+export async function writeUsage(bucket, usage) {
+  await bucket.put(USAGE_KEY, JSON.stringify(usage), { httpMetadata: { contentType: "application/json" } });
+}
+
+export async function queuedEmails(bucket) {
+  const keys = [];
+  let cursor;
+  do {
+    const page = await bucket.list({ prefix: QUEUE_PREFIX, cursor, limit: 1000 });
+    keys.push(...page.objects.map((object) => object.key));
+    cursor = page.truncated ? page.cursor : undefined;
+  } while (cursor);
+  return keys.sort();
+}
+
+const quotaError = (error) => /quota|rate.?limit|429/i.test(String(error?.message ?? error));
+
+// Sends now if there is room, otherwise queues. Returns { sent: {id} } or { queued: {at, resumesAt} }.
+export async function deliver(env, bucket, message, meta = {}, now = new Date(), fetchImpl = fetch) {
+  const limits = emailLimits(env);
+  const usage = await readUsage(bucket, now);
+  const queue = async () => {
+    const key = `${QUEUE_PREFIX}${now.toISOString().replace(/[-:.TZ]/g, "")}-${crypto.randomUUID().slice(0, 6)}.json`;
+    await bucket.put(key, JSON.stringify({ ...message, ...meta, queuedAt: now.toISOString() }), {
+      httpMetadata: { contentType: "application/json" },
+    });
+    await writeUsage(bucket, usage);
+    return { queued: { at: now.toISOString(), resumesAt: resumesAt(usage, limits, now) } };
+  };
+  // Older queued emails go first, so a new one never jumps the line.
+  if (!hasRoom(usage, limits) || (limits.provider === "resend" && (await queuedEmails(bucket)).length)) return queue();
+  try {
+    const sent = await sendEmail(env, message, fetchImpl);
+    usage.dayCount += 1;
+    usage.monthCount += 1;
+    await writeUsage(bucket, usage);
+    return { sent };
+  } catch (error) {
+    if (!quotaError(error)) throw error;
+    // Resend counted differently than we did (other sends on the same account): trust it.
+    usage.dayCount = Math.max(usage.dayCount, limits.daily);
+    return queue();
+  }
+}
+
+// The hourly cron: send what fits. onSent(entry, result) records it on the order.
+export async function drainQueue(env, bucket, onSent, now = new Date(), fetchImpl = fetch) {
+  const limits = emailLimits(env);
+  const usage = await readUsage(bucket, now);
+  let sent = 0;
+  for (const key of await queuedEmails(bucket)) {
+    if (!hasRoom(usage, limits)) break;
+    const object = await bucket.get(key);
+    if (!object) continue;
+    const entry = JSON.parse(await object.text());
+    try {
+      const result = await sendEmail(env, entry, fetchImpl);
+      usage.dayCount += 1;
+      usage.monthCount += 1;
+      sent += 1;
+      await bucket.delete(key);
+      await onSent?.(entry, result);
+    } catch (error) {
+      if (quotaError(error)) {
+        usage.dayCount = Math.max(usage.dayCount, limits.daily);
+        break;
+      }
+      // A bad address won't get better: drop it and say so in the logs.
+      console.log(JSON.stringify({ event: "prints-email-queue", key, error: String(error) }));
+      await bucket.delete(key);
+      await onSent?.(entry, null, String(error));
+    }
+  }
+  await writeUsage(bucket, usage);
+  return { sent, left: (await queuedEmails(bucket)).length, usage };
 }

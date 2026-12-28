@@ -641,6 +641,7 @@
   };
 
   async function loadOrders() {
+    refreshEmailUsage();
     try {
       const result = await api("/orders");
       orders = result.orders;
@@ -693,8 +694,13 @@
         Object.assign(order, saved);
         renderOrders();
         if (emailError) setSaveState(emailError, "error");
-        else if (change.status && ["printing", "shipped"].includes(change.status) && saved.emails?.[change.status]) {
-          setSaveState(`Emailed ${saved.email} that ${saved.number} is ${change.status}.`, "ok");
+        else if ((change.status || change.resendEmail) && saved.emails?.[change.status || change.resendEmail]) {
+          const info = saved.emails[change.status || change.resendEmail];
+          setSaveState(
+            info.at ? `Emailed ${saved.email} about ${saved.number}.` : `Daily email limit reached: the email to ${saved.email} is queued.`,
+            info.at ? "ok" : "error",
+          );
+          refreshEmailUsage();
         }
       } catch (error) {
         alertBox(error.message);
@@ -772,16 +778,45 @@
     );
   }
 
+  const shortTime = (iso) => new Date(iso).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
+
+  // Counts against Resend's free allowance, and the "time to upgrade" note.
+  function renderEmailUsage() {
+    const email = catalog.email;
+    const note = $("#upgrade-note");
+    note.hidden = !email?.notice;
+    if (email?.notice) {
+      note.dataset.level = email.notice.level;
+      note.textContent = `${email.notice.text}${email.resumesAt ? ` Waiting emails start going out again around ${shortTime(email.resumesAt)}.` : ""}`;
+    }
+    $("#email-usage").textContent =
+      email?.ready && email.daily
+        ? `Sent today: ${email.today} of ${email.daily}. This month: ${email.month} of ${email.monthly.toLocaleString()}.${email.lastMonth !== null ? ` Last month: ${email.lastMonth}.` : ""}${email.queued ? ` Waiting: ${email.queued}.` : ""}`
+        : "";
+  }
+
+  async function refreshEmailUsage() {
+    try {
+      const fresh = await api("/catalog");
+      catalog.email = fresh.email;
+      renderEmailUsage();
+    } catch {}
+  }
+
   // Which update emails went out, a tracking box for the Shipped email, and "send again".
   function emailLine(order, update) {
     if (!order.email) return null;
-    const sent = EMAIL_KINDS.filter((kind) => order.emails?.[kind]).map(
-      (kind) => `${kind === "printing" ? "Printing" : "Shipped"} email sent ${new Date(order.emails[kind].at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`,
-    );
+    const label = (kind) => (kind === "printing" ? "Printing" : "Shipped");
+    const sent = EMAIL_KINDS.filter((kind) => order.emails?.[kind]).map((kind) => {
+      const info = order.emails[kind];
+      if (info.at) return `${label(kind)} email sent ${shortTime(info.at)}`;
+      if (info.queuedAt) return `${label(kind)} email waiting for the daily limit${info.resumesAt ? ` (goes out around ${shortTime(info.resumesAt)})` : ""}`;
+      return `${label(kind)} email failed${info.error ? `: ${info.error}` : ""}`;
+    });
     const tracking = el("input", { class: "tracking", placeholder: "Tracking number or link (goes in the Shipped email)", "aria-label": "Tracking" });
     tracking.value = order.trackingNote || "";
     tracking.addEventListener("change", () => update({ trackingNote: tracking.value }));
-    const again = EMAIL_KINDS.includes(order.status) && order.emails?.[order.status]
+    const again = EMAIL_KINDS.includes(order.status) && (order.emails?.[order.status]?.at || order.emails?.[order.status]?.failedAt)
       ? el("button", { type: "button", class: "mini", text: "Send again", onclick: () => update({ resendEmail: order.status }) })
       : null;
     return el(
@@ -801,6 +836,7 @@
 
   function renderSettings() {
     const form = $("#settings-form");
+    renderEmailUsage();
     $("#email-state").textContent = catalog.email?.ready
       ? `Sending from ${catalog.email.from}. Replies go to the contact email below, if you set one.`
       : "Not connected yet. Add RESEND_API_KEY and PRINTS_EMAIL_FROM to the site (see prints/README.md). Until then orders still work, but nobody gets an email.";

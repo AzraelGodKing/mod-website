@@ -29,7 +29,20 @@ import {
   publicCatalog,
   usedMediaKeys,
 } from "./catalog.mjs";
-import { EMAIL_KINDS, emailConfigured, sendEmail, statusEmail } from "./email.mjs";
+import {
+  EMAIL_KINDS,
+  NOTICE_SHARE,
+  deliver,
+  drainQueue,
+  emailConfigured,
+  emailLimits,
+  queuedEmails,
+  readUsage,
+  resumesAt,
+  statusEmail,
+  upgradeNotice,
+  writeUsage,
+} from "./email.mjs";
 import { capturePaypalOrder, createPaypalOrder, paypalConfigured, readCapture } from "./paypal.mjs";
 
 export interface Env {
@@ -314,7 +327,7 @@ async function handleAdmin(request: Request, env: Env, url: URL, now: Date): Pro
       return json({
         ...(await readCatalog(env)),
         paypal: { ready: paypalConfigured(env), sandbox: env.PAYPAL_ENV === "sandbox" },
-        email: { ready: emailConfigured(env), from: env.PRINTS_EMAIL_FROM ?? "" },
+        email: await emailStatus(env, now),
       });
     }
     if (request.method === "PUT") {
@@ -434,8 +447,18 @@ async function handleAdmin(request: Request, env: Env, url: URL, now: Date): Pro
       else {
         try {
           const message = statusEmail(kind, order, catalog.settings, url.origin);
-          const sent = await sendEmail(env, { to: order.email, replyTo: catalog.settings.contactEmail || undefined, ...message });
-          order.emails = { ...(order.emails ?? {}), [kind]: { at: now.toISOString(), id: sent.id } };
+          const result = await deliver(
+            env,
+            env.PRINTS,
+            { to: order.email, replyTo: catalog.settings.contactEmail || undefined, ...message },
+            { orderId: order.id, kind },
+            now,
+          );
+          order.emails = {
+            ...(order.emails ?? {}),
+            [kind]: result.sent ? { at: now.toISOString(), id: result.sent.id } : { queuedAt: result.queued.at, resumesAt: result.queued.resumesAt },
+          };
+          await pingUsage(env, url.origin, now);
         } catch (error) {
           console.log(JSON.stringify({ event: "prints-email", order: order.number, kind, error: String(error) }));
           emailError = `The ${kind} email didn't send: ${(error as Error).message}`;
@@ -453,6 +476,75 @@ async function handleAdmin(request: Request, env: Env, url: URL, now: Date): Pro
     return json({ ok: true });
   }
   return json({ error: "Not found" }, 404);
+}
+
+const SITE_ORIGIN = "https://prints.azraelsmods.com";
+
+// Email usage for /admin: counts, what's waiting, and the upgrade note.
+async function emailStatus(env: Env, now = new Date()) {
+  const limits = emailLimits(env);
+  const usage = await readUsage(env.PRINTS, now);
+  const queued = (await queuedEmails(env.PRINTS)).length;
+  const lastKey = Object.keys(usage.months ?? {}).sort().pop();
+  return {
+    ready: emailConfigured(env),
+    from: env.PRINTS_EMAIL_FROM ?? "",
+    today: usage.dayCount,
+    month: usage.monthCount,
+    lastMonth: lastKey ? usage.months[lastKey] : null,
+    daily: Number.isFinite(limits.daily) ? limits.daily : null,
+    monthly: Number.isFinite(limits.monthly) ? limits.monthly : null,
+    queued,
+    resumesAt: queued ? resumesAt(usage, limits, now) : null,
+    notice: upgradeNotice(usage, limits, queued),
+  };
+}
+
+// Tells Discord, at most once a day while emails are waiting and once a month when 80% of the
+// monthly allowance is used, that it's time to upgrade.
+async function pingUsage(env: Env, origin: string, now = new Date()) {
+  const limits = emailLimits(env);
+  if (limits.provider !== "resend") return;
+  const usage = await readUsage(env.PRINTS, now);
+  const queued = (await queuedEmails(env.PRINTS)).length;
+  const notices = { ...(usage.notices ?? {}) };
+  let reason = "";
+  if (queued && notices.queueDay !== usage.day) {
+    notices.queueDay = usage.day;
+    reason = "queue";
+  } else if (usage.monthCount >= limits.monthly * NOTICE_SHARE && notices.nearMonth !== usage.month) {
+    notices.nearMonth = usage.month;
+    reason = "near";
+  }
+  if (!reason) return;
+  await writeUsage(env.PRINTS, { ...usage, notices });
+  const notice = upgradeNotice(usage, limits, queued);
+  const catalog = await readCatalog(env);
+  if (notice) {
+    await notify(env, { username: catalog.settings.name, content: `**Email limit** ${notice.text}\n${origin}/admin#settings`, allowed_mentions: { parse: [] } });
+  }
+}
+
+// Hourly: send queued emails once the daily (or monthly) allowance has reset.
+export async function runQueue(env: Env, now = new Date()) {
+  if (!emailConfigured(env)) return { sent: 0, left: 0 };
+  const result = await drainQueue(
+    env,
+    env.PRINTS,
+    async (entry: { orderId?: string; kind?: string }, sent: { id: string } | null, error?: string) => {
+      if (!entry.orderId || !entry.kind) return;
+      const order = await readOrder(env, entry.orderId);
+      if (!order) return;
+      order.emails = {
+        ...(order.emails ?? {}),
+        [entry.kind]: sent ? { at: now.toISOString(), id: sent.id } : { failedAt: now.toISOString(), error: String(error ?? "").slice(0, 200) },
+      };
+      await saveOrder(env, order);
+    },
+    now,
+  );
+  if (result.left) await pingUsage(env, SITE_ORIGIN, now);
+  return { sent: result.sent, left: result.left };
 }
 
 // HTMLRewriter writes attribute values as given, so drop the characters that could end one.
@@ -513,5 +605,8 @@ export async function handleRequest(request: Request, env: Env, now = new Date()
 export default {
   fetch(request: Request, env: Env) {
     return handleRequest(request, env);
+  },
+  async scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext) {
+    ctx.waitUntil(runQueue(env).then((result) => console.log(JSON.stringify({ event: "prints-email-queue-run", ...result }))));
   },
 } satisfies ExportedHandler<Env>;

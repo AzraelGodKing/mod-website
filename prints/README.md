@@ -60,6 +60,15 @@ Sending uses [Resend](https://resend.com) (free for 3,000 emails a month, 100 a 
 3. Put `RESEND_API_KEY` and `PRINTS_EMAIL_FROM` (e.g. `Azrael's Prints <orders@azraelsmods.com>`)
    on the deploy agent, or `npx wrangler secret put <NAME> --config prints/wrangler.jsonc`.
 
+**Free-plan limit and queue.** The site counts what it sends (`meta/email-usage.json`). Past
+100 in a UTC day or 3,000 in a month, an email waits in `email-queue/` instead of failing,
+and the hourly cron (`7 * * * *`) sends waiting emails, oldest first, once the day (or month)
+resets. That's 7 PM New York time for the daily reset. A quota error from Resend queues the
+email too. The order card shows "waiting", and /admin and Discord get a note: "Hey, the shop
+has sent X emails this month… Upgrade to a paid Resend plan". Discord hears at most once a
+day while emails wait, and once a month at 80% of the monthly allowance. After upgrading,
+set `PRINTS_EMAIL_DAILY_LIMIT` and `PRINTS_EMAIL_MONTHLY_LIMIT` to the new plan's numbers.
+
 Cloudflare's own Email Service works too (add a `send_email` binding named `EMAIL` and set
 `PRINTS_EMAIL_FROM`), but it can only email any address on the Workers Paid plan.
 
