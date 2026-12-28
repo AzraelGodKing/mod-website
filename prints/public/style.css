@@ -189,3 +189,17 @@ dialog#lightbox::backdrop { background: rgb(0 0 0 / 85%); }
   .top-nav a:not(.pill-link) { display: none; }
   .top-nav .pill-link { padding: 7px 12px; font-size: .9rem; }
 }
+
+/* Checkout */
+.pay { padding: 40px 0 64px; }
+.pay h1 { font-size: clamp(1.8rem, 1.3rem + 2vw, 2.4rem); }
+#pay-number { font-family: var(--mono); letter-spacing: .02em; }
+.pay-lines { display: grid; gap: 10px; margin: 20px 0 0; padding: 18px 20px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius) var(--radius) 0 0; }
+.pay-lines div { display: flex; justify-content: space-between; gap: 16px; }
+.pay-lines dt { color: var(--muted); }
+.pay-lines dd { margin: 0; font-weight: 600; text-align: right; }
+.pay-lines:empty { display: none; }
+.pay-total { display: flex; justify-content: space-between; align-items: baseline; margin: 0 0 24px; padding: 16px 20px; background: var(--surface-2); border: 1px solid var(--line); border-top: 0; border-radius: 0 0 var(--radius) var(--radius); font-size: 1.15rem; }
+.pay-total strong { font-size: 1.4rem; }
+#paypal-buttons { max-width: 420px; }
+.small-print { font-size: .88rem; margin-top: 16px; }

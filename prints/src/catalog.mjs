@@ -3,7 +3,7 @@
 // from a buyer goes through a clean* function before it is stored.
 
 export const STATUSES = ["available", "made-to-order", "sold-out"];
-export const ORDER_STATUSES = ["new", "replied", "printing", "done", "declined"];
+export const ORDER_STATUSES = ["new", "replied", "printing", "shipped", "done", "declined"];
 export const MAX_ITEMS = 500;
 export const MAX_MEDIA_PER_ITEM = 40;
 export const MAX_ORDER_BYTES = 16 * 1024;
@@ -20,7 +20,10 @@ export function defaultSettings() {
     tagline: "Small-batch 3D prints, made to order.",
     about:
       "Every piece is printed at home, one at a time. Watch the time-lapse on any item to see it come off the bed, then send a request and I'll get back to you about colours, size and price.",
-    orderNote: "No payment is taken here. I'll reply with a total and how to pay before anything is printed.",
+    orderNote:
+      "Prints with a price can be paid with PayPal right after you send the request. For anything else I'll reply with a total and a PayPal link.",
+    shippingFee: 0,
+    paypalCheckout: true,
     currency: "USD",
     contactEmail: "",
     acceptingOrders: true,
@@ -90,6 +93,8 @@ export function cleanSettings(input) {
     currency: /^[A-Z]{3}$/.test(currency) ? currency : base.currency,
     contactEmail: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : "",
     acceptingOrders: value.acceptingOrders !== false,
+    shippingFee: cleanMoney(value.shippingFee) ?? 0,
+    paypalCheckout: value.paypalCheckout !== false,
   };
 }
 
@@ -113,6 +118,10 @@ function cleanMedia(list) {
     if (out.length >= MAX_MEDIA_PER_ITEM) break;
   }
   return out;
+}
+
+export function cleanMoney(value) {
+  return cleanPrice(value);
 }
 
 function cleanPrice(value) {
@@ -218,12 +227,22 @@ export function parseOrder(input, catalog, now = new Date()) {
   const message = text(value.message, 3000);
   if (!item && !message) return { ok: false, error: "Tell me a little about what you'd like printed." };
   const id = `${now.toISOString().replace(/[-:.TZ]/g, "").slice(0, 14)}-${crypto.randomUUID().slice(0, 6)}`;
+  // A priced item that can still be made gets its total now, so it can be paid straight away.
+  const amount =
+    item && item.price !== null && item.status !== "sold-out"
+      ? roundMoney(item.price * quantity + (catalog.settings?.shippingFee ?? 0))
+      : null;
   return {
     ok: true,
     order: {
       id,
+      number: orderNumber(),
+      payToken: randomToken(),
       createdAt: now.toISOString(),
       status: "new",
+      amount,
+      currency: catalog.settings?.currency || "USD",
+      paid: null,
       name,
       contact,
       itemId: item?.id ?? null,
@@ -235,6 +254,37 @@ export function parseOrder(input, catalog, now = new Date()) {
   };
 }
 
+export const roundMoney = (value) => Math.round(value * 100) / 100;
+
+// What buyers and PayPal see: "AP-" and six letters/digits that can't be misread (no 0/O, 1/I/L).
+const NUMBER_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
+export function orderNumber(bytes = crypto.getRandomValues(new Uint8Array(6))) {
+  return `AP-${[...bytes].map((byte) => NUMBER_ALPHABET[byte % NUMBER_ALPHABET.length]).join("")}`;
+}
+
+function randomToken() {
+  return [...crypto.getRandomValues(new Uint8Array(16))].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+export function payPath(order) {
+  return `/pay/${order.id}?t=${order.payToken}`;
+}
+
+// What the pay page may show: no contact details, no private note.
+export function publicOrder(order) {
+  return {
+    id: order.id,
+    number: order.number,
+    itemTitle: order.itemTitle,
+    quantity: order.quantity,
+    color: order.color,
+    amount: order.amount ?? null,
+    currency: order.currency || "USD",
+    paid: Boolean(order.paid),
+    paidAt: order.paid?.at ?? null,
+  };
+}
+
 export function orderKey(order) {
   return `orders/${order.id}.json`;
 }
@@ -242,9 +292,10 @@ export function orderKey(order) {
 // A Discord webhook body. allowed_mentions stops a buyer's text from pinging anyone.
 export function orderWebhookBody(order, settings, origin) {
   const lines = [
-    `**New print request** from ${order.name}`,
+    `**New print request ${order.number ?? ""}** from ${order.name}`,
     `Contact: ${order.contact}`,
     order.itemTitle ? `Item: ${order.itemTitle} x${order.quantity}${order.color ? ` (${order.color})` : ""}` : "Custom request",
+    order.amount !== null && order.amount !== undefined ? `Total: ${order.amount} ${order.currency} (waiting for PayPal)` : "",
     order.message ? `> ${order.message.slice(0, 900).replace(/\n/g, "\n> ")}` : "",
     `${origin}/admin#orders`,
   ].filter(Boolean);
@@ -263,4 +314,15 @@ export function parseRange(header, size) {
   const end = match[2] === "" ? size - 1 : Math.min(Number(match[2]), size - 1);
   if (start >= size || end < start) return null;
   return { offset: start, length: end - start + 1 };
+}
+
+export function paidWebhookBody(order, settings, origin) {
+  const lines = [
+    `**Paid: ${order.number}** ${order.amount} ${order.currency} via PayPal`,
+    order.itemTitle ? `${order.itemTitle} x${order.quantity}${order.color ? ` (${order.color})` : ""}` : "Custom request",
+    `From ${order.name} (${order.contact})`,
+    order.paid?.shipTo ? `Ship to: ${order.paid.shipTo}` : "",
+    `${origin}/admin#orders`,
+  ].filter(Boolean);
+  return { username: settings?.name || "Print shop", content: lines.join("\n").slice(0, 1900), allowed_mentions: { parse: [] } };
 }

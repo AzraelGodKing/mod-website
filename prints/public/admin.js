@@ -623,7 +623,21 @@
 
   // ---- Orders -------------------------------------------------------------------------
 
-  const ORDER_LABELS = { new: "New", replied: "Replied", printing: "Printing", done: "Done", declined: "Declined" };
+  const ORDER_LABELS = { new: "New", replied: "Replied", printing: "Printing", shipped: "Shipped", done: "Done", declined: "Declined" };
+  const ORDER_FILTERS = [
+    ["open", "Open"],
+    ["paid", "Paid"],
+    ["unpaid", "Not paid"],
+    ["all", "All"],
+    ...Object.entries(ORDER_LABELS),
+  ];
+  const fmtMoney = (value, currency) => {
+    try {
+      return new Intl.NumberFormat(undefined, { style: "currency", currency: currency || catalog.settings.currency || "USD" }).format(value);
+    } catch {
+      return `${value} ${currency}`;
+    }
+  };
 
   async function loadOrders() {
     try {
@@ -642,11 +656,7 @@
     $("#new-count").textContent = String(count);
     const filters = $("#order-filters");
     filters.replaceChildren(
-      ...[
-        ["open", "Open"],
-        ["all", "All"],
-        ...Object.entries(ORDER_LABELS),
-      ].map(([value, label]) => {
+      ...ORDER_FILTERS.map(([value, label]) => {
         const chip = el("button", { type: "button", class: `chip${orderFilter === value ? " on" : ""}`, "aria-pressed": String(orderFilter === value), text: label });
         chip.addEventListener("click", () => {
           orderFilter = value;
@@ -655,9 +665,13 @@
         return chip;
       }),
     );
-    const shown = orders.filter((order) =>
-      orderFilter === "all" ? true : orderFilter === "open" ? !["done", "declined"].includes(order.status) : order.status === orderFilter,
-    );
+    const shown = orders.filter((order) => {
+      if (orderFilter === "all") return true;
+      if (orderFilter === "open") return !["done", "declined"].includes(order.status);
+      if (orderFilter === "paid") return Boolean(order.paid);
+      if (orderFilter === "unpaid") return !order.paid && order.status !== "declined";
+      return order.status === orderFilter;
+    });
     $("#orders-empty").hidden = shown.length > 0;
     $("#orders-empty").textContent = orders.length ? "Nothing here with that filter." : "No requests yet. They show up here when someone sends the form on the shop.";
     $("#orders").replaceChildren(...shown.map(orderCard));
@@ -689,6 +703,36 @@
       renderOrders();
     });
     const when = new Date(order.createdAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
+    const payUrl = order.payToken ? `${location.origin}/pay/${order.id}?t=${order.payToken}` : "";
+    const copy = el("button", { type: "button", class: "mini", text: "Copy pay link" });
+    copy.addEventListener("click", async () => {
+      await navigator.clipboard.writeText(payUrl).catch(() => prompt("Pay link", payUrl));
+      copy.textContent = "Copied";
+      setTimeout(() => (copy.textContent = "Copy pay link"), 1500);
+    });
+    const quote = el("input", { class: "quote", inputmode: "decimal", placeholder: "Price", "aria-label": "Total price for this order" });
+    quote.value = order.amount ?? "";
+    quote.addEventListener("change", () => update({ amount: quote.value.trim() }));
+    let payment;
+    if (order.paid) {
+      payment = el(
+        "div",
+        { class: "payment paid" },
+        el("strong", { text: `Paid ${fmtMoney(order.paid.amount, order.paid.currency)} via PayPal` }),
+        el("span", { class: "muted", text: ` · ${new Date(order.paid.at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}` }),
+        el("p", {}, el("span", { class: "muted", text: "Transaction: " }), el("span", { class: "mono", text: order.paid.captureId })),
+        order.paid.payerEmail ? el("p", {}, el("span", { class: "muted", text: "PayPal: " }), el("span", { class: "mono", text: `${order.paid.payerName ? `${order.paid.payerName} · ` : ""}${order.paid.payerEmail}` })) : null,
+        order.paid.shipTo ? el("p", {}, el("span", { class: "muted", text: "Ship to: " }), el("span", { text: order.paid.shipTo })) : null,
+      );
+    } else {
+      payment = el(
+        "div",
+        { class: "payment" },
+        el("label", { class: "quote-label" }, "Total", quote),
+        el("span", { class: "muted", text: order.amount ? "Not paid yet." : "Add a total, then send them the pay link." }),
+        order.amount && payUrl ? copy : null,
+      );
+    }
     const item = order.itemId ? catalog.items.find((entry) => entry.id === order.itemId) : null;
     return el(
       "li",
@@ -696,7 +740,13 @@
       el(
         "div",
         { class: "order-head" },
-        el("strong", { text: order.name }),
+        el(
+          "span",
+          {},
+          order.number ? el("span", { class: "order-number mono", text: order.number }) : null,
+          el("strong", { text: order.name }),
+          order.paid ? el("span", { class: "paid-pill", text: "Paid" }) : null,
+        ),
         el("span", { class: "muted", text: when }),
       ),
       el("p", { class: "order-contact" }, el("span", { class: "muted", text: "Contact: " }), el("span", { class: "mono", text: order.contact })),
@@ -709,6 +759,7 @@
         item ? el("button", { type: "button", class: "mini", text: "Open item", onclick: () => ((location.hash = "#items"), select(item.id)) }) : null,
       ),
       order.message ? el("blockquote", { text: order.message }) : null,
+      payment,
       el("div", { class: "order-tools" }, status, note, remove),
     );
   }
@@ -721,6 +772,9 @@
 
   function renderSettings() {
     const form = $("#settings-form");
+    $("#paypal-state").textContent = catalog.paypal?.ready
+      ? `Connected to PayPal${catalog.paypal.sandbox ? " (sandbox: test payments only)" : ""}. Every order number goes to PayPal as the Invoice ID.`
+      : "Not connected yet. Add PAYPAL_CLIENT_ID and PAYPAL_CLIENT_SECRET to the site (see prints/README.md). Until then the shop takes requests only.";
     for (const [key, value] of Object.entries(catalog.settings)) {
       const field = form.elements[key];
       if (!field) continue;

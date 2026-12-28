@@ -121,6 +121,10 @@
             <label>Contact email (shown in the footer) <input name="contactEmail" type="email" maxlength="200" /></label>
           </div>
           <label class="check"><input type="checkbox" name="acceptingOrders" /> Taking order requests</label>
+          <h2 class="settings-sub">PayPal checkout</h2>
+          <p class="muted" id="paypal-state"></p>
+          <label class="check"><input type="checkbox" name="paypalCheckout" /> Let buyers pay with PayPal (prints with a price pay straight away; custom requests pay from the link you send)</label>
+          <label>Shipping added to each item order <input name="shippingFee" inputmode="decimal" placeholder="0" /></label>
         </form>
         <div class="tidy">
           <h2>Tidy up storage</h2>

@@ -104,6 +104,20 @@
           </div>
         </div>
       </article>
+
+      <!-- Paying for one order, at /pay/<order id>?t=<token>. -->
+      <section id="pay-view" class="wrap narrow pay" hidden aria-labelledby="pay-title">
+        <p class="eyebrow">Checkout</p>
+        <h1 id="pay-title">Order <span id="pay-number"></span></h1>
+        <p class="muted">Keep this order number. It's on your PayPal receipt too, so we can both find the order.</p>
+        <dl class="pay-lines" id="pay-lines"></dl>
+        <p class="pay-total"><span>Total</span> <strong id="pay-total"></strong></p>
+        <div id="pay-box">
+          <div id="paypal-buttons"></div>
+          <p class="form-status" id="pay-status" role="status" aria-live="polite"></p>
+        </div>
+        <p class="muted small-print" id="pay-link-note"></p>
+      </section>
     </main>
 
     <footer class="foot">

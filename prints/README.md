@@ -1,8 +1,9 @@
 # prints.azraelsmods.com
 
 Azrael's 3D print shop. Visitors browse prints, look through photos, watch the time-lapse
-of each one, and send a request. Nothing is paid on the site: each request lands in
-`/admin` (and in Discord, if a webhook is set) and Azrael replies with a price.
+of each one, and order. Every order gets a number like `AP-7KQ4MX`. A print with a price is
+paid with PayPal straight away; a custom request lands in `/admin` (and Discord, if a
+webhook is set), Azrael types in a total and sends the buyer its pay link.
 
 ## Adding prints
 
@@ -21,6 +22,27 @@ of each one, and send a request. Nothing is paid on the site: each request lands
 - **Feature it** puts an item first, and its time-lapse loops at the top of the shop.
 - Removing a photo doesn't delete the file straight away. **Shop settings → Remove unused
   files** clears out anything no item uses (files from the last day are kept).
+
+## PayPal
+
+1. At developer.paypal.com, sign in with the PayPal business account, open **Apps & Credentials**,
+   and create an app (start on **Sandbox** to test, then do the same on **Live**).
+2. Put its Client ID and Secret on the deploy agent as `PAYPAL_CLIENT_ID` and
+   `PAYPAL_CLIENT_SECRET` (plus `PAYPAL_ENV=sandbox` while testing), or set them with
+   `npx wrangler secret put <NAME> --config prints/wrangler.jsonc`.
+3. **Shop settings** in /admin then says "Connected to PayPal". The shipping fee there is added
+   once to every order for a priced item.
+
+How it works:
+- The order number is sent to PayPal as the **Invoice ID** (and the SKU and description), so
+  search for it in PayPal's Activity, and it's on the buyer's receipt.
+- The price is always taken from the stored order, never from the browser.
+- The buyer's pay page is `/pay/<order id>?t=<token>`; only that link opens it. Copy it from the
+  order in /admin (**Copy pay link**) after typing a total for a custom request.
+- After PayPal confirms the payment, the order is marked **Paid** with the transaction id,
+  the payer's PayPal email and the shipping address, its status moves to Printing, and
+  Discord gets a "Paid" message. A capture for a different amount is not marked paid.
+- Without the two secrets, or with the PayPal box unticked, the shop takes requests only.
 
 ## Storage
 
@@ -41,6 +63,8 @@ time-lapses; a 1080p minute is roughly 50 to 150 MB.
 | Name | Needed | What |
 | --- | --- | --- |
 | `ADMIN_TOKEN` | Yes | The `/admin` password. `ci-deploy.sh` copies the main site's `ADMIN_TOKEN` across on each deploy. |
+| `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET` | For checkout | From the PayPal REST app. |
+| `PAYPAL_ENV` | No | `sandbox` to use PayPal's test accounts. Unset means live. |
 | `PRINTS_ORDER_WEBHOOK` | No | A Discord webhook. Each new request is posted there (mentions are turned off). Put it on the deploy agent, or `npx wrangler secret put PRINTS_ORDER_WEBHOOK --config prints/wrangler.jsonc`. |
 
 ## API
@@ -48,7 +72,9 @@ time-lapses; a 1080p minute is roughly 50 to 150 MB.
 | Route | Who | What |
 | --- | --- | --- |
 | `GET /api/shop` | Shop | Settings and published items. |
-| `POST /api/order` | Shop | `{ name, contact, itemId?, quantity?, color?, message? }`. 5 a minute per visitor. |
+| `POST /api/order` | Shop | `{ name, contact, itemId?, quantity?, color?, message? }`. 5 a minute per visitor. Answers `{ id, number, payUrl }`. |
+| `GET /api/pay/<id>?t=` | Pay page | The order's number, items and total (no contact details). |
+| `POST /api/pay/<id>/create`, `/capture` | Pay page | Start and finish the PayPal payment. Body `{ t, paypalOrderId? }`. |
 | `GET /media/<key>` | Shop | A photo or video. |
 | `GET /item/<slug>` | Shop | The shop page for one item, with its title and picture in the link preview. |
 | `/api/admin/*` | Admin | `login`, `logout`, `catalog` (GET/PUT), `upload` (PUT, one file up to 20 MB), `upload/start`, `upload/part`, `upload/complete`, `upload/abort`, `media/cleanup`, `orders`, `orders/<id>` (PATCH/DELETE). Needs the login cookie or `Authorization: Bearer <ADMIN_TOKEN>`. |

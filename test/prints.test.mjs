@@ -249,3 +249,153 @@ test("orders are refused while the shop is paused", async () => {
   const order = await call(e, "/api/order", { method: "POST", body: { name: "Kat", contact: "k", message: "a dragon" } });
   assert.equal(order.status, 403);
 });
+
+// ---- PayPal ---------------------------------------------------------------------------
+
+import { orderNumber, publicOrder } from "../prints/src/catalog.mjs";
+import { paypalOrderBody, readCapture } from "../prints/src/paypal.mjs";
+
+// A fake PayPal API on globalThis.fetch: token, create, capture (paying what was asked unless told otherwise).
+function fakePaypal({ payAmount } = {}) {
+  const calls = [];
+  const created = new Map();
+  const real = globalThis.fetch;
+  globalThis.fetch = async (url, init = {}) => {
+    const href = String(url);
+    calls.push({ href, init });
+    if (href.endsWith("/v1/oauth2/token")) return Response.json({ access_token: "tok", expires_in: 32400 });
+    if (href.endsWith("/v2/checkout/orders")) {
+      const body = JSON.parse(init.body);
+      const id = `PP${created.size + 1}`;
+      created.set(id, body);
+      return Response.json({ id, status: "CREATED" }, { status: 201 });
+    }
+    const capture = /\/v2\/checkout\/orders\/([^/]+)\/capture$/.exec(href);
+    if (capture) {
+      const unit = created.get(capture[1]).purchase_units[0];
+      return Response.json({
+        id: capture[1],
+        status: "COMPLETED",
+        payer: { email_address: "buyer@example.com", name: { given_name: "Kat", surname: "R" } },
+        purchase_units: [
+          {
+            shipping: { name: { full_name: "Kat R" }, address: { address_line_1: "1 Main St", admin_area_2: "Town", admin_area_1: "NY", postal_code: "10001", country_code: "US" } },
+            payments: { captures: [{ id: "CAP1", status: "COMPLETED", amount: { currency_code: unit.amount.currency_code, value: payAmount ?? unit.amount.value }, create_time: "2026-12-28T20:00:00Z" }] },
+          },
+        ],
+      }, { status: 201 });
+    }
+    return new Response("{}", { status: 404 });
+  };
+  return { calls, created, restore: () => (globalThis.fetch = real) };
+}
+
+const paypalEnv = (extra = {}) => env({ PAYPAL_CLIENT_ID: "client-id", PAYPAL_CLIENT_SECRET: "secret", PAYPAL_ENV: "sandbox", ...extra });
+
+async function shopWithVase(e, settings = {}) {
+  const items = [{ id: "vase-0001", title: "Vase", price: 12.5, published: true }];
+  await call(e, "/api/admin/catalog", { method: "PUT", headers: auth, body: { items, settings: { shippingFee: 5, ...settings } } });
+}
+
+test("order numbers are short and unambiguous", () => {
+  assert.match(orderNumber(), /^AP-[2-9A-HJKMNP-Z]{6}$/);
+  assert.equal(orderNumber(new Uint8Array([0, 1, 2, 3, 4, 5])), "AP-234567");
+});
+
+test("the PayPal order carries the order number and adds up", () => {
+  const body = paypalOrderBody({ id: "x", number: "AP-ABCDEF", itemId: "i", itemTitle: "Vase", quantity: 3, amount: 42.5, currency: "USD", color: "Gold" }, { shippingFee: 5, name: "Shop" });
+  const unit = body.purchase_units[0];
+  assert.equal(unit.invoice_id, "AP-ABCDEF");
+  assert.match(unit.description, /^AP-ABCDEF · Vase \(Gold\)/);
+  assert.equal(unit.amount.value, "42.50");
+  assert.equal(unit.amount.breakdown.item_total.value, "37.50");
+  assert.equal(unit.amount.breakdown.shipping.value, "5.00");
+  assert.deepEqual([unit.items[0].quantity, unit.items[0].unit_amount.value], ["3", "12.50"]);
+  // A total that doesn't split evenly goes as one line, so PayPal's sum check still passes.
+  const odd = paypalOrderBody({ id: "x", number: "AP-2", itemId: null, quantity: 1, amount: 10, currency: "USD" }, {});
+  assert.equal(odd.purchase_units[0].items[0].unit_amount.value, "10.00");
+  assert.equal(readCapture({ status: "COMPLETED", purchase_units: [{ payments: { captures: [{ status: "COMPLETED", amount: { currency_code: "USD", value: "1.00" } }] } }] }, { amount: 10, currency: "USD" }).ok, false);
+});
+
+test("without PayPal set up, a priced item is a plain request", async () => {
+  const e = env();
+  await shopWithVase(e);
+  const body = await (await call(e, "/api/order", { method: "POST", body: { name: "Kat", contact: "k", itemId: "vase-0001" } })).json();
+  assert.equal(body.payUrl, null);
+  assert.match(body.number, /^AP-/);
+  assert.equal((await (await call(e, "/api/shop")).json()).checkout, false);
+});
+
+test("pay for a priced item with PayPal: server sets the amount, order is marked paid", async () => {
+  const e = paypalEnv();
+  const paypal = fakePaypal();
+  try {
+    await shopWithVase(e);
+    assert.equal((await (await call(e, "/api/shop")).json()).checkout, true);
+    const placed = await (await call(e, "/api/order", { method: "POST", body: { name: "Kat", contact: "k@x.y", itemId: "vase-0001", quantity: 2 } })).json();
+    assert.match(placed.payUrl, /^\/pay\/\d{14}-[a-f0-9]{6}\?t=[a-f0-9]{32}$/);
+    const [path, query] = placed.payUrl.slice("/pay/".length).split("?t=");
+    // The link needs its token.
+    assert.equal((await call(e, `/api/pay/${path}?t=wrong`)).status, 404);
+    const view = await (await call(e, `/api/pay/${path}?t=${query}`)).json();
+    assert.equal(view.order.amount, 30);
+    assert.equal(view.order.number, placed.number);
+    assert.equal(view.paypal.clientId, "client-id");
+    assert.equal(JSON.stringify(view).includes("k@x.y"), false);
+
+    const { id } = await (await call(e, `/api/pay/${path}/create`, { method: "POST", body: { t: query, amount: 0.01 } })).json();
+    const sent = paypal.created.get(id).purchase_units[0];
+    assert.equal(sent.invoice_id, placed.number);
+    assert.equal(sent.amount.value, "30.00");
+    assert.ok(paypal.calls.some((c) => c.href.startsWith("https://api-m.sandbox.paypal.com/")));
+
+    assert.equal((await call(e, `/api/pay/${path}/capture`, { method: "POST", body: { t: query, paypalOrderId: "PP999" } })).status, 400);
+    const captured = await (await call(e, `/api/pay/${path}/capture`, { method: "POST", body: { t: query, paypalOrderId: id } })).json();
+    assert.equal(captured.order.paid, true);
+    const stored = (await (await call(e, "/api/admin/orders", { headers: auth })).json()).orders[0];
+    assert.equal(stored.paid.captureId, "CAP1");
+    assert.equal(stored.paid.shipTo, "Kat R, 1 Main St, Town NY 10001, US");
+    assert.equal(stored.status, "printing");
+    // Paid is final: no second payment, no new price.
+    assert.equal((await call(e, `/api/pay/${path}/create`, { method: "POST", body: { t: query } })).status, 409);
+    const patched = await (await call(e, `/api/admin/orders/${path}`, { method: "PATCH", headers: auth, body: { amount: "1" } })).json();
+    assert.equal(patched.amount, 30);
+  } finally {
+    paypal.restore();
+  }
+});
+
+test("a capture for the wrong amount is not marked paid", async () => {
+  const e = paypalEnv();
+  const paypal = fakePaypal({ payAmount: "1.00" });
+  try {
+    await shopWithVase(e);
+    const placed = await (await call(e, "/api/order", { method: "POST", body: { name: "Kat", contact: "k", itemId: "vase-0001" } })).json();
+    const [path, query] = placed.payUrl.slice("/pay/".length).split("?t=");
+    const { id } = await (await call(e, `/api/pay/${path}/create`, { method: "POST", body: { t: query } })).json();
+    assert.equal((await call(e, `/api/pay/${path}/capture`, { method: "POST", body: { t: query, paypalOrderId: id } })).status, 402);
+    assert.equal(publicOrder((await (await call(e, "/api/admin/orders", { headers: auth })).json()).orders[0]).paid, false);
+  } finally {
+    paypal.restore();
+  }
+});
+
+test("a custom request can be paid once a price is quoted", async () => {
+  const e = paypalEnv();
+  const paypal = fakePaypal();
+  try {
+    await shopWithVase(e);
+    const placed = await (await call(e, "/api/order", { method: "POST", body: { name: "Kat", contact: "k", message: "A dragon please" } })).json();
+    assert.equal(placed.payUrl, null);
+    const order = (await (await call(e, "/api/admin/orders", { headers: auth })).json()).orders[0];
+    assert.equal((await call(e, `/api/pay/${order.id}/create`, { method: "POST", body: { t: order.payToken } })).status, 409);
+    await call(e, `/api/admin/orders/${order.id}`, { method: "PATCH", headers: auth, body: { amount: "45" } });
+    const { id } = await (await call(e, `/api/pay/${order.id}/create`, { method: "POST", body: { t: order.payToken } })).json();
+    const sent = paypal.created.get(id).purchase_units[0];
+    assert.equal(sent.amount.value, "45.00");
+    assert.equal(sent.amount.breakdown.shipping.value, "0.00");
+    assert.equal(sent.invoice_id, order.number);
+  } finally {
+    paypal.restore();
+  }
+});
