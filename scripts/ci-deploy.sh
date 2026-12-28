@@ -67,7 +67,9 @@ fi
 
 # The other subdomains are small Workers of their own. Each failure is reported and
 # leaves everything else live.
-for site in docs live status poi; do
+# The print shop keeps its files in an R2 bucket. Make it once if it isn't there yet.
+npx wrangler r2 bucket create azraels-prints >/dev/null 2>&1 || true
+for site in docs live status poi prints; do
   if ! npm run "deploy:$site"; then
     echo "The $site.azraelsmods.com deploy failed. The main site is already live."
   fi
@@ -80,6 +82,13 @@ for secret in POI_INGEST_TOKEN POI_VIEW_TOKEN; do
     printf '%s' "${!secret}" | npx wrangler secret put "$secret" --config poi/wrangler.jsonc || echo "$secret was not updated on poi.azraelsmods.com."
   fi
 done
+# The print shop's /admin uses the same password as the main /admin.
+if [[ -n "${ADMIN_TOKEN:-}" ]]; then
+  printf '%s' "$ADMIN_TOKEN" | npx wrangler secret put ADMIN_TOKEN --config prints/wrangler.jsonc || echo "The print shop admin password was not updated."
+fi
+if [[ -n "${PRINTS_ORDER_WEBHOOK:-}" ]]; then
+  printf '%s' "$PRINTS_ORDER_WEBHOOK" | npx wrangler secret put PRINTS_ORDER_WEBHOOK --config prints/wrangler.jsonc || echo "The print shop order webhook was not updated."
+fi
 if [[ -n "${STATUS_WEBHOOK_URL:-}" ]]; then
   printf '%s' "$STATUS_WEBHOOK_URL" | npx wrangler secret put STATUS_WEBHOOK_URL --config status/wrangler.jsonc || echo "The status alert webhook was not updated."
 fi

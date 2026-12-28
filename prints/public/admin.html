@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Shop admin</title>
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/style.css" />
+    <link rel="stylesheet" href="/admin.css" />
+    <script src="/admin.js" defer></script>
+  </head>
+  <body class="admin">
+    <header class="top">
+      <div class="wrap top-row">
+        <a class="brand" href="/">
+          <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+            <path d="M16 3 28 9.5v13L16 29 4 22.5v-13Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
+            <path d="M4 13.5 16 20l12-6.5M4 17.5 16 24l12-6.5" fill="none" stroke="currentColor" stroke-width="1.5" opacity=".55" />
+          </svg>
+          <span>Shop admin</span>
+        </a>
+        <nav class="tabs" id="tabs" aria-label="Admin" hidden>
+          <a href="#items" data-tab="items">Items</a>
+          <a href="#orders" data-tab="orders">Orders <span class="count" id="new-count" hidden></span></a>
+          <a href="#settings" data-tab="settings">Shop settings</a>
+        </nav>
+        <div class="top-side">
+          <span class="save-state" id="save-state" role="status" aria-live="polite"></span>
+          <button class="button ghost small" id="sign-out" type="button" hidden>Sign out</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="wrap admin-main">
+      <section id="login" class="login" hidden>
+        <h1>Sign in</h1>
+        <p class="muted">Use the same password as the azraelsmods.com admin page.</p>
+        <form id="login-form">
+          <label>Password <input type="password" name="token" autocomplete="current-password" required /></label>
+          <button class="button" type="submit">Sign in</button>
+          <p class="form-status" id="login-status" role="status"></p>
+        </form>
+      </section>
+
+      <!-- Items: a list on the left, the editor on the right. -->
+      <section id="tab-items" class="items-tab" hidden>
+        <aside class="item-list">
+          <button class="button new-item" id="new-item" type="button">+ New item</button>
+          <ul id="item-list"></ul>
+        </aside>
+        <div class="editor" id="editor">
+          <p class="empty-editor muted" id="empty-editor">Pick an item on the left, or make a new one. Then drop its photos and time-lapse videos in.</p>
+          <form id="item-form" hidden autocomplete="off">
+            <div class="editor-head">
+              <h1 id="editor-title">New item</h1>
+              <div class="editor-actions">
+                <a class="button ghost small" id="view-item" href="/" target="_blank" rel="noopener">View in shop ↗</a>
+                <button class="button ghost small" id="delete-item" type="button">Delete item</button>
+              </div>
+            </div>
+
+            <div class="drop" id="drop" tabindex="0" role="button" aria-describedby="drop-hint">
+              <input type="file" id="file-input" accept="image/*,video/*,.mov,.mp4,.webm" multiple hidden />
+              <strong>Drop photos and time-lapse videos here</strong>
+              <span id="drop-hint" class="muted">or click to choose them. Photos are resized for the web automatically. Big videos upload in pieces, so leave this tab open until they finish.</span>
+            </div>
+            <ul class="uploads" id="uploads" aria-label="Uploads in progress"></ul>
+            <ul class="media-grid" id="media-grid" aria-label="Photos and videos. The first one is the cover."></ul>
+
+            <div class="field-row">
+              <label>Name <input name="title" required maxlength="120" /></label>
+              <label>Category <input name="category" maxlength="40" list="category-list" placeholder="e.g. Figures, Desk, Gifts" /></label>
+            </div>
+            <label>Short line for the card <input name="summary" maxlength="200" placeholder="One sentence people see in the grid" /></label>
+            <div class="field-row three">
+              <label>Price <input name="price" inputmode="decimal" placeholder="Leave empty for “Ask for a price”" /></label>
+              <label>Price note <input name="priceNote" maxlength="60" placeholder="e.g. each, from, + shipping" /></label>
+              <label>Availability
+                <select name="status">
+                  <option value="available">Ready to ship</option>
+                  <option value="made-to-order">Made to order</option>
+                  <option value="sold-out">Sold out</option>
+                </select>
+              </label>
+            </div>
+            <div class="field-row three">
+              <label>Material <input name="material" maxlength="60" placeholder="PLA, PETG, resin…" /></label>
+              <label>Size <input name="size" maxlength="80" placeholder="e.g. 12 × 8 × 5 cm" /></label>
+              <label>Print time <input name="printTime" maxlength="40" placeholder="e.g. 9 hours" /></label>
+            </div>
+            <label>Colours buyers can pick <input name="colors" maxlength="400" placeholder="Comma separated: Black, Silk gold, Glow green" /></label>
+            <label>Description <textarea name="description" rows="6" maxlength="5000"></textarea></label>
+            <div class="checks">
+              <label class="check"><input type="checkbox" name="published" /> Show in the shop</label>
+              <label class="check"><input type="checkbox" name="featured" /> Feature it (shown first, and its time-lapse plays at the top)</label>
+            </div>
+            <datalist id="category-list"></datalist>
+          </form>
+        </div>
+      </section>
+
+      <section id="tab-orders" hidden>
+        <div class="section-head">
+          <h1>Order requests</h1>
+          <div class="filters" id="order-filters"></div>
+        </div>
+        <p class="muted" id="orders-empty" hidden>No requests yet. They show up here when someone sends the form on the shop.</p>
+        <ul class="orders" id="orders"></ul>
+      </section>
+
+      <section id="tab-settings" class="narrow-form" hidden>
+        <h1>Shop settings</h1>
+        <form id="settings-form" autocomplete="off">
+          <label>Shop name <input name="name" maxlength="80" required /></label>
+          <label>Headline <input name="tagline" maxlength="160" /></label>
+          <label>About (under the headline) <textarea name="about" rows="4" maxlength="2000"></textarea></label>
+          <label>Note under the request form <textarea name="orderNote" rows="2" maxlength="600"></textarea></label>
+          <div class="field-row">
+            <label>Currency <input name="currency" maxlength="3" placeholder="USD" /></label>
+            <label>Contact email (shown in the footer) <input name="contactEmail" type="email" maxlength="200" /></label>
+          </div>
+          <label class="check"><input type="checkbox" name="acceptingOrders" /> Taking order requests</label>
+        </form>
+        <div class="tidy">
+          <h2>Tidy up storage</h2>
+          <p class="muted">Removes uploaded files that no item uses any more (deleted photos, items you removed). Files from the last day are kept.</p>
+          <button class="button ghost small" id="cleanup" type="button">Remove unused files</button>
+          <span class="form-status" id="cleanup-status" role="status"></span>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

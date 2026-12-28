@@ -11,6 +11,7 @@ export const SUBDOMAINS = {
 // status.azraelsmods.com/api/status, so the card can show whether it is up.
 export const ADMIN_SITES = [
   { name: "Kat's RICS", href: "https://kats.azraelsmods.com", note: "Chat coin catalog", status: "kats" },
+  { name: "Print shop", href: "https://prints.azraelsmods.com", note: "3D prints, photos and time-lapses", status: null },
   { name: "Lantern", href: "https://lantern.azraelsmods.com", note: "5e table companion", status: "lantern" },
   { name: "Tool guides", href: SUBDOMAINS.docs.href, note: "Modwright and Survivor's Toolkit docs", status: "docs" },
   { name: "Stream overlay", href: SUBDOMAINS.live.href, note: "OBS overlay builder", status: "live" },
