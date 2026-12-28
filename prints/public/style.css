@@ -8,7 +8,7 @@
   --ink: #1f1b16;
   --muted: #6a6157;
   --line: #e2d8cb;
-  --accent: #c24f14;
+  --accent: #b0450f;
   --accent-ink: #ffffff;
   --accent-soft: #f7dfd0;
   --ok: #2f7a4b;
@@ -215,3 +215,27 @@ label.optional .muted { font-weight: 400; }
 .copy { border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 8px; padding: 3px 10px; font: 600 .82rem var(--font); cursor: pointer; }
 .copy:hover { border-color: var(--ink); }
 .kofi-button { background: #13c3ff; color: #0b2230; }
+
+/* Privacy and Terms */
+.legal { padding: 40px 0 64px; }
+.legal h1 { font-size: clamp(1.9rem, 1.4rem + 2vw, 2.6rem); }
+.legal h2 { font-size: 1.25rem; margin-top: 1.8em; }
+.legal ul { padding-left: 1.2em; display: grid; gap: 8px; margin: 0 0 1em; }
+.legal li, .legal p { max-width: 68ch; }
+.foot-links a { color: var(--muted); }
+.legal-note { font-size: .85rem; margin: 6px 0 0; }
+
+/* After delivery: report a problem */
+.claim-box { margin-top: 28px; padding: 20px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+.claim-box:focus { outline: none; }
+.claim-box h2 { font-size: 1.25rem; margin: 0 0 8px; }
+.claim-box blockquote { margin: 8px 0 0; padding-left: 12px; border-left: 3px solid var(--line); }
+.claim-form { display: grid; gap: 12px; margin-top: 12px; }
+.claim-kinds { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 8px 20px; }
+.claim-kinds legend { font-weight: 600; font-size: .94rem; margin-bottom: 6px; padding: 0; }
+.claim-kinds label { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; }
+.claim-previews { display: flex; flex-wrap: wrap; gap: 8px; }
+.claim-previews:empty { display: none; }
+.claim-previews img { width: 84px; height: 84px; object-fit: cover; border-radius: 8px; }
+.claim-kinds label { white-space: nowrap; }
+.claim-form > label { display: block; }

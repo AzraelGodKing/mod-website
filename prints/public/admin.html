@@ -125,7 +125,13 @@
           <h2 class="settings-sub">Emails to buyers</h2>
           <p class="muted" id="email-state"></p>
           <p class="muted" id="email-usage"></p>
-          <label class="check"><input type="checkbox" name="emailUpdates" /> Email the buyer when I switch an order to Printing, and again at Shipped</label>
+          <label class="check"><input type="checkbox" name="emailUpdates" /> Email the buyer when I switch an order to Printing, Shipped and Received</label>
+          <h2 class="settings-sub">After delivery</h2>
+          <p class="muted">Switching an order to Received gives the buyer a window to ask for a reprint or refund, with photos. With no claim, the order retires by itself when the window ends. The Privacy and Terms pages use these numbers.</p>
+          <div class="field-row">
+            <label>Days to report a problem <input name="claimDays" inputmode="numeric" placeholder="14" /></label>
+            <label>Days after retiring to remove the buyer's details (0 keeps them) <input name="keepDetailsDays" inputmode="numeric" placeholder="90" /></label>
+          </div>
           <h2 class="settings-sub">Ko-fi checkout</h2>
           <p class="muted">Buyers pay on your Ko-fi page and paste their order number into the Ko-fi message. Ko-fi's webhook (already pointed at azraelsmods.com/api/kofi) then marks the order paid, and the payment stays off the Supporters page. Set the Ko-fi currency to match the shop's.</p>
           <label class="check"><input type="checkbox" name="kofiCheckout" /> Let buyers pay with Ko-fi</label>

@@ -3,6 +3,7 @@
 // payment to azraelsmods.com/api/kofi (one webhook per Ko-fi account); that route calls
 // applyKofiPayment with the shop's R2 bucket. A payment that names an order, or that comes from
 // the order's email for its exact total, pays that order and is not listed as a donation.
+import { orderMetadata } from "./claims.mjs";
 
 const NUMBER = /\bAP-?([2-9A-HJKMNP-Z]{6})\b/i;
 const MATCH_DAYS = 30;
@@ -109,7 +110,7 @@ export async function applyKofiPayment(bucket, payload, now = new Date()) {
   order.updatedAt = now.toISOString();
   await bucket.put(`orders/${order.id}.json`, JSON.stringify(order), {
     httpMetadata: { contentType: "application/json" },
-    customMetadata: { status: String(order.status) },
+    customMetadata: orderMetadata(order),
   });
   const shopName = (await readJson(bucket, "catalog.json"))?.settings?.name ?? null;
   return { matched: true, order, paid: Boolean(order.paid), repeat: false, short, sameCurrency, shopName };

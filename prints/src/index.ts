@@ -4,6 +4,7 @@
 //   catalog.json          settings + every item (published or not)
 //   media/<month>/<file>  photos, thumbnails, videos and video posters
 //   orders/<id>.json      order requests from the shop page
+//   claims/<id>/<n>.jpg   photos a buyer sent with a reprint/refund claim (admin only)
 // Setup: prints/README.md.
 import { tokenMatches } from "../../src/donors/donors.mjs";
 import {
@@ -45,6 +46,22 @@ import {
   writeUsage,
 } from "./email.mjs";
 import { numberKey } from "./kofi.mjs";
+import {
+  CLAIM_DECISIONS,
+  CLOSED_STATUSES,
+  addClaim,
+  claimPhotoKey,
+  claimWebhookBody,
+  decideClaim,
+  dueAction,
+  isClaimPhotoKey,
+  markReceived,
+  orderMetadata,
+  parseClaim,
+  publicClaim,
+  retire,
+  scrubOrder,
+} from "./claims.mjs";
 import { capturePaypalOrder, createPaypalOrder, paypalConfigured, readCapture } from "./paypal.mjs";
 
 export interface Env {
@@ -76,6 +93,8 @@ const COOKIE = "prints_admin";
 const COOKIE_DAYS = 30;
 // One upload request carries at most a part plus a little slack.
 const MAX_REQUEST_BYTES = PART_BYTES + 1024 * 1024;
+// Four claim photos at most 8 MB each, plus the form.
+const MAX_CLAIM_REQUEST_BYTES = 34 * 1024 * 1024;
 
 function json(body: unknown, status = 200, headers: Record<string, string> = {}) {
   return new Response(JSON.stringify(body), {
@@ -214,7 +233,7 @@ function canPay(env: Env, catalog: Catalog) {
 async function saveOrder(env: Env, order: Record<string, unknown>) {
   await env.PRINTS.put(orderKey(order), JSON.stringify(order), {
     httpMetadata: { contentType: "application/json" },
-    customMetadata: { status: String(order.status) },
+    customMetadata: orderMetadata(order),
   });
 }
 
@@ -254,7 +273,7 @@ async function handlePay(request: Request, env: Env, url: URL, now: Date): Promi
 
   if (!action && request.method === "GET") {
     return json({
-      order: publicOrder(order),
+      order: { ...publicOrder(order), ...publicClaim(order, now) },
       paypal: payable ? { clientId: env.PAYPAL_CLIENT_ID } : null,
       kofi: kofiOn(catalog) ? { url: catalog.settings.kofiUrl } : null,
       shop: catalog.settings.name,
@@ -303,6 +322,77 @@ async function handlePay(request: Request, env: Env, url: URL, now: Date): Promi
   await saveOrder(env, order);
   await notify(env, paidWebhookBody(order, catalog.settings, url.origin));
   return json({ ok: true, order: publicOrder(order) });
+}
+
+// /api/claim/<order id>: the buyer reports a broken or wrong print, with photos, during the
+// claim window after the order was marked Received. Multipart: t, kind, message, photo (1-4).
+async function handleClaim(request: Request, env: Env, url: URL, now: Date): Promise<Response> {
+  const match = /^\/api\/claim\/([0-9]{14}-[a-f0-9]{6})$/.exec(url.pathname);
+  if (!match) return json({ error: "Not found" }, 404);
+  if (request.method !== "POST") return json({ error: "Use POST" }, 405, { allow: "POST" });
+  if (Number(request.headers.get("content-length") ?? 0) > MAX_CLAIM_REQUEST_BYTES) return json({ error: "Those photos are too big." }, 413);
+  if (env.ORDER_LIMIT) {
+    const { success } = await env.ORDER_LIMIT.limit({ key: request.headers.get("cf-connecting-ip") ?? "unknown" });
+    if (!success) return json({ error: "Too many requests. Please wait a minute and try again." }, 429);
+  }
+  let form: FormData;
+  try {
+    form = await request.formData();
+  } catch {
+    return json({ error: "Send the claim from your order page." }, 400);
+  }
+  const order = await readOrder(env, match[1]);
+  const token = String(form.get("t") ?? "");
+  if (!order || !order.payToken || !(await tokenMatches(token, order.payToken))) return json({ error: "That order link isn't valid." }, 404);
+  const files = form.getAll("photo").filter((entry): entry is File => typeof entry !== "string");
+  const parsed = parseClaim(
+    { kind: String(form.get("kind") ?? ""), message: String(form.get("message") ?? "") },
+    files.map((file) => ({ type: file.type, size: file.size })),
+    order,
+    now,
+  );
+  if (!parsed.ok) return json({ error: parsed.error }, 400);
+  const photos: string[] = [];
+  for (const [index, file] of files.entries()) {
+    const key = claimPhotoKey(order, index + (order.claims ?? []).reduce((n: number, c: { photos?: string[] }) => n + (c.photos?.length ?? 0), 0), file.type);
+    await env.PRINTS.put(key, await file.arrayBuffer(), { httpMetadata: { contentType: file.type } });
+    photos.push(key);
+  }
+  addClaim(order, { kind: parsed.kind, message: parsed.message, photos }, now);
+  await saveOrder(env, order);
+  const catalog = await readCatalog(env);
+  await notify(env, claimWebhookBody(order, order.claims.at(-1), catalog.settings, url.origin));
+  return json({ ok: true, order: { ...publicOrder(order), ...publicClaim(order, now) } });
+}
+
+// Hourly: retire orders whose claim window ended, and wipe buyer details from orders retired
+// longer than settings.keepDetailsDays. Reads only the orders that need it (R2 metadata).
+export async function runLifecycle(env: Env, now = new Date()) {
+  const settings = (await readCatalog(env)).settings;
+  let retired = 0;
+  let scrubbed = 0;
+  let cursor: string | undefined;
+  do {
+    const page = await env.PRINTS.list({ prefix: "orders/", cursor, limit: 1000, include: ["customMetadata"] });
+    for (const object of page.objects) {
+      const action = dueAction(object.customMetadata, settings, now);
+      if (!action) continue;
+      const stored = await env.PRINTS.get(object.key);
+      if (!stored) continue;
+      const order = JSON.parse(await stored.text());
+      if (action === "retire" && order.status === "received") {
+        retire(order, now);
+        retired += 1;
+      } else if (action === "scrub" && CLOSED_STATUSES.includes(order.status) && !order.scrubbedAt) {
+        const { photos } = scrubOrder(order, now);
+        if (photos.length) await env.PRINTS.delete(photos);
+        scrubbed += 1;
+      } else continue;
+      await saveOrder(env, order);
+    }
+    cursor = page.truncated ? page.cursor : undefined;
+  } while (cursor);
+  return { retired, scrubbed };
 }
 
 async function listOrders(env: Env) {
@@ -436,6 +526,15 @@ async function handleAdmin(request: Request, env: Env, url: URL, now: Date): Pro
   }
 
   if (path === "/orders" && request.method === "GET") return json(await listOrders(env));
+  if (path.startsWith("/claims/") && request.method === "GET") {
+    const key = decodeURIComponent(path.slice(1));
+    if (!isClaimPhotoKey(key)) return json({ error: "Not found" }, 404);
+    const object = await env.PRINTS.get(key);
+    if (!object) return json({ error: "Not found" }, 404);
+    return new Response(object.body, {
+      headers: { "content-type": object.httpMetadata?.contentType || "image/jpeg", "cache-control": "private, max-age=3600" },
+    });
+  }
   const orderMatch = /^\/orders\/([0-9]{14}-[a-f0-9]{6})$/.exec(path);
   if (orderMatch && request.method === "PATCH") {
     const key = `orders/${orderMatch[1]}.json`;
@@ -446,6 +545,22 @@ async function handleAdmin(request: Request, env: Env, url: URL, now: Date): Pro
     const status = String(body.value?.status ?? "");
     const before = order.status;
     if (ORDER_STATUSES.includes(status)) order.status = status;
+    const settings = (await readCatalog(env)).settings;
+    if (order.status !== before) {
+      // Received starts the claim window; the hourly job retires the order when it ends.
+      if (order.status === "received") markReceived(order, settings, now);
+      else if (CLOSED_STATUSES.includes(order.status)) retire(order, now, order.status);
+      else delete order.retireAt;
+      if (!CLOSED_STATUSES.includes(order.status)) delete order.retiredAt;
+    }
+    // The answer to a buyer's claim: reprint, refund or decline. The buyer gets an email.
+    const decision = String(body.value?.claimDecision ?? "");
+    let claimDecided = false;
+    if (CLAIM_DECISIONS.includes(decision)) {
+      const decided = decideClaim(order, decision, String(body.value?.claimReply ?? ""), now);
+      if (!decided.ok) return json({ error: decided.error }, 409);
+      claimDecided = true;
+    }
     if (typeof body.value?.trackingNote === "string") order.trackingNote = body.value.trackingNote.trim().slice(0, 300);
     // A quoted price for a custom request, so the buyer's pay link works.
     if ("amount" in (body.value ?? {}) && !order.paid) {
@@ -458,12 +573,18 @@ async function handleAdmin(request: Request, env: Env, url: URL, now: Date): Pro
     order.updatedAt = now.toISOString();
     // Moving to Printing or Shipped emails the buyer, once per kind; "resendEmail" sends again.
     const resend = String(body.value?.resendEmail ?? "");
-    const kind = EMAIL_KINDS.includes(resend) ? resend : order.status !== before && EMAIL_KINDS.includes(order.status) ? order.status : "";
+    const kind = claimDecided
+      ? "claim"
+      : EMAIL_KINDS.includes(resend)
+        ? resend
+        : order.status !== before && EMAIL_KINDS.includes(order.status)
+          ? order.status
+          : "";
     let emailError = "";
-    if (kind && order.email && (resend || !order.emails?.[kind])) {
+    if (kind && order.email && (resend || kind === "claim" || !order.emails?.[kind])) {
       const catalog = await readCatalog(env);
       if (!emailConfigured(env)) emailError = "Email isn't set up on the site yet, so the buyer wasn't told.";
-      else if (catalog.settings.emailUpdates === false && !resend) emailError = "";
+      else if (catalog.settings.emailUpdates === false && !resend && kind !== "claim") emailError = "";
       else {
         try {
           const message = statusEmail(kind, order, catalog.settings, url.origin);
@@ -487,11 +608,13 @@ async function handleAdmin(request: Request, env: Env, url: URL, now: Date): Pro
     }
     await env.PRINTS.put(key, JSON.stringify(order), {
       httpMetadata: { contentType: "application/json" },
-      customMetadata: { status: order.status },
+      customMetadata: orderMetadata(order),
     });
     return json(emailError ? { ...order, emailError } : order);
   }
   if (orderMatch && request.method === "DELETE") {
+    const photos = await env.PRINTS.list({ prefix: `claims/${orderMatch[1]}/` });
+    if (photos.objects.length) await env.PRINTS.delete(photos.objects.map((object) => object.key));
     await env.PRINTS.delete(`orders/${orderMatch[1]}.json`);
     return json({ ok: true });
   }
@@ -601,6 +724,7 @@ export async function handleRequest(request: Request, env: Env, now = new Date()
       return json({ ...publicCatalog(catalog), checkout: canPay(env, catalog) }, 200, { "cache-control": "public, max-age=30" });
     }
     if (pathname.startsWith("/api/pay/")) return handlePay(request, env, url, now);
+    if (pathname.startsWith("/api/claim/")) return handleClaim(request, env, url, now);
     if (pathname.startsWith("/pay/")) {
       const page = await env.ASSETS.fetch(new Request(new URL("/", url), request));
       const headers = new Headers(page.headers);
@@ -628,5 +752,6 @@ export default {
   },
   async scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext) {
     ctx.waitUntil(runQueue(env).then((result) => console.log(JSON.stringify({ event: "prints-email-queue-run", ...result }))));
+    ctx.waitUntil(runLifecycle(env).then((result) => console.log(JSON.stringify({ event: "prints-order-lifecycle", ...result }))));
   },
 } satisfies ExportedHandler<Env>;

@@ -40,7 +40,7 @@ function fakeR2() {
     store,
     async put(key, value, options = {}) {
       const bytes = await toBytes(value);
-      store.set(key, { bytes, httpMetadata: options.httpMetadata, uploaded: new Date() });
+      store.set(key, { bytes, httpMetadata: options.httpMetadata, customMetadata: options.customMetadata, uploaded: new Date() });
       return { size: bytes.byteLength };
     },
     async get(key, options = {}) {
@@ -57,7 +57,7 @@ function fakeR2() {
     async list({ prefix = "" } = {}) {
       const objects = [...store.entries()]
         .filter(([key]) => key.startsWith(prefix))
-        .map(([key, entry]) => ({ key, size: entry.bytes.byteLength, uploaded: entry.uploaded }));
+        .map(([key, entry]) => ({ key, size: entry.bytes.byteLength, uploaded: entry.uploaded, customMetadata: entry.customMetadata ?? {} }));
       return { objects, truncated: false };
     },
     async createMultipartUpload(key, options) {
@@ -100,7 +100,7 @@ const auth = { authorization: "Bearer admin-secret" };
 function call(e, path, { method = "GET", headers = {}, body } = {}) {
   const init = { method, headers: { ...headers } };
   if (body !== undefined) {
-    if (typeof body === "string" || body instanceof Uint8Array) init.body = body;
+    if (typeof body === "string" || body instanceof Uint8Array || body instanceof FormData) init.body = body;
     else {
       init.body = JSON.stringify(body);
       init.headers["content-type"] = "application/json";
@@ -631,4 +631,159 @@ test("paying less than the total is recorded but doesn't mark the order paid; to
   const rest = await applyKofiPayment(e.PRINTS, kofiPayload(kofiBody({ kofi_transaction_id: "tx-6", message: placed.number, amount: "10.00" })));
   assert.equal(rest.paid, true);
   assert.equal(rest.order.paid.amount, "30.00");
+});
+
+// ---- Received, claims, retiring and wiping details -------------------------------------
+
+import { runLifecycle } from "../prints/src/index.ts";
+import { dueAction, keepDetailsDays, parseClaim, scrubOrder } from "../prints/src/claims.mjs";
+
+const at = (e, path, now, init = {}) => {
+  const options = { method: init.method ?? "GET", headers: { ...(init.headers ?? {}) } };
+  if (init.body instanceof FormData) options.body = init.body;
+  else if (init.body !== undefined) {
+    options.body = JSON.stringify(init.body);
+    options.headers["content-type"] = "application/json";
+  }
+  return handleRequest(new Request(`https://prints.test${path}`, options), e, now);
+};
+const DAY_MS = 86_400_000;
+
+async function receivedOrder(e, start) {
+  await at(e, "/api/admin/catalog", start, { method: "PUT", headers: auth, body: { items: [{ id: "cube-0001", title: "Cube", published: true, price: 10 }] } });
+  const { id } = await (await at(e, "/api/order", start, { method: "POST", body: { name: "Kat Lee", email: "kat@example.com", itemId: "cube-0001", message: "blue" } })).json();
+  const order = await (await at(e, `/api/admin/orders/${id}`, start, { method: "PATCH", headers: auth, body: { status: "received" } })).json();
+  return order;
+}
+
+function claimForm(order, { kind = "reprint", message = "It snapped in the box.", photos = 1 } = {}) {
+  const form = new FormData();
+  form.set("t", order.payToken);
+  form.set("kind", kind);
+  form.set("message", message);
+  for (let i = 0; i < photos; i++) form.append("photo", new File([new Uint8Array([1, 2, 3])], `p${i}.jpg`, { type: "image/jpeg" }));
+  return form;
+}
+
+test("Received starts a 14-day window; with no claim the order retires, then details are wiped after 90 days", async () => {
+  const e = env();
+  const start = new Date("2026-12-01T12:00:00Z");
+  const order = await receivedOrder(e, start);
+  assert.equal(order.status, "received");
+  assert.equal(order.retireAt, "2026-12-15T12:00:00.000Z");
+
+  const view = await (await at(e, `/api/pay/${order.id}?t=${order.payToken}`, start)).json();
+  assert.equal(view.order.canClaim, true);
+  assert.equal(view.order.claimUntil, order.retireAt);
+
+  assert.deepEqual(await runLifecycle(e, new Date("2026-12-10T00:00:00Z")), { retired: 0, scrubbed: 0 });
+  assert.deepEqual(await runLifecycle(e, new Date("2026-12-15T13:00:00Z")), { retired: 1, scrubbed: 0 });
+  const late = await at(e, `/api/claim/${order.id}`, new Date("2026-12-16T00:00:00Z"), { method: "POST", body: claimForm(order) });
+  assert.equal(late.status, 400);
+
+  // 90 days after retiring, the buyer's details go; the sale record stays.
+  assert.deepEqual(await runLifecycle(e, new Date("2027-03-14T00:00:00Z")), { retired: 0, scrubbed: 0 });
+  assert.deepEqual(await runLifecycle(e, new Date("2027-03-15T13:00:00Z")), { retired: 0, scrubbed: 1 });
+  const stored = JSON.parse(new TextDecoder().decode(e.PRINTS.store.get(`orders/${order.id}.json`).bytes));
+  assert.equal(stored.name, undefined);
+  assert.equal(stored.email, undefined);
+  assert.equal(stored.message, undefined);
+  assert.equal(stored.number, order.number);
+  assert.equal(stored.amount, 10);
+  assert.ok(stored.scrubbedAt);
+  // Nothing more to do with it.
+  assert.deepEqual(await runLifecycle(e, new Date("2028-01-01T00:00:00Z")), { retired: 0, scrubbed: 0 });
+});
+
+test("a claim needs a photo, stops the order retiring, and the admin's answer decides what happens", async () => {
+  const e = env();
+  const start = new Date("2026-12-01T12:00:00Z");
+  const order = await receivedOrder(e, start);
+  const day2 = new Date(start.getTime() + 2 * DAY_MS);
+
+  const noPhoto = await at(e, `/api/claim/${order.id}`, day2, { method: "POST", body: claimForm(order, { photos: 0 }) });
+  assert.equal(noPhoto.status, 400);
+  assert.match((await noPhoto.json()).error, /photo/);
+  const badToken = claimForm(order);
+  badToken.set("t", "nope");
+  assert.equal((await at(e, `/api/claim/${order.id}`, day2, { method: "POST", body: badToken })).status, 404);
+
+  const sent = await (await at(e, `/api/claim/${order.id}`, day2, { method: "POST", body: claimForm(order, { photos: 2 }) })).json();
+  assert.equal(sent.order.claim.state, "open");
+  assert.equal(sent.order.canClaim, false);
+  const again = await at(e, `/api/claim/${order.id}`, day2, { method: "POST", body: claimForm(order) });
+  assert.equal(again.status, 400);
+
+  // An open claim keeps the order from retiring.
+  assert.deepEqual(await runLifecycle(e, new Date(start.getTime() + 20 * DAY_MS)), { retired: 0, scrubbed: 0 });
+
+  const list = await (await at(e, "/api/admin/orders", day2, { headers: auth })).json();
+  const photos = list.orders[0].claims[0].photos;
+  assert.equal(photos.length, 2);
+  const photo = await at(e, `/api/admin/${photos[0]}`, day2, { headers: auth });
+  assert.equal(photo.status, 200);
+  assert.equal((await at(e, `/api/admin/${photos[0]}`, day2)).status, 401);
+  // Not served to the public: the path falls through to the static files, which don't have it.
+  assert.notEqual((await at(e, `/${photos[0]}`, day2)).headers.get("content-type"), "image/jpeg");
+
+  // Approving a reprint sends it back to Printing.
+  const decided = await (await at(e, `/api/admin/orders/${order.id}`, day2, { method: "PATCH", headers: auth, body: { claimDecision: "reprint", claimReply: "Sorry!" } })).json();
+  assert.equal(decided.status, "printing");
+  assert.equal(decided.claims[0].state, "approved-reprint");
+  assert.equal(decided.retireAt, undefined);
+
+  // Delivered again: a new window, then a refund claim that's declined retires it.
+  const again2 = await (await at(e, `/api/admin/orders/${order.id}`, day2, { method: "PATCH", headers: auth, body: { status: "received" } })).json();
+  assert.ok(again2.retireAt);
+  await at(e, `/api/claim/${order.id}`, day2, { method: "POST", body: claimForm(order, { kind: "refund" }) });
+  const declined = await (await at(e, `/api/admin/orders/${order.id}`, day2, { method: "PATCH", headers: auth, body: { claimDecision: "decline" } })).json();
+  assert.equal(declined.status, "retired");
+  assert.equal(declined.claims.length, 2);
+
+  // Wiping removes the claim photos too.
+  assert.deepEqual(await runLifecycle(e, new Date(day2.getTime() + 91 * DAY_MS)), { retired: 0, scrubbed: 1 });
+  assert.equal([...e.PRINTS.store.keys()].filter((key) => key.startsWith("claims/")).length, 0);
+});
+
+test("claim rules and the keep-details setting", () => {
+  const now = new Date("2026-12-02T00:00:00Z");
+  const order = { status: "received", retireAt: "2026-12-10T00:00:00Z" };
+  const photo = [{ type: "image/jpeg", size: 1000 }];
+  assert.equal(parseClaim({ kind: "reprint", message: "Snapped in half" }, photo, order, now).ok, true);
+  assert.equal(parseClaim({ kind: "cash", message: "Snapped in half" }, photo, order, now).ok, false);
+  assert.equal(parseClaim({ kind: "refund", message: "bad" }, photo, order, now).ok, false);
+  assert.equal(parseClaim({ kind: "refund", message: "Snapped in half" }, [{ type: "image/gif", size: 10 }], order, now).ok, false);
+  assert.equal(parseClaim({ kind: "refund", message: "Snapped in half" }, Array(5).fill(photo[0]), order, now).ok, false);
+  assert.equal(parseClaim({ kind: "refund", message: "Snapped in half" }, photo, { ...order, status: "shipped" }, now).ok, false);
+
+  assert.equal(keepDetailsDays({}), 90);
+  assert.equal(keepDetailsDays({ keepDetailsDays: 0 }), 0);
+  assert.equal(dueAction({ status: "retired", retiredAt: "2026-01-01T00:00:00Z" }, { keepDetailsDays: 0 }, now), null);
+
+  const { order: wiped, photos } = scrubOrder({
+    name: "Kat",
+    email: "k@example.com",
+    contact: "k@example.com",
+    number: "AP-ABCDEF",
+    paid: { via: "kofi", transactionId: "t1", amount: "10.00", payerEmail: "k@example.com", payerName: "Kat", shipTo: "1 Road" },
+    claims: [{ kind: "refund", state: "declined", message: "x", photos: ["claims/a/1.jpg"] }],
+  });
+  assert.deepEqual(photos, ["claims/a/1.jpg"]);
+  assert.equal(wiped.paid.transactionId, "t1");
+  assert.equal(wiped.paid.payerEmail, undefined);
+  assert.equal(wiped.paid.shipTo, undefined);
+  assert.equal(wiped.claims[0].message, undefined);
+});
+
+test("Done and Declined orders also lose the buyer's details after the keep time", async () => {
+  const e = env();
+  const start = new Date("2026-12-01T12:00:00Z");
+  const { id } = await (await at(e, "/api/order", start, { method: "POST", body: { name: "Kat", email: "kat@example.com", message: "a dragon please" } })).json();
+  const declined = await (await at(e, `/api/admin/orders/${id}`, start, { method: "PATCH", headers: auth, body: { status: "declined" } })).json();
+  assert.equal(declined.retiredAt, start.toISOString());
+  assert.deepEqual(await runLifecycle(e, new Date(start.getTime() + 89 * DAY_MS)), { retired: 0, scrubbed: 0 });
+  assert.deepEqual(await runLifecycle(e, new Date(start.getTime() + 90 * DAY_MS)), { retired: 0, scrubbed: 1 });
+  // An open request is never wiped by the clock.
+  await at(e, "/api/order", start, { method: "POST", body: { name: "Sam", email: "sam@example.com", message: "a frog please" } });
+  assert.deepEqual(await runLifecycle(e, new Date(start.getTime() + 900 * DAY_MS)), { retired: 0, scrubbed: 0 });
 });
