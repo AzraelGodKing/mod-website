@@ -8,6 +8,15 @@
       for (const node of document.querySelectorAll("[data-shop-name]")) node.textContent = name;
       document.title = document.title.replace(/· .*$/, `· ${name}`);
     }
+    const days = (value, fallback) => (Number.isInteger(value) && value >= 0 ? value : fallback);
+    const claim = days(shop.settings?.claimDays, 14);
+    const keep = days(shop.settings?.keepDetailsDays, 90);
+    for (const node of document.querySelectorAll("[data-claim-days]")) node.textContent = String(claim);
+    for (const node of document.querySelectorAll("[data-keep-days]")) {
+      // 0 means details are kept until deleted by hand.
+      if (keep === 0) node.closest("li").replaceChildren("Your details stay until I delete the order or you ask me to.");
+      else node.textContent = String(keep);
+    }
     const email = shop.settings?.contactEmail;
     if (email) {
       for (const node of document.querySelectorAll("[data-contact]")) {

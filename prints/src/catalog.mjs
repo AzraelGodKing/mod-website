@@ -3,7 +3,7 @@
 // from a buyer goes through a clean* function before it is stored.
 
 export const STATUSES = ["available", "made-to-order", "sold-out"];
-export const ORDER_STATUSES = ["new", "replied", "printing", "shipped", "done", "declined"];
+export const ORDER_STATUSES = ["new", "replied", "printing", "shipped", "received", "claim", "done", "declined", "retired"];
 export const MAX_ITEMS = 500;
 export const MAX_MEDIA_PER_ITEM = 40;
 export const MAX_ORDER_BYTES = 16 * 1024;
@@ -29,6 +29,10 @@ export function defaultSettings() {
     currency: "USD",
     contactEmail: "",
     acceptingOrders: true,
+    // Days a buyer has to report a problem after an order is marked Received.
+    claimDays: 14,
+    // Days after an order retires before the buyer's details are wiped. 0 keeps them.
+    keepDetailsDays: 90,
   };
 }
 
@@ -99,6 +103,9 @@ export function cleanSettings(input) {
     shippingFee: cleanMoney(value.shippingFee) ?? 0,
     paypalCheckout: value.paypalCheckout !== false,
     kofiCheckout: value.kofiCheckout !== false,
+    claimDays: Math.round(Number(value.claimDays)) >= 1 && Math.round(Number(value.claimDays)) <= 90 ? Math.round(Number(value.claimDays)) : base.claimDays,
+    keepDetailsDays:
+      String(value.keepDetailsDays) === "0" ? 0 : Math.round(Number(value.keepDetailsDays)) >= 1 && Math.round(Number(value.keepDetailsDays)) <= 3650 ? Math.round(Number(value.keepDetailsDays)) : base.keepDetailsDays,
     kofiUrl: /^https:\/\/ko-fi\.com\/[A-Za-z0-9_]{2,60}\/?$/.test(line(value.kofiUrl, 100)) ? line(value.kofiUrl, 100).replace(/\/$/, "") : base.kofiUrl,
   };
 }
@@ -300,6 +307,7 @@ export function publicOrder(order) {
     // Ko-fi payments that didn't cover the total yet.
     paidSoFar: (order.payments ?? []).reduce((sum, p) => sum + Number(p.amount || 0), 0) || null,
     paidAt: order.paid?.at ?? null,
+    status: ["printing", "shipped", "received", "claim", "done", "retired"].includes(order.status) ? order.status : "open",
   };
 }
 

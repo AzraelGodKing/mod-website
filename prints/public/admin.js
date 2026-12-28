@@ -623,8 +623,19 @@
 
   // ---- Orders -------------------------------------------------------------------------
 
-  const ORDER_LABELS = { new: "New", replied: "Replied", printing: "Printing", shipped: "Shipped", done: "Done", declined: "Declined" };
-  const EMAIL_KINDS = ["printing", "shipped"];
+  const ORDER_LABELS = {
+    new: "New",
+    replied: "Replied",
+    printing: "Printing",
+    shipped: "Shipped",
+    received: "Received",
+    claim: "Claim",
+    done: "Done",
+    declined: "Declined",
+    retired: "Retired",
+  };
+  const EMAIL_KINDS = ["printing", "shipped", "received", "claim"];
+  const CLOSED = ["done", "declined", "retired"];
   const ORDER_FILTERS = [
     ["open", "Open"],
     ["paid", "Paid"],
@@ -653,7 +664,7 @@
   }
 
   function renderOrders() {
-    const count = orders.filter((order) => order.status === "new").length;
+    const count = orders.filter((order) => order.status === "new" || order.status === "claim").length;
     $("#new-count").hidden = !count;
     $("#new-count").textContent = String(count);
     const filters = $("#order-filters");
@@ -669,7 +680,7 @@
     );
     const shown = orders.filter((order) => {
       if (orderFilter === "all") return true;
-      if (orderFilter === "open") return !["done", "declined"].includes(order.status);
+      if (orderFilter === "open") return !CLOSED.includes(order.status);
       if (orderFilter === "paid") return Boolean(order.paid);
       if (orderFilter === "unpaid") return !order.paid && order.status !== "declined";
       return order.status === orderFilter;
@@ -691,11 +702,13 @@
       try {
         const result = await api(`/orders/${order.id}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(change) });
         const { emailError, ...saved } = result;
+        for (const key of Object.keys(order)) if (!(key in saved)) delete order[key];
         Object.assign(order, saved);
         renderOrders();
+        const kind = change.claimDecision ? "claim" : change.status || change.resendEmail;
         if (emailError) setSaveState(emailError, "error");
-        else if ((change.status || change.resendEmail) && saved.emails?.[change.status || change.resendEmail]) {
-          const info = saved.emails[change.status || change.resendEmail];
+        else if (kind && saved.emails?.[kind]) {
+          const info = saved.emails[kind];
           setSaveState(
             info.at ? `Emailed ${saved.email} about ${saved.number}.` : `Daily email limit reached: the email to ${saved.email} is queued.`,
             info.at ? "ok" : "error",
@@ -710,7 +723,7 @@
     note.addEventListener("change", () => update({ note: note.value }));
     const remove = el("button", { type: "button", class: "mini bad", text: "Delete" });
     remove.addEventListener("click", async () => {
-      if (!confirm(`Delete the request from ${order.name}?`)) return;
+      if (!confirm(`Delete the request ${order.number || ""} for good? Its claim photos go too.`)) return;
       await api(`/orders/${order.id}`, { method: "DELETE" });
       orders = orders.filter((entry) => entry.id !== order.id);
       renderOrders();
@@ -757,7 +770,7 @@
     const item = order.itemId ? catalog.items.find((entry) => entry.id === order.itemId) : null;
     return el(
       "li",
-      { class: `order${order.status === "new" ? " is-new" : ""}` },
+      { class: `order${order.status === "new" || order.status === "claim" ? " is-new" : ""}` },
       el(
         "div",
         { class: "order-head" },
@@ -765,12 +778,13 @@
           "span",
           {},
           order.number ? el("span", { class: "order-number mono", text: order.number }) : null,
-          el("strong", { text: order.name }),
+          el("strong", { text: order.name || "Details removed" }),
           order.paid ? el("span", { class: "paid-pill", text: "Paid" }) : null,
         ),
         el("span", { class: "muted", text: when }),
       ),
-      el("p", { class: "order-contact" }, el("span", { class: "muted", text: "Contact: " }), el("span", { class: "mono", text: order.contact })),
+      order.contact ? el("p", { class: "order-contact" }, el("span", { class: "muted", text: "Contact: " }), el("span", { class: "mono", text: order.contact })) : null,
+      lifecycleLine(order),
       el(
         "p",
         {},
@@ -781,9 +795,68 @@
       ),
       order.message ? el("blockquote", { text: order.message }) : null,
       payment,
+      ...(order.claims ?? []).map((claim) => claimBox(order, claim, update)),
       emailLine(order, update),
       el("div", { class: "order-tools" }, status, note, remove),
     );
+  }
+
+  const shortDate = (iso) => new Date(iso).toLocaleDateString([], { dateStyle: "medium" });
+  const keepDays = () => Number(catalog.settings.keepDetailsDays ?? 90);
+  const addDays = (iso, days) => new Date(new Date(iso).getTime() + days * 86_400_000).toISOString();
+
+  // Where the order is in its life: claim window, retired, details wiped.
+  function lifecycleLine(order) {
+    let text = "";
+    if (order.scrubbedAt) text = `${ORDER_LABELS[order.status]} ${shortDate(order.retiredAt)}. The buyer's details were removed ${shortDate(order.scrubbedAt)}.`;
+    else if (order.status === "received" && order.retireAt)
+      text = `Delivered. The buyer can report a problem until ${shortDate(order.retireAt)}; after that it retires by itself.`;
+    else if (CLOSED.includes(order.status) && order.retiredAt)
+      text = `${ORDER_LABELS[order.status]} ${shortDate(order.retiredAt)}.${keepDays() ? ` The buyer's details are removed on ${shortDate(addDays(order.retiredAt, keepDays()))}.` : ""}`;
+    return text ? el("p", { class: "lifecycle muted", text }) : null;
+  }
+
+  const CLAIM_STATES = {
+    open: "Waiting for you",
+    "approved-reprint": "Reprint approved",
+    "approved-refund": "Refund approved",
+    declined: "Declined",
+  };
+
+  // A buyer's reprint/refund claim: their photos and words, and the answer buttons while open.
+  function claimBox(order, claim, update) {
+    const photos = (claim.photos ?? []).map((key) =>
+      el("a", { href: `/api/admin/${key}`, target: "_blank", rel: "noopener" }, el("img", { src: `/api/admin/${key}`, alt: "Photo from the buyer", loading: "lazy" })),
+    );
+    const head = el(
+      "p",
+      { class: "claim-head" },
+      el("strong", { text: `Asks for a ${claim.kind}` }),
+      el("span", { class: `claim-state is-${claim.state}`, text: CLAIM_STATES[claim.state] ?? claim.state }),
+      el("span", { class: "muted", text: ` · ${shortTime(claim.at)}` }),
+    );
+    const parts = [head];
+    if (claim.message) parts.push(el("blockquote", { text: claim.message }));
+    if (photos.length) parts.push(el("div", { class: "claim-photos" }, ...photos));
+    if (claim.reply) parts.push(el("p", {}, el("span", { class: "muted", text: "Your reply: " }), el("span", { text: claim.reply })));
+    if (claim.state === "open") {
+      const reply = el("textarea", { rows: 2, placeholder: "Optional message to the buyer (goes in the email)", "aria-label": "Message to the buyer" });
+      const decide = (decision, question) => () => {
+        if (question && !confirm(question)) return;
+        update({ claimDecision: decision, claimReply: reply.value });
+      };
+      parts.push(
+        reply,
+        el(
+          "div",
+          { class: "claim-actions" },
+          el("button", { type: "button", class: "button small", text: "Reprint it", onclick: decide("reprint") }),
+          el("button", { type: "button", class: "button small", text: "Refund it", onclick: decide("refund", "Mark this claim as refunded? Send the refund from Ko-fi or PayPal yourself.") }),
+          el("button", { type: "button", class: "button ghost small", text: "Decline", onclick: decide("decline", "Decline this claim? The order retires and the buyer is emailed.") }),
+        ),
+      );
+    }
+    return el("div", { class: `claim${claim.state === "open" ? " is-open" : ""}` }, ...parts);
   }
 
   const shortTime = (iso) => new Date(iso).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
@@ -814,7 +887,7 @@
   // Which update emails went out, a tracking box for the Shipped email, and "send again".
   function emailLine(order, update) {
     if (!order.email) return null;
-    const label = (kind) => (kind === "printing" ? "Printing" : "Shipped");
+    const label = (kind) => ({ printing: "Printing", shipped: "Shipped", received: "Delivered", claim: "Claim answer" })[kind] ?? kind;
     const sent = EMAIL_KINDS.filter((kind) => order.emails?.[kind]).map((kind) => {
       const info = order.emails[kind];
       if (info.at) return `${label(kind)} email sent ${shortTime(info.at)}`;
@@ -824,7 +897,7 @@
     const tracking = el("input", { class: "tracking", placeholder: "Tracking number or link (goes in the Shipped email)", "aria-label": "Tracking" });
     tracking.value = order.trackingNote || "";
     tracking.addEventListener("change", () => update({ trackingNote: tracking.value }));
-    const again = EMAIL_KINDS.includes(order.status) && (order.emails?.[order.status]?.at || order.emails?.[order.status]?.failedAt)
+    const again = ["printing", "shipped", "received"].includes(order.status) && (order.emails?.[order.status]?.at || order.emails?.[order.status]?.failedAt)
       ? el("button", { type: "button", class: "mini", text: "Send again", onclick: () => update({ resendEmail: order.status }) })
       : null;
     return el(

@@ -3,7 +3,9 @@
 // from PRINTS_EMAIL_FROM, e.g. "Azrael's Prints <orders@mail.azraelsmods.com>".
 // Each kind goes out once per order; order.emails remembers when.
 
-export const EMAIL_KINDS = ["printing", "shipped"];
+export const EMAIL_KINDS = ["printing", "shipped", "received"];
+
+const longDate = (iso) => new Date(iso).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
 
 export function emailConfigured(env) {
   return Boolean(env.PRINTS_EMAIL_FROM && (env.EMAIL || env.RESEND_API_KEY));
@@ -16,21 +18,42 @@ export function statusEmail(kind, order, settings, origin) {
   const shop = settings?.name || "Print shop";
   const what = order.itemTitle ? `${order.itemTitle}${order.quantity > 1 ? ` × ${order.quantity}` : ""}${order.color ? ` (${order.color})` : ""}` : "your custom print";
   const first = String(order.name || "").split(/\s+/)[0] || "there";
-  const lines =
-    kind === "printing"
-      ? [
-          `Hi ${first},`,
-          `Good news: ${what} is on the printer now.`,
-          "I'll email you again when it ships.",
-        ]
-      : [
-          `Hi ${first},`,
-          `${what[0].toUpperCase()}${what.slice(1)} is finished and on its way to you.`,
-          order.trackingNote ? `Tracking: ${order.trackingNote}` : "",
-          "Thanks for ordering. I hope you love it!",
-        ];
+  const orderLink = order.payToken ? `${origin}/pay/${order.id}?t=${order.payToken}` : origin;
+  const claim = order.claims?.at(-1);
+  const linesFor = {
+    printing: [`Hi ${first},`, `Good news: ${what} is on the printer now.`, "I'll email you again when it ships."],
+    shipped: [
+      `Hi ${first},`,
+      `${what[0].toUpperCase()}${what.slice(1)} is finished and on its way to you.`,
+      order.trackingNote ? `Tracking: ${order.trackingNote}` : "",
+      "Thanks for ordering. I hope you love it!",
+    ],
+    received: [
+      `Hi ${first},`,
+      `Your order shows as delivered. I hope ${what} arrived in one piece!`,
+      order.retireAt
+        ? `If it arrived broken or isn't what you ordered, you can ask for a reprint or a refund until ${longDate(order.retireAt)}. Send photos of the problem from your order page: ${orderLink}`
+        : "",
+      "After that the order is closed.",
+    ],
+    claim: [
+      `Hi ${first},`,
+      claim?.state === "approved-reprint"
+        ? `I've looked at your photos and I'm reprinting ${what}. I'll email you when it ships.`
+        : claim?.state === "approved-refund"
+          ? `I've looked at your photos and I'm refunding your order. The refund goes back the way you paid; it can take a few days to show.`
+          : "I've looked at your photos, and I'm not able to offer a reprint or refund for this one.",
+      claim?.reply ? claim.reply : "",
+    ],
+  };
+  const lines = linesFor[kind] ?? linesFor.printing;
   const body = lines.filter(Boolean);
-  const subject = kind === "printing" ? `Your order ${order.number} is printing` : `Your order ${order.number} has shipped`;
+  const subject = {
+    printing: `Your order ${order.number} is printing`,
+    shipped: `Your order ${order.number} has shipped`,
+    received: `Your order ${order.number} was delivered`,
+    claim: `About your claim on order ${order.number}`,
+  }[kind] ?? `Your order ${order.number}`;
   const footer = `Order ${order.number} · ${shop}${settings?.contactEmail ? ` · Questions? Just reply to this email.` : ""}`;
   const text = [...body, "", `— ${shop}`, origin, "", footer].join("\n");
   const html = `<!doctype html><html><body style="margin:0;background:#f6f1ea;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#1f1b16">
@@ -38,7 +61,7 @@ export function statusEmail(kind, order, settings, origin) {
 <p style="font-size:13px;letter-spacing:.12em;text-transform:uppercase;font-weight:700;color:#c24f14;margin:0 0 12px">${escape(shop)}</p>
 <div style="background:#fffdf9;border:1px solid #e2d8cb;border-radius:14px;padding:22px">
 <p style="margin:0 0 6px;font-size:13px;color:#6a6157">Order <b style="font-family:ui-monospace,Menlo,Consolas,monospace;color:#1f1b16">${escape(order.number)}</b></p>
-${body.map((line) => `<p style="font-size:16px;line-height:1.55;margin:12px 0">${escape(line)}</p>`).join("\n")}
+${body.map((line) => `<p style="font-size:16px;line-height:1.55;margin:12px 0">${escape(line).replace(escape(orderLink), `<a href="${escape(orderLink)}" style="color:#c24f14">your order page</a>`)}</p>`).join("\n")}
 </div>
 <p style="font-size:13px;color:#6a6157;margin:16px 4px">${escape(footer)}<br><a href="${escape(origin)}" style="color:#c24f14">${escape(origin.replace(/^https?:\/\//, ""))}</a></p>
 </div></body></html>`;

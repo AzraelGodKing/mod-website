@@ -369,6 +369,8 @@
     const buttons = $("#paypal-buttons");
     buttons.replaceChildren();
     status.textContent = "Loading your order…";
+    $("#pay-eyebrow").textContent = "Checkout";
+    $("#claim-box").hidden = true;
     status.dataset.kind = "";
     let data;
     try {
@@ -414,6 +416,16 @@
       status.textContent = "";
       $("#pay-link-note").textContent = "";
     };
+    renderClaim(id, token, order);
+    if (order.paid || ["received", "claim", "retired"].includes(order.status)) {
+      $("#pay-eyebrow").textContent = "Your order";
+      if (order.status !== "printing" && order.status !== "shipped" && order.status !== "open") {
+        buttons.replaceChildren();
+        status.textContent = "";
+        $("#pay-link-note").textContent = "";
+        return;
+      }
+    }
     if (order.paid) return showPaid(order);
     if (order.amount === null) {
       status.textContent = "I haven't priced this one yet. I'll send you this link with a total once I have.";
@@ -475,6 +487,114 @@
         },
       })
       .render(buttons);
+  }
+
+  // After delivery: a reprint/refund claim with photos, while the window is open.
+  const longDate = (iso) => new Date(iso).toLocaleDateString(undefined, { dateStyle: "long" });
+  const CLAIM_RESULT = {
+    open: (kind) => `Thanks, I've got your request for a ${kind}. I'll look at your photos and email you.`,
+    "approved-reprint": () => "Your reprint was approved. I'll email you when it ships.",
+    "approved-refund": () => "Your refund was approved. It goes back the way you paid and can take a few days to show.",
+    declined: () => "I looked at your photos and wasn't able to offer a reprint or refund for this one. Check your email for details.",
+  };
+
+  function renderClaim(id, token, order) {
+    const box = $("#claim-box");
+    const parts = [];
+    if (order.claim && (order.claim.state === "open" || !order.canClaim)) {
+      parts.push(el("h2", { id: "claim-title", text: "Your claim" }), el("p", { text: CLAIM_RESULT[order.claim.state]?.(order.claim.kind) ?? "" }));
+      if (order.claim.reply) parts.push(el("blockquote", { text: order.claim.reply }));
+    }
+    if (order.canClaim) {
+      parts.push(
+        el("h2", { id: "claim-title", text: "Something wrong with your print?" }),
+        el("p", {
+          text: `If it arrived broken or isn't what you ordered, you can ask for a reprint or a refund until ${longDate(order.claimUntil)}. Please include at least one photo that shows the problem.`,
+        }),
+        claimForm(id, token),
+      );
+    } else if (order.status === "retired" && !order.claim) {
+      parts.push(el("h2", { id: "claim-title", text: "Order closed" }), el("p", { class: "muted", text: "This order is complete. Thanks for ordering!" }));
+    } else if (order.status === "received" && !order.canClaim && !order.claim) {
+      parts.push(el("h2", { id: "claim-title", text: "Delivered" }), el("p", { class: "muted", text: "The time to report a problem with this order has ended." }));
+    }
+    box.replaceChildren(...parts);
+    box.hidden = parts.length === 0;
+  }
+
+  // Shrinks a photo to at most 2000px so it uploads quickly and stays under the 8 MB limit.
+  async function shrinkPhoto(file) {
+    try {
+      const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+      const scale = Math.min(1, 2000 / Math.max(bitmap.width, bitmap.height));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(bitmap.width * scale);
+      canvas.height = Math.round(bitmap.height * scale);
+      canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.85));
+      return blob ? new File([blob], "photo.jpg", { type: "image/jpeg" }) : file;
+    } catch {
+      return file;
+    }
+  }
+
+  function claimForm(id, token) {
+    const kinds = el(
+      "fieldset",
+      { class: "claim-kinds" },
+      el("legend", { text: "What would you like?" }),
+      el("label", {}, el("input", { type: "radio", name: "kind", value: "reprint", checked: true }), " A reprint"),
+      el("label", {}, el("input", { type: "radio", name: "kind", value: "refund" }), " A refund"),
+    );
+    const message = el("textarea", { name: "message", rows: 4, maxlength: 2000, required: true, id: "claim-message" });
+    const files = el("input", { type: "file", name: "photo", accept: "image/jpeg,image/png,image/webp,image/heic,image/*", multiple: true, required: true, id: "claim-photos" });
+    const previews = el("div", { class: "claim-previews" });
+    const status = el("p", { class: "form-status", role: "status", "aria-live": "polite" });
+    const submit = el("button", { class: "button", type: "submit", text: "Send claim" });
+    files.addEventListener("change", () => {
+      previews.replaceChildren(
+        ...[...files.files].slice(0, 4).map((file) => el("img", { src: URL.createObjectURL(file), alt: `Selected photo: ${file.name}` })),
+      );
+      if (files.files.length > 4) status.textContent = "Only the first 4 photos will be sent.";
+    });
+    const form = el(
+      "form",
+      { class: "claim-form", novalidate: true },
+      kinds,
+      el("label", { for: "claim-message" }, "What's wrong with it?"),
+      message,
+      el("label", { for: "claim-photos" }, "Photos of the problem ", el("span", { class: "muted", text: "(1 to 4)" })),
+      files,
+      previews,
+      el("div", { class: "form-actions" }, submit),
+      status,
+    );
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      status.dataset.kind = "error";
+      if (message.value.trim().length < 10) return void ((status.textContent = "Tell me what's wrong with the print."), message.focus());
+      if (!files.files.length) return void ((status.textContent = "Add at least one photo that shows the problem."), files.focus());
+      submit.disabled = true;
+      status.dataset.kind = "";
+      status.textContent = "Sending…";
+      try {
+        const body = new FormData();
+        body.set("t", token);
+        body.set("kind", form.elements.kind.value);
+        body.set("message", message.value);
+        for (const file of [...files.files].slice(0, 4)) body.append("photo", await shrinkPhoto(file));
+        const response = await fetch(`/api/claim/${encodeURIComponent(id)}`, { method: "POST", body });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result.error || "That didn't send. Please try again.");
+        renderClaim(id, token, result.order);
+        $("#claim-box").focus?.();
+      } catch (error) {
+        status.textContent = error.message;
+        status.dataset.kind = "error";
+        submit.disabled = false;
+      }
+    });
+    return form;
   }
 
   // Ko-fi can't be told the order number, so the buyer copies it into the Ko-fi message.

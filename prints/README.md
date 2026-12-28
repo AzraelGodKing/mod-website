@@ -73,6 +73,23 @@ Each goes out once (switching back and forth doesn't repeat it); **Send again** 
 Replies go to the Contact email in Shop settings. Paying doesn't move the status, so the
 Printing email only goes out when you switch it.
 
+## After delivery: claims, retiring and removing details
+
+Switch an order to **Received** once it's delivered. The buyer gets a "delivered" email with a
+link to their order page, where for **14 days** (Shop settings → After delivery) they can ask
+for a reprint or refund. A claim needs a short description and 1-4 photos; photos are stored
+privately under `claims/<order id>/` and only show in /admin. A claim moves the order to
+**Claim**, pings Discord, and shows **Reprint it / Refund it / Decline** on the order card.
+Each answer emails the buyer. Reprint sends the order back to Printing; Refund (send the
+money back yourself from Ko-fi or PayPal) and Decline retire it.
+
+The hourly cron retires a Received order with no claim when its window ends. **90 days**
+after an order is Retired, Done or Declined (setting "Days after retiring to remove the
+buyer's details", 0 = keep), it wipes the name, email, Discord, messages, notes, tracking,
+payer name/email, shipping address and claim photos. The order number, item, amount, dates
+and transaction ID stay as the sale record. The Privacy and Terms pages read both numbers
+from Shop settings, so they always match.
+
 Sending uses [Resend](https://resend.com) (free for 3,000 emails a month, 100 a day):
 1. Sign up, **Domains → Add domain** `mail.azraelsmods.com` (a subdomain, as Resend recommends; already done and verified), and add the DNS records it shows in
    Cloudflare DNS (they don't touch the website or any email you receive).
