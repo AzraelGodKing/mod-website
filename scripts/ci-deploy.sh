@@ -87,7 +87,7 @@ if [[ -n "${ADMIN_TOKEN:-}" ]]; then
   printf '%s' "$ADMIN_TOKEN" | npx wrangler secret put ADMIN_TOKEN --config prints/wrangler.jsonc || echo "The print shop admin password was not updated."
 fi
 # PayPal Checkout on the print shop. PAYPAL_ENV=sandbox while testing; leave it unset for live.
-for secret in PAYPAL_CLIENT_ID PAYPAL_CLIENT_SECRET PAYPAL_ENV; do
+for secret in PAYPAL_CLIENT_ID PAYPAL_CLIENT_SECRET PAYPAL_ENV RESEND_API_KEY PRINTS_EMAIL_FROM; do
   if [[ -n "${!secret:-}" ]]; then
     printf '%s' "${!secret}" | npx wrangler secret put "$secret" --config prints/wrangler.jsonc || echo "$secret was not updated on prints.azraelsmods.com."
   fi

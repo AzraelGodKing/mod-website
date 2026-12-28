@@ -29,6 +29,7 @@ import {
   publicCatalog,
   usedMediaKeys,
 } from "./catalog.mjs";
+import { EMAIL_KINDS, emailConfigured, sendEmail, statusEmail } from "./email.mjs";
 import { capturePaypalOrder, createPaypalOrder, paypalConfigured, readCapture } from "./paypal.mjs";
 
 export interface Env {
@@ -43,6 +44,11 @@ export interface Env {
   PAYPAL_CLIENT_SECRET?: string;
   // "sandbox" to test with PayPal's sandbox accounts; anything else is live.
   PAYPAL_ENV?: string;
+  // Emails to buyers (Printing / Shipped). PRINTS_EMAIL_FROM plus either RESEND_API_KEY or an
+  // EMAIL send_email binding (Cloudflare Email Service; needs Workers Paid for any recipient).
+  PRINTS_EMAIL_FROM?: string;
+  RESEND_API_KEY?: string;
+  EMAIL?: { send(message: Record<string, unknown>): Promise<{ messageId?: string }> };
   // Local tests only: a fake PayPal API.
   PAYPAL_API_BASE?: string;
   ORDER_LIMIT?: { limit(options: { key: string }): Promise<{ success: boolean }> };
@@ -258,8 +264,8 @@ async function handlePay(request: Request, env: Env, url: URL, now: Date): Promi
     console.log(JSON.stringify({ event: "paypal-capture", order: order.number, error: read.error }));
     return json({ error: read.error }, 402);
   }
+  // Status stays where it is: switching to Printing is what emails the buyer.
   order.paid = read.paid;
-  if (order.status === "new" || order.status === "replied") order.status = "printing";
   order.updatedAt = now.toISOString();
   await saveOrder(env, order);
   await notify(env, paidWebhookBody(order, catalog.settings, url.origin));
@@ -305,7 +311,11 @@ async function handleAdmin(request: Request, env: Env, url: URL, now: Date): Pro
 
   if (path === "/catalog") {
     if (request.method === "GET") {
-      return json({ ...(await readCatalog(env)), paypal: { ready: paypalConfigured(env), sandbox: env.PAYPAL_ENV === "sandbox" } });
+      return json({
+        ...(await readCatalog(env)),
+        paypal: { ready: paypalConfigured(env), sandbox: env.PAYPAL_ENV === "sandbox" },
+        email: { ready: emailConfigured(env), from: env.PRINTS_EMAIL_FROM ?? "" },
+      });
     }
     if (request.method === "PUT") {
       const body = await readJson(request, 2 * 1024 * 1024);
@@ -401,7 +411,9 @@ async function handleAdmin(request: Request, env: Env, url: URL, now: Date): Pro
     const order = JSON.parse(await object.text());
     const body = await readJson(request, 8192);
     const status = String(body.value?.status ?? "");
+    const before = order.status;
     if (ORDER_STATUSES.includes(status)) order.status = status;
+    if (typeof body.value?.trackingNote === "string") order.trackingNote = body.value.trackingNote.trim().slice(0, 300);
     // A quoted price for a custom request, so the buyer's pay link works.
     if ("amount" in (body.value ?? {}) && !order.paid) {
       order.amount = body.value?.amount === null || body.value?.amount === "" ? null : cleanMoney(body.value?.amount);
@@ -411,11 +423,30 @@ async function handleAdmin(request: Request, env: Env, url: URL, now: Date): Pro
     if (!order.payToken) order.payToken = crypto.randomUUID().replace(/-/g, "");
     if (typeof body.value?.note === "string") order.note = body.value.note.slice(0, 2000);
     order.updatedAt = now.toISOString();
+    // Moving to Printing or Shipped emails the buyer, once per kind; "resendEmail" sends again.
+    const resend = String(body.value?.resendEmail ?? "");
+    const kind = EMAIL_KINDS.includes(resend) ? resend : order.status !== before && EMAIL_KINDS.includes(order.status) ? order.status : "";
+    let emailError = "";
+    if (kind && order.email && (resend || !order.emails?.[kind])) {
+      const catalog = await readCatalog(env);
+      if (!emailConfigured(env)) emailError = "Email isn't set up on the site yet, so the buyer wasn't told.";
+      else if (catalog.settings.emailUpdates === false && !resend) emailError = "";
+      else {
+        try {
+          const message = statusEmail(kind, order, catalog.settings, url.origin);
+          const sent = await sendEmail(env, { to: order.email, replyTo: catalog.settings.contactEmail || undefined, ...message });
+          order.emails = { ...(order.emails ?? {}), [kind]: { at: now.toISOString(), id: sent.id } };
+        } catch (error) {
+          console.log(JSON.stringify({ event: "prints-email", order: order.number, kind, error: String(error) }));
+          emailError = `The ${kind} email didn't send: ${(error as Error).message}`;
+        }
+      }
+    }
     await env.PRINTS.put(key, JSON.stringify(order), {
       httpMetadata: { contentType: "application/json" },
       customMetadata: { status: order.status },
     });
-    return json(order);
+    return json(emailError ? { ...order, emailError } : order);
   }
   if (orderMatch && request.method === "DELETE") {
     await env.PRINTS.delete(`orders/${orderMatch[1]}.json`);

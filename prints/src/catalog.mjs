@@ -91,7 +91,8 @@ export function cleanSettings(input) {
     about: text(value.about, 2000),
     orderNote: text(value.orderNote, 600),
     currency: /^[A-Z]{3}$/.test(currency) ? currency : base.currency,
-    contactEmail: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : "",
+    contactEmail: isEmail(email) ? email : "",
+    emailUpdates: value.emailUpdates !== false,
     acceptingOrders: value.acceptingOrders !== false,
     shippingFee: cleanMoney(value.shippingFee) ?? 0,
     paypalCheckout: value.paypalCheckout !== false,
@@ -217,9 +218,12 @@ export function parseOrder(input, catalog, now = new Date()) {
   const value = input && typeof input === "object" ? input : {};
   if (line(value.website, 200)) return { ok: false, spam: true, error: "Request not accepted." };
   const name = line(value.name, 80);
-  const contact = line(value.contact, 200);
+  // Older pages sent one "contact" box; it counts as the email when it is one.
+  const email = line(value.email ?? value.contact, 200).toLowerCase();
+  const discord = line(value.discord, 60);
   if (!name) return { ok: false, error: "Please add your name." };
-  if (!contact) return { ok: false, error: "Please add an email or Discord name so I can reply." };
+  if (!isEmail(email)) return { ok: false, error: "Please add your email so I can tell you when it's printing." };
+  const contact = discord ? `${email} · Discord ${discord}` : email;
   const itemId = line(value.itemId, 40);
   const item = itemId ? (catalog.items ?? []).find((entry) => entry.id === itemId && entry.published) : null;
   if (itemId && !item) return { ok: false, error: "That item is no longer listed." };
@@ -245,6 +249,9 @@ export function parseOrder(input, catalog, now = new Date()) {
       paid: null,
       name,
       contact,
+      email,
+      discord,
+      emails: {},
       itemId: item?.id ?? null,
       itemTitle: item?.title ?? null,
       quantity,
@@ -252,6 +259,10 @@ export function parseOrder(input, catalog, now = new Date()) {
       message,
     },
   };
+}
+
+export function isEmail(value) {
+  return typeof value === "string" && value.length <= 200 && /^[^\s@<>()",;]+@[^\s@<>()",;]+\.[a-z]{2,}$/i.test(value);
 }
 
 export const roundMoney = (value) => Math.round(value * 100) / 100;

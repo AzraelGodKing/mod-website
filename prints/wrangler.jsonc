@@ -7,6 +7,7 @@
   // Optional secret: PRINTS_ORDER_WEBHOOK, a Discord webhook pinged for each new order request.
   // PayPal Checkout: PAYPAL_CLIENT_ID + PAYPAL_CLIENT_SECRET (secrets) from a PayPal REST app,
   // and PAYPAL_ENV=sandbox while testing. Without them the shop takes requests only.
+  // Emails to buyers at Printing / Shipped: RESEND_API_KEY + PRINTS_EMAIL_FROM (secrets).
   // See prints/README.md.
   "name": "azraels-prints",
   "main": "./src/index.ts",

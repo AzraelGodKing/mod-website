@@ -137,8 +137,10 @@
       <form class="order-form" novalidate>
         <div class="field-row">
           <label>Your name <input name="name" autocomplete="name" required maxlength="80" /></label>
-          <label>Email or Discord <input name="contact" autocomplete="email" required maxlength="200" /></label>
+          <label>Email <input name="email" type="email" autocomplete="email" required maxlength="200" /></label>
         </div>
+        <p class="field-hint muted">I'll email you when your print starts and when it ships. Nothing else.</p>
+        <label class="optional"><span>Discord name <span class="muted">(optional)</span></span> <input name="discord" maxlength="60" autocomplete="off" /></label>
         <div class="field-row item-only">
           <label>How many <input name="quantity" type="number" min="1" max="100" value="1" inputmode="numeric" /></label>
           <label class="color-field">Colour <select name="color"></select></label>
