@@ -21,9 +21,11 @@ export function defaultSettings() {
     about:
       "Every piece is printed at home, one at a time. Watch the time-lapse on any item to see it come off the bed, then send a request and I'll get back to you about colours, size and price.",
     orderNote:
-      "Prints with a price can be paid with PayPal right after you send the request. For anything else I'll reply with a total and a PayPal link.",
+      "Prints with a price can be paid on Ko-fi right after you send the request. For anything else I'll reply with a total and a link to pay.",
     shippingFee: 0,
     paypalCheckout: true,
+    kofiCheckout: true,
+    kofiUrl: "https://ko-fi.com/azraelgodking",
     currency: "USD",
     contactEmail: "",
     acceptingOrders: true,
@@ -96,6 +98,8 @@ export function cleanSettings(input) {
     acceptingOrders: value.acceptingOrders !== false,
     shippingFee: cleanMoney(value.shippingFee) ?? 0,
     paypalCheckout: value.paypalCheckout !== false,
+    kofiCheckout: value.kofiCheckout !== false,
+    kofiUrl: /^https:\/\/ko-fi\.com\/[A-Za-z0-9_]{2,60}\/?$/.test(line(value.kofiUrl, 100)) ? line(value.kofiUrl, 100).replace(/\/$/, "") : base.kofiUrl,
   };
 }
 
@@ -292,6 +296,9 @@ export function publicOrder(order) {
     amount: order.amount ?? null,
     currency: order.currency || "USD",
     paid: Boolean(order.paid),
+    paidVia: order.paid?.via ?? null,
+    // Ko-fi payments that didn't cover the total yet.
+    paidSoFar: (order.payments ?? []).reduce((sum, p) => sum + Number(p.amount || 0), 0) || null,
     paidAt: order.paid?.at ?? null,
   };
 }
@@ -329,7 +336,7 @@ export function parseRange(header, size) {
 
 export function paidWebhookBody(order, settings, origin) {
   const lines = [
-    `**Paid: ${order.number}** ${order.amount} ${order.currency} via PayPal`,
+    `**Paid: ${order.number}** ${order.amount} ${order.currency} via ${order.paid?.via === "kofi" ? "Ko-fi" : "PayPal"}`,
     order.itemTitle ? `${order.itemTitle} x${order.quantity}${order.color ? ` (${order.color})` : ""}` : "Custom request",
     `From ${order.name} (${order.contact})`,
     order.paid?.shipTo ? `Ship to: ${order.paid.shipTo}` : "",

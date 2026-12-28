@@ -126,6 +126,10 @@
           <p class="muted" id="email-state"></p>
           <p class="muted" id="email-usage"></p>
           <label class="check"><input type="checkbox" name="emailUpdates" /> Email the buyer when I switch an order to Printing, and again at Shipped</label>
+          <h2 class="settings-sub">Ko-fi checkout</h2>
+          <p class="muted">Buyers pay on your Ko-fi page and paste their order number into the Ko-fi message. Ko-fi's webhook (already pointed at azraelsmods.com/api/kofi) then marks the order paid, and the payment stays off the Supporters page. Set the Ko-fi currency to match the shop's.</p>
+          <label class="check"><input type="checkbox" name="kofiCheckout" /> Let buyers pay with Ko-fi</label>
+          <label>Ko-fi page <input name="kofiUrl" maxlength="100" placeholder="https://ko-fi.com/azraelgodking" /></label>
           <h2 class="settings-sub">PayPal checkout</h2>
           <p class="muted" id="paypal-state"></p>
           <label class="check"><input type="checkbox" name="paypalCheckout" /> Let buyers pay with PayPal (prints with a price pay straight away; custom requests pay from the link you send)</label>

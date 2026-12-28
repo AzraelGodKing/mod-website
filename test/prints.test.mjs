@@ -318,9 +318,9 @@ test("the PayPal order carries the order number and adds up", () => {
   assert.equal(readCapture({ status: "COMPLETED", purchase_units: [{ payments: { captures: [{ status: "COMPLETED", amount: { currency_code: "USD", value: "1.00" } }] } }] }, { amount: 10, currency: "USD" }).ok, false);
 });
 
-test("without PayPal set up, a priced item is a plain request", async () => {
+test("with no way to pay switched on, a priced item is a plain request", async () => {
   const e = env();
-  await shopWithVase(e);
+  await shopWithVase(e, { kofiCheckout: false });
   const body = await (await call(e, "/api/order", { method: "POST", body: { name: "Kat", contact: "k@example.com", itemId: "vase-0001" } })).json();
   assert.equal(body.payUrl, null);
   assert.match(body.number, /^AP-/);
@@ -557,4 +557,78 @@ test("usage rolls over by day and month, and the upgrade note starts at 80% of t
   assert.equal(upgradeNotice({ dayCount: 10, monthCount: 2400 }, limits).level, "near");
   assert.equal(upgradeNotice({ dayCount: 100, monthCount: 2400 }, limits, 3).level, "limit");
   assert.equal(upgradeNotice({ dayCount: 100, monthCount: 2400 }, { ...limits, provider: "cloudflare" }, 3), null);
+});
+
+// ---- Ko-fi --------------------------------------------------------------------------------
+
+import { applyKofiPayment, findOrderNumber, kofiPayload, kofiWebhookBody } from "../prints/src/kofi.mjs";
+
+const kofiBody = (payload) => `data=${encodeURIComponent(JSON.stringify({ verification_token: "t", type: "Donation", currency: "USD", timestamp: "2026-12-28T21:00:00Z", ...payload }))}`;
+
+async function kofiOrder(e, extra = {}) {
+  const placed = await (await call(e, "/api/order", { method: "POST", body: { name: "Kat", email: "kat@example.com", itemId: "vase-0001", quantity: 2, ...extra } })).json();
+  return placed;
+}
+
+test("order numbers are found in a Ko-fi message however they're typed", () => {
+  assert.equal(findOrderNumber("thanks! order ap-7kq4mx :)"), "AP-7KQ4MX");
+  assert.equal(findOrderNumber("AP7KQ4MX"), "AP-7KQ4MX");
+  assert.equal(findOrderNumber("no number here"), null);
+  assert.equal(kofiPayload("data=%7B%22a%22%3A1%7D").a, 1);
+});
+
+test("Ko-fi is the default checkout: the pay page shows the Ko-fi steps", async () => {
+  const e = env();
+  await shopWithVase(e);
+  assert.equal((await (await call(e, "/api/shop")).json()).checkout, true);
+  const placed = await kofiOrder(e);
+  assert.ok(placed.payUrl);
+  const [path, query] = placed.payUrl.slice("/pay/".length).split("?t=");
+  const view = await (await call(e, `/api/pay/${path}?t=${query}`)).json();
+  assert.deepEqual(view.kofi, { url: "https://ko-fi.com/azraelgodking" });
+  assert.equal(view.paypal, null);
+  assert.equal(view.order.amount, 30);
+});
+
+test("a Ko-fi payment naming the order pays it, once", async () => {
+  const e = env();
+  await shopWithVase(e);
+  const placed = await kofiOrder(e);
+  const payload = kofiPayload(kofiBody({ kofi_transaction_id: "tx-1", message: `for ${placed.number.toLowerCase()}`, amount: "30.00", from_name: "Kat", email: "other@example.com", shipping: { full_name: "Kat R", street_address: "1 Main St", city: "Town", state_or_province: "NY", postal_code: "10001", country: "United States" } }));
+  const result = await applyKofiPayment(e.PRINTS, payload);
+  assert.equal(result.matched, true);
+  assert.equal(result.paid, true);
+  assert.equal(result.order.paid.via, "kofi");
+  assert.equal(result.order.paid.shipTo, "Kat R, 1 Main St, Town NY 10001, United States");
+  assert.match(kofiWebhookBody(result, "Shop").content, /Paid: AP-.* 30\.00 USD via Ko-fi/);
+  const again = await applyKofiPayment(e.PRINTS, payload);
+  assert.equal(again.repeat, true);
+  const [path, query] = placed.payUrl.slice("/pay/".length).split("?t=");
+  const view = await (await call(e, `/api/pay/${path}?t=${query}`)).json();
+  assert.equal(view.order.paid, true);
+  assert.equal(view.order.paidVia, "kofi");
+});
+
+test("no number: the order's email paying the exact total still matches; anything else is a donation", async () => {
+  const e = env();
+  await shopWithVase(e);
+  await kofiOrder(e);
+  assert.equal((await applyKofiPayment(e.PRINTS, kofiPayload(kofiBody({ kofi_transaction_id: "tx-2", message: "love your stuff", amount: "5.00", email: "kat@example.com" })))).matched, false);
+  assert.equal((await applyKofiPayment(e.PRINTS, kofiPayload(kofiBody({ kofi_transaction_id: "tx-3", message: "", amount: "30.00", email: "someone@example.com" })))).matched, false);
+  const byEmail = await applyKofiPayment(e.PRINTS, kofiPayload(kofiBody({ kofi_transaction_id: "tx-4", message: "", amount: "30.00", email: "KAT@example.com" })));
+  assert.equal(byEmail.paid, true);
+  assert.equal(byEmail.order.paid.matchedBy, "email");
+});
+
+test("paying less than the total is recorded but doesn't mark the order paid; topping up does", async () => {
+  const e = env();
+  await shopWithVase(e);
+  const placed = await kofiOrder(e);
+  const part = await applyKofiPayment(e.PRINTS, kofiPayload(kofiBody({ kofi_transaction_id: "tx-5", message: placed.number, amount: "20.00" })));
+  assert.equal(part.paid, false);
+  assert.equal(part.short, 10);
+  assert.match(kofiWebhookBody(part, "Shop").content, /doesn't cover it.*10\.00 USD short/);
+  const rest = await applyKofiPayment(e.PRINTS, kofiPayload(kofiBody({ kofi_transaction_id: "tx-6", message: placed.number, amount: "10.00" })));
+  assert.equal(rest.paid, true);
+  assert.equal(rest.order.paid.amount, "30.00");
 });

@@ -31,6 +31,9 @@
   // which the daily caps in ask.mjs stay under.
   "ai": { "binding": "AI" },
   "services": [{ "binding": "POI_ADMIN", "service": "azraels-poi", "entrypoint": "PoiAdmin" }],
+  // The print shop's bucket (prints/). Ko-fi sends every payment to /api/kofi here; one that
+  // names a shop order (AP-XXXXXX) pays that order instead of being listed as a donation.
+  "r2_buckets": [{ "binding": "PRINTS", "bucket_name": "azraels-prints" }],
   "triggers": {
     // On the hour, so a day's download gain starts from a reading taken at midnight.
     "crons": ["0 * * * *"]

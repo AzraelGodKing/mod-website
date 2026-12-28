@@ -731,9 +731,10 @@
       payment = el(
         "div",
         { class: "payment paid" },
-        el("strong", { text: `Paid ${fmtMoney(order.paid.amount, order.paid.currency)} via PayPal` }),
+        el("strong", { text: `Paid ${fmtMoney(order.paid.amount, order.paid.currency || order.currency)} via ${order.paid.via === "kofi" ? "Ko-fi" : "PayPal"}` }),
         el("span", { class: "muted", text: ` · ${new Date(order.paid.at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}` }),
-        el("p", {}, el("span", { class: "muted", text: "Transaction: " }), el("span", { class: "mono", text: order.paid.captureId })),
+        el("p", {}, el("span", { class: "muted", text: "Transaction: " }), el("span", { class: "mono", text: order.paid.captureId || order.paid.transactionId || "" })),
+        order.paid.matchedBy === "email" ? el("p", { class: "muted", text: "Matched by email and amount: the Ko-fi message had no order number." }) : null,
         order.paid.payerEmail ? el("p", {}, el("span", { class: "muted", text: "PayPal: " }), el("span", { class: "mono", text: `${order.paid.payerName ? `${order.paid.payerName} · ` : ""}${order.paid.payerEmail}` })) : null,
         order.paid.shipTo ? el("p", {}, el("span", { class: "muted", text: "Ship to: " }), el("span", { text: order.paid.shipTo })) : null,
       );
@@ -742,7 +743,14 @@
         "div",
         { class: "payment" },
         el("label", { class: "quote-label" }, "Total", quote),
-        el("span", { class: "muted", text: order.amount ? "Not paid yet." : "Add a total, then send them the pay link." }),
+        el("span", {
+          class: "muted",
+          text: order.payments?.length
+            ? `Ko-fi: ${fmtMoney(order.payments.reduce((sum, p) => sum + Number(p.amount || 0), 0), order.currency)} received, not the full total yet.`
+            : order.amount
+              ? "Not paid yet."
+              : "Add a total, then send them the pay link.",
+        }),
         order.amount && payUrl ? copy : null,
       );
     }
@@ -842,7 +850,7 @@
       : "Not connected yet. Add RESEND_API_KEY and PRINTS_EMAIL_FROM to the site (see prints/README.md). Until then orders still work, but nobody gets an email.";
     $("#paypal-state").textContent = catalog.paypal?.ready
       ? `Connected to PayPal${catalog.paypal.sandbox ? " (sandbox: test payments only)" : ""}. Every order number goes to PayPal as the Invoice ID.`
-      : "Not connected yet. Add PAYPAL_CLIENT_ID and PAYPAL_CLIENT_SECRET to the site (see prints/README.md). Until then the shop takes requests only.";
+      : "Not connected (that's fine while Ko-fi is on). Add PAYPAL_CLIENT_ID and PAYPAL_CLIENT_SECRET later to offer PayPal too; see prints/README.md.";
     for (const [key, value] of Object.entries(catalog.settings)) {
       const field = form.elements[key];
       if (!field) continue;

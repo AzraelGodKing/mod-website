@@ -408,7 +408,7 @@
           "div",
           { class: "sent" },
           el("p", { class: "sent-title", text: `Paid. Thank you! Order ${paid.number} is in the queue.` }),
-          el("p", { class: "muted", text: "PayPal has emailed you a receipt. I'll be in touch when it ships." }),
+          el("p", { class: "muted", text: `${paid.paidVia === "kofi" ? "Ko-fi" : "PayPal"} has emailed you a receipt. I'll email you when it starts printing.` }),
         ),
       );
       status.textContent = "";
@@ -419,10 +419,16 @@
       status.textContent = "I haven't priced this one yet. I'll send you this link with a total once I have.";
       return;
     }
-    if (!data.paypal) {
+    if (!data.paypal && !data.kofi) {
       status.textContent = "Online payment isn't switched on right now. I'll reply with how to pay.";
       return;
     }
+    status.textContent = "";
+    if (data.kofi) {
+      buttons.append(kofiSteps(order, data.kofi.url, currencyMoney));
+      watchForPayment(id, token, showPaid);
+    }
+    if (!data.paypal) return;
     status.textContent = "Loading PayPal…";
     let paypal;
     try {
@@ -469,6 +475,65 @@
         },
       })
       .render(buttons);
+  }
+
+  // Ko-fi can't be told the order number, so the buyer copies it into the Ko-fi message.
+  function kofiSteps(order, kofiUrl, currencyMoney) {
+    const copyButton = (value, label) => {
+      const button = el("button", { type: "button", class: "copy", text: "Copy", "aria-label": `Copy ${label}` });
+      button.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(value);
+          button.textContent = "Copied";
+        } catch {
+          button.textContent = "Select and copy";
+        }
+        setTimeout(() => (button.textContent = "Copy"), 1800);
+      });
+      return button;
+    };
+    const total = order.paidSoFar ? Math.round((order.amount - order.paidSoFar) * 100) / 100 : order.amount;
+    const amountText = Number(total).toFixed(2);
+    return el(
+      "div",
+      { class: "kofi" },
+      el("h2", { text: "Pay with Ko-fi" }),
+      order.paidSoFar ? el("p", { class: "muted", text: `${currencyMoney(order.paidSoFar)} received so far. This is what's left.` }) : null,
+      el(
+        "ol",
+        { class: "kofi-steps" },
+        el("li", {}, el("span", { text: "Copy your order number " }), el("code", { text: order.number }), copyButton(order.number, "order number")),
+        el(
+          "li",
+          {},
+          el("span", { text: "On Ko-fi, pick a custom amount of " }),
+          el("code", { text: currencyMoney(total) }),
+          copyButton(amountText, "amount"),
+        ),
+        el("li", { text: "Paste the order number into the Ko-fi message box, then pay. You can tick “make private” if you'd rather it isn't shown on my page." }),
+      ),
+      el("a", { class: "button kofi-button", href: kofiUrl, target: "_blank", rel: "noopener", text: "Open Ko-fi ↗" }),
+      el("p", { class: "muted small-print", text: "Keep this page open: it updates by itself when your payment arrives. If you forget the number, paying the exact total from the email on your order still works." }),
+    );
+  }
+
+  // Checks the order every 8 seconds for 30 minutes (only while the tab is visible).
+  let watching = null;
+  function watchForPayment(id, token, showPaid) {
+    clearInterval(watching);
+    const started = Date.now();
+    watching = setInterval(async () => {
+      if (!location.pathname.startsWith("/pay/") || Date.now() - started > 30 * 60_000) return clearInterval(watching);
+      if (document.hidden) return;
+      try {
+        const response = await fetch(`/api/pay/${encodeURIComponent(id)}?t=${encodeURIComponent(token)}`, { cache: "no-store" });
+        const data = await response.json();
+        if (data.order?.paid) {
+          clearInterval(watching);
+          showPaid(data.order);
+        }
+      } catch {}
+    }, 8000);
   }
 
   // ---- Routing ------------------------------------------------------------------------
