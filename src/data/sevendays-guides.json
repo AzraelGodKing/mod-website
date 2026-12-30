@@ -1135,7 +1135,8 @@
   "tame-rabbits": {
     "overview": [
       "Grab wild rabbits bare-handed, the same way as chickens. A rabbit you put down is tame: it hops around where you left it and no longer runs from players.",
-      "A Rabbit Hutch, which works like the chicken coop, turns rabbits and chicken feed into leather, animal fat and more rabbits."
+      "A Rabbit Hutch, which works like the chicken coop, turns rabbits and chicken feed into leather, animal fat and more rabbits.",
+      "Placed Rabbit Hutches also attract wild rabbits, so you don't have to hunt down every one."
     ],
     "badges": [
       "Server"
@@ -1184,12 +1185,17 @@
           {
             "title": "Placement",
             "body": "Works best outdoors or with 6 air blocks above it. Repair it with forged iron. Spare Domestic Rabbits can be scrapped for raw meat."
+          },
+          {
+            "title": "Attracts wild rabbits",
+            "body": "Once each in-game hour, a hutch with a free rabbit slot and fewer than 3 wild rabbits around it has a 25% chance to draw one in: it lures a wild rabbit from up to 100 m away, or a new one appears on open ground 8 to 50 m from the hutch. It only works while a player is within 80 m, and a full hutch stops attracting. Change any of it in settings.txt."
           }
         ]
       }
     ],
     "notes": [
-      "Server only (XML). Players install nothing.",
+      "Server only (XML, plus a server DLL since 1.1.0). Players install nothing and can leave EasyAntiCheat on.",
+      "Rabbits that are Bait thralls are never lured or counted by a hutch.",
       "How the rabbit sits in your hands is untested: the game has no carried-rabbit model, so it uses its own posed rabbit to keep it server only."
     ],
     "worksWith": [
@@ -1198,6 +1204,53 @@
         "note": "Bait 1.18.2 and newer: your tamed rabbits build no stress when carried, and a rabbit thrall you put down comes back as your thrall with its name and level."
       }
     ],
+    "avoid": [],
+    "compatNotes": []
+  },
+  "no-fog": {
+    "overview": [
+      "Turns the fog off for you every time you join a game, the same as typing gfx pp fog in the F1 console, so you never have to type it again. The game never saves that setting, which is why the fog comes back on every join.",
+      "It checks once a second, so the fog also stays off after you die and respawn. /fog on brings it back whenever you want it."
+    ],
+    "badges": [
+      "Players only"
+    ],
+    "sections": [
+      {
+        "id": "install",
+        "label": "Install",
+        "features": [
+          {
+            "title": "On each player's game",
+            "body": "Unzip AzraelNoFog into your Mods folder and launch without EasyAntiCheat. Only your view changes. The server and other players need nothing."
+          }
+        ]
+      },
+      {
+        "id": "fog",
+        "label": "The /fog command",
+        "features": [
+          {
+            "title": "Fog on or off",
+            "body": "/fog off turns the fog off and keeps it off, /fog on brings it back. /fog on its own shows what is on and off."
+          },
+          {
+            "title": "Other effects",
+            "body": "Motion blur, grain, chromatic aberration, vignette, depth of field and bloom can be turned off too, for example /fog bloom off. They are left to the game's own options until you pick one."
+          },
+          {
+            "title": "Saved for you",
+            "body": "Your choices are saved in settings.txt in the mod folder, so they come back every time you play."
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "/fog never reaches the server or other players' chat. In the F1 console, type the commands without the /.",
+      "If post-processing is turned off in your graphics options, the mod leaves it off.",
+      "Works with or without PROJECT Z."
+    ],
+    "worksWith": [],
     "avoid": [],
     "compatNotes": []
   }
