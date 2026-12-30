@@ -183,6 +183,35 @@
       }
     ]
   },
+  "no-fog": {
+    "intro": "Type these in game chat. In the F1 console, type them without the /. Only you see the answer, and /fog is never sent to the server.",
+    "groups": [
+      {
+        "title": "Game chat",
+        "rows": [
+          { "cmd": "/fog", "does": "Show what is on and off." },
+          { "cmd": "/fog off", "does": "Turn the fog off and keep it off." },
+          { "cmd": "/fog on", "does": "Bring the fog back." },
+          { "cmd": "/fog <effect> off|on|game", "does": "motionblur, grain, ca, vignette, dof or bloom. game leaves it to the game's own options." },
+          { "cmd": "/fog effects off", "does": "Fog and every other effect off." },
+          { "cmd": "/fog reset", "does": "Fog off, every other effect back to the game's options." },
+          { "cmd": "/fog help", "does": "List the commands." }
+        ]
+      }
+    ]
+  },
+  "tame-rabbits": {
+    "intro": "Server console commands for the Rabbit Hutch (1.1.0 and newer).",
+    "groups": [
+      {
+        "title": "Server: console",
+        "rows": [
+          { "cmd": "hutch", "does": "Show each Rabbit Hutch near a player and how many wild rabbits are around it.", "admin": true },
+          { "cmd": "hutch reload", "does": "Re-read settings.txt.", "admin": true }
+        ]
+      }
+    ]
+  },
   "drone-loot-filter": {
     "intro": "Type these in game chat. The server can change the /dai prefix in its settings.",
     "groups": [

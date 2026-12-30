@@ -34,6 +34,7 @@ const icons = {
   "keep-backpacks": "backpack",
   "knuckles-driver-tweaks": "pickaxe",
   "no-ding-sound": "bell-off",
+  "no-fog": "cloud-off",
   "quest-disconnect-fix": "unplug",
   "remove-any-entity": "skull",
   "tame-rabbits": "rabbit",

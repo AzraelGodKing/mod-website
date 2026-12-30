@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- 7 Days to Die: No Fog (HUD & sound, Client only) is on the list with its own colours, preview image, list line, guide, /fog command list and a settings.txt builder. No Linear label yet.
+- Azrael Tame Rabbits guide matches 1.1.0: Rabbit Hutches attract wild rabbits. Its page also has a `hutch` command list and a settings.txt builder for the attraction settings (shown once 1.1.0 is on 7d2d_mods `main`).
 - The "since your last visit" tag says **New** instead of Updated for a mod on its first release (version 1.0.0 or 0.1.0 with no older changelog entry or zip), on the catalogs and the home page.
 - 7 Days to Die: Big Magic Box, Butcher Block and Azrael Tame Rabbits (all Gameplay, Server only) are on the list with their own colours, preview image, list line and guide. Big Magic Box and Butcher Block also have a command list and a settings.txt builder. None has a Linear label yet.
 - Drone Loot Filter is now "Server, client optional" (1.3.0 adds an optional client part: storage light, drone label and Drone window), and its command list has `/dai storage`, `/dai alerts` and `/dai ui`.

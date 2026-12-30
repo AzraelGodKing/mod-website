@@ -288,6 +288,14 @@ const looks: Record<string, ModLook> = {
     accent: "#d98c4a",
     accentInk: "#180d04",
   },
+  "no-fog": {
+    mark: "Clear skies, every join",
+    wash: "#121820",
+    heroInk: "#eef4fa",
+    heroMuted: "#b3c4d6",
+    accent: "#7fb2e0",
+    accentInk: "#08121c",
+  },
   "backpack-plus": {
     mark: "Every slot on one screen",
     wash: "#1c1a12",

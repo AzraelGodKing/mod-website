@@ -105,6 +105,11 @@ const known: Record<string, IndexInfo> = {
     installs: "server",
     short: "Swaps the unbreakable-block ding for a bicycle horn.",
   },
+  "no-fog": {
+    category: "HUD & sound",
+    installs: "client",
+    short: "Fog stays off every time you join, no more typing gfx pp fog. /fog brings it back.",
+  },
   "quest-disconnect-fix": {
     category: "Fixes",
     installs: "server",

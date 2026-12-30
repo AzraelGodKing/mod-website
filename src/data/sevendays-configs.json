@@ -220,5 +220,58 @@
       "Notify": "Tell the player who closed the box when it starts and finishes",
       "LogRuns": "Write a server log line for every finished batch"
     }
+  },
+  "no-fog": {
+    "file": "mod/settings.txt",
+    "kind": "settings",
+    "intro": "/fog in chat writes this file for you; this builder is for setting it up before you launch.",
+    "after": "Put it in the mod folder on your own PC, then restart the game or use /fog in chat.",
+    "options": {
+      "Fog": ["Off", "On", "Game"],
+      "MotionBlur": ["Off", "On", "Game"],
+      "Grain": ["Off", "On", "Game"],
+      "ChromaticAberration": ["Off", "On", "Game"],
+      "Vignette": ["Off", "On", "Game"],
+      "DepthOfField": ["Off", "On", "Game"],
+      "Bloom": ["Off", "On", "Game"],
+      "JoinMessage": ["true", "false"]
+    },
+    "hints": {
+      "Fog": "Off: the mod keeps the fog off. On: keeps it on. Game: leaves it to the game",
+      "MotionBlur": "Off, On, or Game to leave it to the game's options",
+      "Grain": "Off, On, or Game to leave it to the game's options",
+      "ChromaticAberration": "Off, On, or Game to leave it to the game's options",
+      "Vignette": "Off, On, or Game to leave it to the game's options",
+      "DepthOfField": "Off, On, or Game to leave it to the game's options",
+      "Bloom": "Off, On, or Game to leave it to the game's options",
+      "JoinMessage": "true: a one-line note in chat when you join (only you see it)",
+      "ChatCommand": "The chat command, without the /"
+    }
+  },
+  "tame-rabbits": {
+    "file": "mod/settings.txt",
+    "kind": "settings",
+    "intro": "How Rabbit Hutches attract wild rabbits (1.1.0 and newer). Grabbing, taming and the hutch itself are set in Config/, not here.",
+    "after": "Put it in Mods/AzraelTameRabbits on the server, then type  hutch reload  in the server console or restart.",
+    "options": {
+      "Enabled": ["on", "off"],
+      "NeedFreeSpace": ["on", "off"],
+      "LogActions": ["off", "on"]
+    },
+    "hints": {
+      "Enabled": "on: placed hutches attract wild rabbits",
+      "HutchBlocks": "Blocks that count as a Rabbit Hutch, separated by commas",
+      "WildRabbits": "Entity classes that count as wild rabbits",
+      "SpawnRabbit": "The rabbit spawned when there is none to lure",
+      "Radius": "How far from the hutch rabbits appear and hang around, in metres",
+      "MinDistance": "Never closer than this to the hutch, in metres",
+      "MaxRabbits": "Most wild rabbits around one hutch",
+      "ChancePerHour": "Chance per in-game hour, in percent",
+      "LureRange": "Wild rabbits up to this far away can be lured in, in metres. Radius or less = only spawn",
+      "NeedFreeSpace": "on: only attract while the hutch has a free rabbit slot",
+      "PlayerRange": "Only hutches with a living player this close work, in metres",
+      "ScanSeconds": "How often the server checks the hutches, in real seconds",
+      "LogActions": "on: a server log line for every rabbit lured or spawned"
+    }
   }
 }
