@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- 7 Days to Die merge: 16 old mods are now 7 new ones, Azrael Server Fixes, Spawn Control, Block Guard, Honk Sounds, Client Tweaks, Smart Boxes and Project Z Fixes, each with a list line, colours, preview image, guide (one tab per part, install and on/off switches) and an "Updating from the old mods" box under the hero that lists the folders to delete and the settings files to move. The old mods' commands and settings builders moved to the new pages (a builder for a file in a part's folder says `Mods/<mod>/<Part>/`). The old pages and downloads redirect through the existing `deprecated` / `replacedBy` handling, no slugs hard-coded. Slot Lock Fix (no replacement) has a short "no longer needed" page, and its download link goes there. The update checker now tells players to delete an old merged folder and which new mod to install (`retired` in catalog.json).
 - 7 Days to Die: No Fog (HUD & sound, Client only) is on the list with its own colours, preview image, list line, guide, /fog command list and a settings.txt builder. No Linear label yet.
 - Azrael Tame Rabbits guide matches 1.1.0: Rabbit Hutches attract wild rabbits. Its page also has a `hutch` command list and a settings.txt builder for the attraction settings (shown once 1.1.0 is on 7d2d_mods `main`).
 - The "since your last visit" tag says **New** instead of Updated for a mod on its first release (version 1.0.0 or 0.1.0 with no older changelog entry or zip), on the catalogs and the home page.

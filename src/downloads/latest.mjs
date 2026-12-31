@@ -4,6 +4,10 @@ export const MANIFEST_URL = `${DOWNLOAD_ORIGIN}/downloads.json`;
 // These mods have no public zip yet. Download goes to /not-ready.
 export const NOT_READY = new Set(["rimworld/azrael", "rimworld/living-world"]);
 
+// Deprecated mods with no replacement that keep a short page of their own (src/pages/<game>/<slug>.astro).
+// Their download link goes to that page.
+export const RETIRED_PAGES = new Set(["7-days-to-die/slot-lock-fix"]);
+
 /**
  * A mod.json with `"private": true` (or `"hidden": true`) is never listed on the site: no
  * page, no catalog entry or count, no download link, release, feed item, sitemap entry,

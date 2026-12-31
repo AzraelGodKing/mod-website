@@ -37,3 +37,25 @@ test("mods are matched by folder, name or slug and sorted with updates first", (
   );
   assert.equal(checkUpdates(parseInstalled("Keep Backpacks 9.0"), MODS).results[0].state, "ahead");
 });
+
+test("an old merged or retired mod folder is told to go, before updates", () => {
+  const mods = [...MODS, { slug: "client-tweaks", name: "Azrael Client Tweaks", folder: "AzraelClientTweaks", version: "1.0.0" }];
+  const retired = [
+    { slug: "no-fog", name: "No Fog", folder: "AzraelNoFog", by: "client-tweaks" },
+    { slug: "slot-lock-fix", name: "Slot Lock Fix", folder: "AzraelSlotLockFix", by: null },
+  ];
+  const installed = parseInstalled("AzraelNoFog 1.0.0\nAzraelSlotLockFix 1.0.0\nAzraelKeepBackpacks 1.2.0");
+  const { results, others } = checkUpdates(installed, mods, {}, retired);
+  assert.equal(others, 0);
+  assert.deepEqual(
+    results.map((result) => [result.slug, result.state, result.by?.slug]),
+    [
+      ["no-fog", "replaced", "client-tweaks"],
+      ["slot-lock-fix", "retired", undefined],
+      ["keep-backpacks", "behind", undefined],
+    ],
+  );
+  assert.equal(results[0].folder, "AzraelNoFog");
+  // Without the list the old folders are just other mods, as before.
+  assert.equal(checkUpdates(installed, mods).others, 2);
+});

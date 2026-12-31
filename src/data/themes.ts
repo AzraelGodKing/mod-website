@@ -216,16 +216,16 @@ const looks: Record<string, ModLook> = {
     accent: "#e09a4a",
     accentInk: "#1a1008",
   },
-  "honk-door-fix": {
-    mark: "Honks stay in range",
+  "server-fixes": {
+    mark: "Fixes the server keeps tripping on",
     wash: "#241c10",
     heroInk: "#f8f1e4",
     heroMuted: "#d4c4a4",
     accent: "#f9a825",
     accentInk: "#1a1408",
   },
-  "turret-claim-guard": {
-    mark: "Shoot zombies, not walls",
+  "block-guard": {
+    mark: "Your machines, your walls intact",
     wash: "#14201c",
     heroInk: "#ecf6f1",
     heroMuted: "#b4cdc2",
@@ -240,21 +240,13 @@ const looks: Record<string, ModLook> = {
     accent: "#e8913a",
     accentInk: "#1a1006",
   },
-  "k9-death-sound": {
-    mark: "Every dog goes out honking",
+  "honk-sounds": {
+    mark: "Honk, honk",
     wash: "#1a1c14",
     heroInk: "#f1f4e6",
     heroMuted: "#c3cba6",
     accent: "#b5d649",
     accentInk: "#11160a",
-  },
-  "drag-spread": {
-    mark: "Sweep a stack across the slots",
-    wash: "#161a24",
-    heroInk: "#edf0f8",
-    heroMuted: "#b6bfd6",
-    accent: "#6f9cf0",
-    accentInk: "#0a1020",
   },
   "upgrade-bench": {
     mark: "Two mods, one step up",
@@ -280,16 +272,8 @@ const looks: Record<string, ModLook> = {
     accent: "#c4a574",
     accentInk: "#1a140c",
   },
-  "biome-cough-sound": {
-    mark: "Cough the way you want",
-    wash: "#1d1712",
-    heroInk: "#f6efe6",
-    heroMuted: "#d2c0aa",
-    accent: "#d98c4a",
-    accentInk: "#180d04",
-  },
-  "no-fog": {
-    mark: "Clear skies, every join",
+  "client-tweaks": {
+    mark: "Small fixes for your own screen",
     wash: "#121820",
     heroInk: "#eef4fa",
     heroMuted: "#b3c4d6",
@@ -304,8 +288,8 @@ const looks: Record<string, ModLook> = {
     accent: "#d6b545",
     accentInk: "#171305",
   },
-  "boss-aura-calm": {
-    mark: "Bosses without the screen warp",
+  "project-z-fixes": {
+    mark: "PROJECT Z, smoothed out",
     wash: "#1a1220",
     heroInk: "#f3ecf6",
     heroMuted: "#c8b6d0",
@@ -320,14 +304,6 @@ const looks: Record<string, ModLook> = {
     accent: "#c9824a",
     accentInk: "#170d05",
   },
-  "stress-dysentery-fix": {
-    mark: "Stress without the stomach bug",
-    wash: "#121c1e",
-    heroInk: "#e8f4f5",
-    heroMuted: "#a9c6c9",
-    accent: "#4fb8c4",
-    accentInk: "#071214",
-  },
   "storage-backpack": {
     mark: "Pack it, carry it, unpack it",
     wash: "#1f1a14",
@@ -336,29 +312,13 @@ const looks: Record<string, ModLook> = {
     accent: "#b98a52",
     accentInk: "#1a120a",
   },
-  "quest-disconnect-fix": {
-    mark: "Logouts finish",
-    wash: "#1a1e18",
-    heroInk: "#f4f0e4",
-    heroMuted: "#c9c0a4",
-    accent: "#d7a441",
-    accentInk: "#1a1408",
-  },
-  "remove-any-entity": {
-    mark: "Choose what spawns",
+  "spawn-control": {
+    mark: "Choose what spawns, and how much",
     wash: "#1a1c18",
     heroInk: "#f2f4ee",
     heroMuted: "#c5ccba",
     accent: "#6a8f72",
     accentInk: "#10140f",
-  },
-  speedometer: {
-    mark: "Speed on the HUD",
-    wash: "#14181c",
-    heroInk: "#f6f1e4",
-    heroMuted: "#c9c0a8",
-    accent: "#f0b429",
-    accentInk: "#1a1408",
   },
   craftables: {
     mark: "Craft what the game won't",
@@ -368,21 +328,13 @@ const looks: Record<string, ModLook> = {
     accent: "#d9b45a",
     accentInk: "#1a1408",
   },
-  "big-magic-box": {
-    mark: "Close the lid, it sorts itself",
+  "smart-boxes": {
+    mark: "Close the lid, it does the rest",
     wash: "#18121f",
     heroInk: "#f2ecf8",
     heroMuted: "#c3b3d6",
     accent: "#9b6fd6",
     accentInk: "#120a1c",
-  },
-  "butcher-block": {
-    mark: "From coop to cutting board",
-    wash: "#1e1212",
-    heroInk: "#f6eaea",
-    heroMuted: "#d2b0ae",
-    accent: "#c94a44",
-    accentInk: "#1a0706",
   },
   "tame-rabbits": {
     mark: "Catch one, keep a hutch",
@@ -399,38 +351,6 @@ const looks: Record<string, ModLook> = {
     heroMuted: "#b4c6c8",
     accent: "#4fb3bf",
     accentInk: "#0a1416",
-  },
-  "gyro-safe": {
-    mark: "Crash without the damage",
-    wash: "#141a20",
-    heroInk: "#eef2f6",
-    heroMuted: "#b4c0cc",
-    accent: "#6fa8dc",
-    accentInk: "#0a1018",
-  },
-  "no-ding-sound": {
-    mark: "Ding becomes honk",
-    wash: "#1e1a12",
-    heroInk: "#f6f0e2",
-    heroMuted: "#cdc2a6",
-    accent: "#e8c547",
-    accentInk: "#1a1408",
-  },
-  "slot-lock-fix": {
-    mark: "Locked means locked",
-    wash: "#1a1620",
-    heroInk: "#f2eef6",
-    heroMuted: "#c2b8cc",
-    accent: "#a98bd6",
-    accentInk: "#120c1a",
-  },
-  "spawn-tuner": {
-    mark: "Spawns on a dial",
-    wash: "#20140f",
-    heroInk: "#f6ece4",
-    heroMuted: "#d0b8a8",
-    accent: "#e0673a",
-    accentInk: "#1a0c08",
   },
   "zombie-and-animal-bait": {
     mark: "Throw it, they come",

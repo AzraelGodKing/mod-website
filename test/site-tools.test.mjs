@@ -231,3 +231,19 @@ test("a config entry falls back to its older builder while the shipped file is t
   assert.equal(now.intro, "new");
   assert.equal(now.fallback, undefined);
 });
+
+test("a config file in a part's own folder is placed in that folder inside the mod", async () => {
+  const { mkdtempSync, mkdirSync, writeFileSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const path = await import("node:path");
+  const { attachConfig } = await import("../scripts/collect-mods.mjs");
+  const mod = { game: "7-days-to-die", slug: "client-tweaks" };
+  const dir = mkdtempSync(path.join(tmpdir(), "tweaks-"));
+  mkdirSync(path.join(dir, "mod", "NoFog"), { recursive: true });
+  writeFileSync(path.join(dir, "mod", "ModInfo.xml"), '<xml><Name value="AzraelClientTweaks"/></xml>');
+  writeFileSync(path.join(dir, "mod", "NoFog", "settings.txt"), "Fog=off\n");
+  const config = attachConfig(mod, dir, { [mod.slug]: [{ id: "fog-settings", file: "mod/NoFog/settings.txt", kind: "settings" }] }).configs[0];
+  assert.equal(config.id, "fog-settings");
+  assert.equal(config.name, "settings.txt");
+  assert.equal(config.folder, "AzraelClientTweaks/NoFog");
+});

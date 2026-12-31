@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { catalogEntries, deprecatedRedirects, parseCatalogEntry } from "../scripts/collect-mods.mjs";
+import { catalogEntries, deprecatedRedirects, parseCatalogEntry, retiredSevenDaysMods } from "../scripts/collect-mods.mjs";
 import { isDeprecatedMod, isPrivateMod, latestDownloads, pageRedirectLines, releaseStatus, replacementFor } from "../src/downloads/latest.mjs";
 
 const publicMod = { game: "7-days-to-die", slug: "keep-backpacks", name: "Keep Backpacks", version: "1.0.0" };
@@ -78,6 +78,14 @@ test("deprecated mods redirect only to a replacement that is on the site", () =>
     assert.deepEqual(pageRedirectLines(redirects), [
       "/7-days-to-die/craftable-signs /7-days-to-die/craftables/ 301",
       "/7-days-to-die/craftable-signs/ /7-days-to-die/craftables/ 301",
+    ]);
+    // The update checker's list: every deprecated 7 Days mod with its Mods folder, and a gone
+    // replacement counts as none.
+    mkdirSync(path.join(root, "craftable-signs", "mod"), { recursive: true });
+    writeFileSync(path.join(root, "craftable-signs", "mod", "ModInfo.xml"), '<xml><Name value="AzraelCraftableSigns" /></xml>');
+    assert.deepEqual(retiredSevenDaysMods(root, new Set(["7-days-to-die/craftables"])), [
+      { slug: "craftable-signs", name: "Craftable Canvas Signs", folder: "AzraelCraftableSigns", by: "craftables" },
+      { slug: "stained-glass", name: "Craftable Canvas Signs", folder: "stained-glass", by: null },
     ]);
   } finally {
     rmSync(root, { recursive: true, force: true });

@@ -27,6 +27,8 @@ export interface ModGuide {
   worksWith: { name: string; note: string }[];
   avoid: { name: string; note: string }[];
   compatNotes: string[];
+  // A mod that replaced older ones: what to delete and move when coming from them.
+  updating?: { title: string; replaces: string; intro: string; folders: string[]; steps: string[] };
 }
 
 export interface ModPreview {

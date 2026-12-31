@@ -362,6 +362,31 @@ body.rw-site {
   object-fit: cover;
 }
 
+/* A merged mod's "Updating from the old mods" box sits right under the hero. */
+.zd-updating {
+  margin-top: 1.75rem;
+  padding: 1.1rem 1.25rem;
+  border: 1px solid color-mix(in srgb, var(--accent) 55%, var(--line));
+  border-left-width: 4px;
+  background: color-mix(in srgb, var(--accent) 7%, var(--bg));
+}
+
+.zd-updating h2 {
+  margin-top: 0;
+}
+
+.zd-updating-folders {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.5rem;
+  align-items: center;
+  margin: 0.75rem 0;
+}
+
+.zd-updating-folders span {
+  font-weight: 600;
+}
+
 /* Drawn 7 Days previews carry their own text, so they are never cropped. */
 .zd-mod .rw-poster {
   max-width: 56rem;
