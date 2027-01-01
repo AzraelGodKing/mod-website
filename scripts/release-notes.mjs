@@ -3,7 +3,7 @@
 //
 // - mod.json `changelog` (any game): [{ version, date?, notes: string[] }]
 // - CHANGELOG.md / changelog.md next to mod.json (any game)
-// - RimWorld: site/src/data/changelogs/<slug>.md, and About/About.xml for versions and dependencies
+// - RimWorld: docs/changelogs/<slug>.md (or the old site/src/data/changelogs/<slug>.md), and About/About.xml for versions and dependencies
 // - Sun Haven: the root CHANGELOG.md, docs/versions.json, and thunderstore/manifest.json
 // - 7 Days to Die: the **Changelog** list under each mod's README section, and the README's "builds against" line
 //
@@ -335,7 +335,8 @@ export function releaseNotesReader(root, game) {
       let loadRules;
 
       if (game === "rimworld") {
-        sources.push(parseVersionedMarkdown(readText(path.join(root, "site", "src", "data", "changelogs", `${mod.slug}.md`))));
+        // docs/changelogs/ since the repo's own GitHub site was removed (Dec 2026); site/ kept for older checkouts.
+        sources.push(parseVersionedMarkdown(readText(path.join(root, "docs", "changelogs", `${mod.slug}.md`)) ?? readText(path.join(root, "site", "src", "data", "changelogs", `${mod.slug}.md`))));
         const about = parseRimworldAbout(readText(path.join(dir, "About", "About.xml")));
         gameVersions ??= about.versions.length ? about.versions : undefined;
         requires ??= about.requires.length ? about.requires : undefined;

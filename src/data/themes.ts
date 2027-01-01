@@ -328,6 +328,14 @@ const looks: Record<string, ModLook> = {
     accent: "#d9b45a",
     accentInk: "#1a1408",
   },
+  "azrael-paints": {
+    mark: "Stained glass, solid block",
+    wash: "#141a2a",
+    heroInk: "#eef1fb",
+    heroMuted: "#b9c2dc",
+    accent: "#7fb2f0",
+    accentInk: "#0b1322",
+  },
   "smart-boxes": {
     mark: "Close the lid, it does the rest",
     wash: "#18121f",

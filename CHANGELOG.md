@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- RimWorld: the nine public mods have their "What it does", "Good to know", "Works with" and "What's new" sections back. They came from rimworld_mods `site/`, which was removed on 2026-12-17; the guides now live in `src/data/rimworld-guides.json` and changelogs are read from rimworld_mods `docs/changelogs/<slug>.md`.
+- 7 Days to Die: Azrael Paints (Crafting, Server only) is on the list with its own colours, preview image, list line and guide. No Linear label yet.
+- 7 Days to Die: Zombie and Animal Bait, Bait UI and Drone Loot Filter have a guide ("What it does", "Good to know", "Works with") like the other mods. They only had commands before.
 - 7 Days to Die merge: 16 old mods are now 7 new ones, Azrael Server Fixes, Spawn Control, Block Guard, Honk Sounds, Client Tweaks, Smart Boxes and Project Z Fixes, each with a list line, colours, preview image, guide (one tab per part, install and on/off switches) and an "Updating from the old mods" box under the hero that lists the folders to delete and the settings files to move. The old mods' commands and settings builders moved to the new pages (a builder for a file in a part's folder says `Mods/<mod>/<Part>/`). The old pages and downloads redirect through the existing `deprecated` / `replacedBy` handling, no slugs hard-coded. Slot Lock Fix (no replacement) has a short "no longer needed" page, and its download link goes there. The update checker now tells players to delete an old merged folder and which new mod to install (`retired` in catalog.json).
 - 7 Days to Die: No Fog (HUD & sound, Client only) is on the list with its own colours, preview image, list line, guide, /fog command list and a settings.txt builder. No Linear label yet.
 - Azrael Tame Rabbits guide matches 1.1.0: Rabbit Hutches attract wild rabbits. Its page also has a `hutch` command list and a settings.txt builder for the attraction settings (shown once 1.1.0 is on 7d2d_mods `main`).
