@@ -1404,5 +1404,367 @@
     "worksWith": [],
     "avoid": [],
     "compatNotes": []
+  },
+  "azrael-paints": {
+    "overview": [
+      "Adds a Stained Glass paint to the paint brush. Paint any block with the same stained glass picture the game's church windows use.",
+      "The block stays an ordinary solid block: it keeps its strength and still blocks light. Use it when you want the look without a window."
+    ],
+    "badges": [
+      "Server only"
+    ],
+    "sections": [
+      {
+        "id": "use",
+        "label": "Using it",
+        "features": [
+          {
+            "title": "Where to find it",
+            "body": "Pick up the paint brush and open its paint list. Stained Glass is on the Decorations tab."
+          },
+          {
+            "title": "What it does",
+            "body": "The painted side shows stained glass, but the block itself doesn't change. It isn't see-through, it doesn't let light in, and its HP stays the same."
+          },
+          {
+            "title": "Cost",
+            "body": "One paint per side, like most vanilla paints."
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Install on the server only. The server sends the paint list to players when they join, so they can leave EasyAntiCheat on.",
+      "The paint uses a picture the game already has, so there is no new texture to download.",
+      "Paint ids go from 1 to 255 and vanilla uses up to 183. Stained Glass is id 230. If another paint mod already uses 230, change the id in Config/painting.xml. Blocks you already painted keep their look; only the brush menu entry moves."
+    ],
+    "worksWith": [
+      {
+        "name": "Azrael Craftables",
+        "note": "Craftables gives you the real see-through stained glass blocks. Paints gives solid walls the same look."
+      }
+    ],
+    "avoid": [],
+    "compatNotes": []
+  },
+  "zombie-and-animal-bait": {
+    "overview": [
+      "A throwable bait that pulls zombies and animals in to eat. Throw it like a rock: everything within 40 blocks comes to it for 45 seconds and stops to eat.",
+      "Keep feeding a creature and it becomes your thrall. Thralls follow you, fight for you, level up and never hurt players."
+    ],
+    "badges": [
+      "Server only",
+      "Works with PROJECT Z"
+    ],
+    "sections": [
+      {
+        "id": "bait",
+        "label": "The bait",
+        "features": [
+          {
+            "title": "Crafting",
+            "body": "2 rotting flesh and 1 plant fiber make 2 Zombie and Animal Bait. Bait stacks to 100. Rich Bait, Feast Bait and Lure Bait (zombies only) are stronger kinds."
+          },
+          {
+            "title": "Throwing it",
+            "body": "Throw it like a rock. Once it lands, every zombie and animal within 40 blocks goes for it and eats until it is used up, about 20 seconds for one animal."
+          },
+          {
+            "title": "Baited creatures are safe",
+            "body": "A creature going for or eating your bait can only be hurt by you. Turrets stop aiming at it, and traps, fire and other monsters do nothing to it. Once the bait is gone it is a normal target again."
+          },
+          {
+            "title": "Bait left over",
+            "body": "Bait nobody ate comes back to the player who threw it."
+          }
+        ]
+      },
+      {
+        "id": "taming",
+        "label": "Taming",
+        "features": [
+          {
+            "title": "How many meals",
+            "body": "A walker needs 4 meals. Ferals need 2 more, radiated 4 more, charged and infernal 6 more. Higher-level zombies need a few extra. Animals take 3 meals, rabbits 1."
+          },
+          {
+            "title": "Elites and bosses",
+            "body": "Elite and boss creatures (like PROJECT Z's) need 6 and 10 extra meals. Bosses and Alphas only count Feast Bait."
+          },
+          {
+            "title": "Daily bonus",
+            "body": "Until you finish your first tame of the game day, your meals count double."
+          },
+          {
+            "title": "Limits",
+            "body": "Up to 27 thralls each, 4 out at once by default. Admins can change both."
+          }
+        ]
+      },
+      {
+        "id": "thralls",
+        "label": "Your thralls",
+        "features": [
+          {
+            "title": "Following and fighting",
+            "body": "Thralls follow you and fight other zombies. Set each one to aggressive, defensive or passive. They walk behind you instead of onto you, and step aside when you come their way."
+          },
+          {
+            "title": "Levels and perks",
+            "body": "A thrall gains a level every 8 kills. Bosses, mini-bosses and elites they helped fight count for more. Perks open at levels 10, 25 and 50, and at level 100 a thrall can prestige for a star."
+          },
+          {
+            "title": "Health and revive",
+            "body": "Thralls heal slowly out of combat, and 1 bait heals 40%. A fallen thrall comes back after 5 minutes, or straight away for bait. Turn on auto-revive and it uses your bait for you."
+          },
+          {
+            "title": "Safe for your base",
+            "body": "Thralls never hurt players and never damage blocks, even PROJECT Z's hard-hitting zombies. Traps and bleeding don't kill them, and they shrug off debuffs."
+          },
+          {
+            "title": "Daycare and guards",
+            "body": "Tether thralls to a pen so they stay while you are offline, set guard posts and patrol routes, or send animals out to fetch loot."
+          },
+          {
+            "title": "Pack animals",
+            "body": "Each animal thrall following you adds 4 bag slots, up to 48."
+          },
+          {
+            "title": "Give or lend",
+            "body": "Give a thrall to another player for good, or lend it and take it back later. Both of you need to be within 20 blocks."
+          },
+          {
+            "title": "Tamed bosses announce themselves",
+            "body": "A tamed elite, mini-boss or boss plays its own alert sound once when it loads in near a player.",
+            "tag": "New in 1.19"
+          }
+        ]
+      },
+      {
+        "id": "admin",
+        "label": "For admins",
+        "features": [
+          {
+            "title": "Settings",
+            "body": "Every setting lives in AzraelBait.cfg. Admins change any of them live with /thrall config <name> <value>, or pick a preset: casual, default or hardcore."
+          },
+          {
+            "title": "Admin commands",
+            "body": "See who owns what, release or move thralls between players, set per-player limits, run taming events, and back up or restore rosters."
+          },
+          {
+            "title": "Discord posts",
+            "body": "Optional posts for rare tames, level milestones, evolutions and Alphas. Build webhook.txt with the builder on this page."
+          },
+          {
+            "title": "Wild zombie levels",
+            "body": "Wild zombies spawn with a level from the game day that makes them tougher. Turn it off with ZombieLevels=false."
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Install on the server only. Players get everything from the server and can leave EasyAntiCheat on. Messages show as the game's own toasts.",
+      "Players who want a roster window, name tags and HP bars can add Bait UI on their own game.",
+      "This adds bait-chasing to every animal on the server, but only bait pulls them. Vanilla rocks and snowballs still only distract zombies.",
+      "A tamed zombie from a POI or infestation counts as killed for that POI, so your thralls don't hold up quests or respawns."
+    ],
+    "worksWith": [
+      {
+        "name": "Bait UI",
+        "note": "Optional player add-on: roster window, name tags, HP bars, bestiary and buttons for every command."
+      },
+      {
+        "name": "Azrael Tame Rabbits",
+        "note": "Carried tamed rabbits don't stress, and put-down rabbits swap back into your thrall."
+      },
+      {
+        "name": "PROJECT Z",
+        "note": "Its elites and bosses can be tamed, and their auras, screams and block damage are turned off for thralls."
+      }
+    ],
+    "avoid": [],
+    "compatNotes": []
+  },
+  "zombie-and-animal-bait-ui": {
+    "overview": [
+      "An optional add-on for Zombie and Animal Bait that players install on their own game. It adds a roster window, name tags with HP bars over your thralls, and buttons for every /thrall command.",
+      "The server doesn't need it, and players without it lose nothing."
+    ],
+    "badges": [
+      "Players only",
+      "Needs Bait on the server"
+    ],
+    "sections": [
+      {
+        "id": "roster",
+        "label": "Roster window",
+        "features": [
+          {
+            "title": "Open it",
+            "body": "Press Home, or type baitui open in the F1 console. Drag it by the title bar; the spot is saved."
+          },
+          {
+            "title": "Thralls tab",
+            "body": "One row per thrall with call/stow, stay/follow, mode, heal, revive and track. Filter, sort, search by name and drag rows to reorder."
+          },
+          {
+            "title": "Thrall page",
+            "body": "One thrall's level, kills, perks and evolution, with every action for it: rename, perks, guard post, patrol, give, lend and more."
+          },
+          {
+            "title": "Groups, Display, Keys, Tools",
+            "body": "Whole-roster buttons and teams, every HUD option, your hotkeys and the quick-actions wheel, plus the bestiary, session summary and leaderboard."
+          },
+          {
+            "title": "Command bar",
+            "body": "Type any /thrall command without the /thrall under any tab, with hints as you type."
+          }
+        ]
+      },
+      {
+        "id": "hud",
+        "label": "On your screen",
+        "features": [
+          {
+            "title": "Name tags",
+            "body": "Level, name and an HP bar over your thralls within 45 m, a gold glow on level up and a red flash at low HP."
+          },
+          {
+            "title": "Party list or HP strip",
+            "body": "Your active thralls down the left side, or small bars in the bottom-right corner."
+          },
+          {
+            "title": "Taming helper",
+            "body": "While you hold bait, the creature you aim at shows how many meals it still needs, or why it can't be tamed."
+          },
+          {
+            "title": "Fights",
+            "body": "Damage numbers, target lines, a boss bar, a downed panel with Revive buttons, a kill feed and a blood moon panel."
+          },
+          {
+            "title": "Turn parts off",
+            "body": "Every HUD part can be switched off on the Display tab. Colour-blind HP bars and Dark, Light and High contrast themes are there too."
+          }
+        ]
+      },
+      {
+        "id": "admin",
+        "label": "For admins",
+        "features": [
+          {
+            "title": "Admin window",
+            "body": "Admins get tabs for every Bait setting with - / + buttons and presets, feed rates per animal, the cannot-be-tamed list, and a player browser. The server still checks admin rights."
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Players install it: unzip AzraelBaitUI into your Mods folder and launch without EasyAntiCheat.",
+      "It needs Zombie and Animal Bait on the server. Newer buttons need a newer Bait; until the server has it, they stay blank or say which version they need.",
+      "Your settings are saved on your own PC in %APPDATA%\\7DaysToDie\\AzraelBaitUI.txt.",
+      "Labels follow the game language for German, Spanish, French and Portuguese."
+    ],
+    "worksWith": [
+      {
+        "name": "Zombie and Animal Bait",
+        "note": "Required on the server."
+      }
+    ],
+    "avoid": [],
+    "compatNotes": []
+  },
+  "drone-loot-filter": {
+    "overview": [
+      "An add-on for tehAon's Drone Automation. Each player picks the items their Auto-Loot drone leaves alone, in loot bags, containers and on the ground.",
+      "It also tells you when your drone's storage is filling up, so you know when to empty it."
+    ],
+    "badges": [
+      "Server",
+      "Optional for players",
+      "Needs Drone Automation"
+    ],
+    "sections": [
+      {
+        "id": "filter",
+        "label": "Ignore list",
+        "features": [
+          {
+            "title": "Pick what to skip",
+            "body": "Type /dai last to see what your drone just took, then /dai skip <n> to ignore that kind from now on. Or /dai add <name>, with * as a wildcard, or /dai add held for what you are holding."
+          },
+          {
+            "title": "Just for you",
+            "body": "Each player has their own list, saved with the world. Everything not on it is looted as before."
+          },
+          {
+            "title": "Skipped containers",
+            "body": "A bag or container holding only ignored items is left alone completely, so the drone doesn't keep opening it."
+          },
+          {
+            "title": "Locked containers",
+            "body": "The drone leaves locked containers alone, even ones you can open. Admins can change that with SkipLocked=false."
+          }
+        ]
+      },
+      {
+        "id": "alerts",
+        "label": "Storage alerts",
+        "features": [
+          {
+            "title": "When it fills up",
+            "body": "A toast at 75% and 90%, and a toast with a sound and a chat line when the drone is full. /dai storage shows how full it is."
+          },
+          {
+            "title": "Only Auto-Loot drones",
+            "body": "Only drones with the Auto-Loot module fitted send alerts, and the same alert repeats at most every 5 minutes.",
+            "tag": "1.3.1"
+          },
+          {
+            "title": "Turn them off",
+            "body": "/dai alerts off stops your alerts. Admins set the levels and sound in DroneLootFilter.cfg."
+          }
+        ]
+      },
+      {
+        "id": "client",
+        "label": "Optional player UI",
+        "features": [
+          {
+            "title": "Storage light",
+            "body": "One dot per drone next to your toolbelt with its percentage, green, yellow, then red, blinking when full."
+          },
+          {
+            "title": "Label over the drone",
+            "body": "32/48 and a bar over your drone while it is on screen (off by default)."
+          },
+          {
+            "title": "Drone window",
+            "body": "Press End or type /dai ui: Storage, Ignore list, Recently taken (one click to ignore) and Settings."
+          },
+          {
+            "title": "Who gets it",
+            "body": "Players who also put the mod in their own Mods folder and launch without EasyAntiCheat. Everyone else gets the toasts only."
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Install on the server, next to Drone Automation. Players need nothing unless they want the light and the Drone window.",
+      "If a Drone Automation update breaks a hook, the server log says so with a [DroneLootFilter] BROKEN line, and players who use /dai see a warning in chat.",
+      "Optional DroneLootFilter.cfg in the mod folder: change the /dai prefix or set items everyone ignores (DefaultIgnore)."
+    ],
+    "worksWith": [
+      {
+        "name": "Drone Automation (tehAon)",
+        "note": "Required."
+      },
+      {
+        "name": "Storage Backpack",
+        "note": "Auto-Loot drones already leave both backpack items alone."
+      }
+    ],
+    "avoid": [],
+    "compatNotes": []
   }
 }

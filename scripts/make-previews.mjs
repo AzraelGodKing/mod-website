@@ -29,6 +29,7 @@ const icons = {
   "blood-moon-sound": "moon",
   "craft-from-chests": "package-open",
   craftables: "paintbrush",
+  "azrael-paints": "paint-roller",
   "drone-loot-filter": "list-filter",
   "keep-backpacks": "backpack",
   "knuckles-driver-tweaks": "pickaxe",

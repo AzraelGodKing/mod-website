@@ -45,6 +45,11 @@ const known: Record<string, IndexInfo> = {
     installs: "server",
     short: "Craft blocks the game never lets you craft: POI picture signs and church stained glass. Each one can be turned off.",
   },
+  "azrael-paints": {
+    category: "Crafting",
+    installs: "server",
+    short: "A Stained Glass paint for the paint brush: the stained glass look on any solid block.",
+  },
   "drone-loot-filter": {
     category: "Gameplay",
     installs: "optional",
