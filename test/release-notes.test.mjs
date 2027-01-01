@@ -1,11 +1,15 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import {
   normName,
   parseRimworldAbout,
   parseSevendaysReadme,
   parseSunhavenChangelog,
   parseVersionedMarkdown,
+  releaseNotesReader,
   plainText,
   renderInline,
   thunderstoreRequires,
@@ -145,4 +149,14 @@ test("inline markdown is escaped before it is formatted", () => {
     '<strong>Fix:</strong> <code>&lt;b&gt;</code> no longer &lt;script&gt;alert(1)&lt;/script&gt; <a href="https://example.com" rel="noopener">docs</a> [bad](javascript:alert(1))',
   );
   assert.equal(plainText("**Fix:** `rae` and [docs](https://x.y)"), "Fix: rae and docs");
+});
+
+test("RimWorld changelogs come from docs/changelogs/<slug>.md", () => {
+  const root = mkdtempSync(path.join(tmpdir(), "rw-notes-"));
+  mkdirSync(path.join(root, "docs", "changelogs"), { recursive: true });
+  mkdirSync(path.join(root, "Strata"), { recursive: true });
+  writeFileSync(path.join(root, "docs", "changelogs", "strata.md"), "# Changelog\n\n## [5.1.1]\n\n- Faster digging.\n");
+  const [mod] = releaseNotesReader(root, "rimworld")([{ mod: { slug: "strata", name: "Strata", version: "5.1.1" }, dir: path.join(root, "Strata") }]);
+  assert.equal(mod.changelog[0].version, "5.1.1");
+  assert.match(mod.changelog[0].notes[0], /Faster digging/);
 });

@@ -159,36 +159,6 @@
     "avoid": [],
     "compatNotes": []
   },
-  "honk-door-fix": {
-    "overview": [
-      "Fixes a vanilla bug where honking a vehicle near the top of the world makes the server throw the same error every tick.",
-      "Honking at a trader still opens the doors, the same as vanilla."
-    ],
-    "badges": ["Server only"],
-    "sections": [
-      {
-        "id": "honk",
-        "label": "The honk",
-        "features": [
-          {
-            "title": "What breaks",
-            "body": "A honk scans blocks around the vehicle. The scan skips anything below y 0 and never checks the top of the world, so a honk at the top reads past the chunk and the event never finishes."
-          },
-          {
-            "title": "What this does",
-            "body": "The scan is trimmed to the world height before it runs. A block-scan event that still reads out of range is ended. That covers every block-scan game event, not only the honk."
-          }
-        ]
-      }
-    ],
-    "notes": [
-      "Server only. Players install nothing and can leave EasyAntiCheat on.",
-      "In single player, put it in your own Mods folder."
-    ],
-    "worksWith": [],
-    "avoid": [],
-    "compatNotes": []
-  },
   "keep-backpacks": {
     "overview": [
       "Death backpacks never disappear. Dropped items, vehicle storage bags, and zombie loot bags last 24 hours. Vanilla is one hour for all of them.",
@@ -233,53 +203,6 @@
       "Server only. Players install nothing and can leave EasyAntiCheat on.",
       "Replacing this mod's code still needs a server restart. kbags reload only refreshes the bag times.",
       "Built for 7 Days V3.4. 1.2.1 was the first version for 3.3, which removed the old backpack timer."
-    ],
-    "worksWith": [],
-    "avoid": [],
-    "compatNotes": []
-  },
-  "stress-dysentery-fix": {
-    "overview": [
-      "For PROJECT Z 3.4.2. Moderate and Severe Stress no longer give you dysentery every few seconds in a fight.",
-      "Getting hit by zombies and animals raises stress, so it looked like bleeding gave dysentery. Dysentery from food and dirty water, and every other stress effect, are unchanged."
-    ],
-    "badges": ["Server", "Needs PROJECT Z"],
-    "sections": [
-      {
-        "id": "install",
-        "label": "Install",
-        "features": [
-          {
-            "title": "On the server",
-            "body": "Unzip ZZ_AzraelStressDysenteryFix into the server's Mods folder and restart. Players install nothing and can leave EasyAntiCheat on."
-          },
-          {
-            "title": "Keep the ZZ_ name",
-            "body": "The folder has to load after PROJECT Z, so leave the ZZ_ at the front of its name."
-          }
-        ]
-      },
-      {
-        "id": "fix",
-        "label": "What changes",
-        "features": [
-          {
-            "title": "The bug",
-            "body": "PROJECT Z gives Moderate Stress a 1% chance per second, and Severe Stress 2% per second, to give you dysentery. In a long fight that adds up fast."
-          },
-          {
-            "title": "The fix",
-            "body": "Only those two rolls are removed. Stress still does everything else PROJECT Z gives it."
-          },
-          {
-            "title": "Without PROJECT Z",
-            "body": "It changes nothing and does no harm. There's no need to install it."
-          }
-        ]
-      }
-    ],
-    "notes": [
-      "Server only (XML). Built for PROJECT Z 3.4.2."
     ],
     "worksWith": [],
     "avoid": [],
@@ -348,110 +271,6 @@
         "note": "Auto-Loot drones already leave both backpack items alone, on the ground and in containers. No need to add them to /dai."
       }
     ],
-    "avoid": [],
-    "compatNotes": []
-  },
-  "turret-claim-guard": {
-    "overview": [
-      "Your own turrets no longer chip away at your base. In vanilla every turret shot that hits a block damages it, so misses and shotgun spread slowly wear down the walls zombies stand against.",
-      "With this mod a player's turret does no block damage inside a protected land claim. Zombies still take full damage, and outside claims turrets work as in vanilla."
-    ],
-    "badges": ["Server only"],
-    "sections": [
-      {
-        "id": "install",
-        "label": "Install",
-        "features": [
-          {
-            "title": "On the server",
-            "body": "Unzip AzraelTurretClaimGuard into the server's Mods folder and restart the server. Players install nothing and can leave EasyAntiCheat on."
-          },
-          {
-            "title": "Which turrets",
-            "body": "The placed auto turret, shotgun turret and M60 turret, plus the robotics junk turret and junk sledge. In vanilla the auto, shotgun and M60 turrets do 1 block damage per hit (x2 on wood), the junk turret 1 and the junk sledge 17 and up."
-          }
-        ]
-      },
-      {
-        "id": "settings",
-        "label": "Settings",
-        "features": [
-          {
-            "title": "Protect",
-            "body": "Which land claims stop a turret from damaging blocks: own (the turret owner's claim), allies (the owner's claim plus their allies', the default), any (every active claim) or off (vanilla everywhere)."
-          },
-          {
-            "title": "BlockTurrets",
-            "body": "on or off, default on. Covers the auto, shotgun and M60 turrets."
-          },
-          {
-            "title": "JunkTurrets",
-            "body": "on or off, default on. Covers the junk turret and junk sledge."
-          },
-          {
-            "title": "LogBlocked",
-            "body": "on or off, default off. Writes a server log line for every blocked hit, for testing."
-          }
-        ]
-      }
-    ],
-    "notes": [
-      "Server only (Harmony code). Players install nothing and can leave EasyAntiCheat on.",
-      "The settings are in settings.txt in the mod folder. Type  tcg reload  in the server console and a change takes effect right away.",
-      "A claim only counts while it's active, under the vanilla expiry rules. Allies are the game's allies (friends list), the same ones a land claim already trusts.",
-      "Turrets can't set off explosive barrels inside a protected claim, since shooting the barrel is a block hit.",
-      "A placed turret that a player steers by hand fires from that player's game, so those manual shots aren't covered. Automatic fire always is."
-    ],
-    "worksWith": [],
-    "avoid": [],
-    "compatNotes": []
-  },
-  "k9-death-sound": {
-    "overview": [
-      "Wolves, dire wolves, coyotes and zombie dogs honk a bicycle horn when they die, and make a random silly noise from the game each time they're hurt.",
-      "Install it on the server and everyone hears it. Players who also install it can swap the horn for a death clip of their own."
-    ],
-    "badges": ["Server", "Optional for players"],
-    "sections": [
-      {
-        "id": "install",
-        "label": "Install",
-        "features": [
-          {
-            "title": "On the server",
-            "body": "Unzip AzraelK9DeathSound into the server's Mods folder and restart. Every player hears the horn and the hurt noises, installs nothing and can leave EasyAntiCheat on."
-          },
-          {
-            "title": "On your own game (optional)",
-            "body": "Install it on your PC too, launch without EasyAntiCheat, and drop k9death.ogg, k9death.wav or k9death.mp3 into the mod folder. You hear your clip instead of the horn. Other players still hear the horn unless they add their own."
-          }
-        ]
-      },
-      {
-        "id": "sounds",
-        "label": "Sounds",
-        "features": [
-          {
-            "title": "Death",
-            "body": "A bicycle horn for wolves, dire wolves, coyotes and zombie dogs. Change bicycle_horn in Config/entityclasses.xml to use any other sound from the game."
-          },
-          {
-            "title": "Hurt",
-            "body": "A random pick from about 20 of the game's own silly clips: silly horns and gunshots, a silly explosion and chicken noises. Add or remove AudioClip lines in Config/sounds.xml to change the pool."
-          },
-          {
-            "title": "Your own clip",
-            "body": "settings.txt on your PC sets Volume (0.0 to 1.0) and MaxDistance in blocks (default 50). Restart the game after changing it."
-          }
-        ]
-      }
-    ],
-    "notes": [
-      "The server alone is enough: every player already has the horn and the silly clips in their game.",
-      "Your own clip only plays on your PC and is never sent to other players.",
-      "Version 1.1.0 is built for V3.4 and tested in game."
-    ],
-    "worksWith": [],
     "avoid": [],
     "compatNotes": []
   },
@@ -542,167 +361,6 @@
       "Replaces the original RepairPad mod. Remove that one; its placed pads disappear when you swap."
     ]
   },
-  "drag-spread": {
-    "overview": [
-      "Spread a stack across inventory slots in one sweep. Pick up a stack, hold a mouse button and drag over the slots you want, then let go.",
-      "Left-drag splits the stack evenly. Right-drag places 1 item in each slot and keeps the rest on the cursor."
-    ],
-    "badges": ["Players only", "Not yet tested in game"],
-    "sections": [
-      {
-        "id": "install",
-        "label": "Install",
-        "features": [
-          {
-            "title": "On each player's game",
-            "body": "Unzip AzraelDragSpread into your Mods folder and launch without EasyAntiCheat. The server needs nothing, and players without it are not affected."
-          }
-        ]
-      },
-      {
-        "id": "dragging",
-        "label": "Dragging",
-        "features": [
-          {
-            "title": "Left button",
-            "body": "The stack is split evenly over the slots you swept. Odd items go one each to the first slots, so the whole stack is placed unless the slots run out of room."
-          },
-          {
-            "title": "Right button",
-            "body": "1 item goes into each slot. The rest stays on the cursor."
-          },
-          {
-            "title": "Which slots",
-            "body": "Empty slots fill, and stacks of the same item are topped up to the stack limit. Slots that will get items show a highlighted border while you sweep."
-          },
-          {
-            "title": "Every window",
-            "body": "Backpack, toolbelt, storage boxes, loot, vehicles and workstation slots (fuel, tools and inputs only take what they allow). One drag can cross from your backpack into a storage box."
-          },
-          {
-            "title": "Vanilla clicks",
-            "body": "A plain click and Shift-click work exactly as before. Locked slots and quest items in containers are skipped, the same as a normal click."
-          }
-        ]
-      }
-    ],
-    "notes": [
-      "Players only (UI code). Each player who wants it installs it and needs EasyAntiCheat off. The server needs nothing.",
-      "Items placed in a container go through the game's normal container sync, so it works on servers without the mod.",
-      "Version 1.0.0 is built for V3.4 but hasn't been tested in game yet. Please report anything that doesn't work."
-    ],
-    "worksWith": [],
-    "avoid": [],
-    "compatNotes": []
-  },
-  "quest-disconnect-fix": {
-    "overview": [
-      "Stops a quest logout crash that leaves a player in the world after they disconnect. Rejoining then fails until the server restarts.",
-      "The logout is allowed to finish even when a quest's saved POI position matches no POI."
-    ],
-    "badges": ["Server only"],
-    "sections": [
-      {
-        "id": "logout",
-        "label": "The logout",
-        "features": [
-          {
-            "title": "Ghost players",
-            "body": "On logout the game unlocks each in-progress quest POI. A saved position that matches no POI throws, the disconnect stops halfway, and the player stays in the world. The server keeps pinging them, and a rejoin hits a duplicate player id."
-          },
-          {
-            "title": "What this does",
-            "body": "It skips the unlock when there is no POI at that position, and logs a skipped-unlock warning. Any other exception in that quest cleanup is caught so the logout still finishes."
-          }
-        ]
-      }
-    ],
-    "notes": [
-      "Server only. Players install nothing and can leave EasyAntiCheat on."
-    ],
-    "worksWith": [],
-    "avoid": [],
-    "compatNotes": []
-  },
-  "remove-any-entity": {
-    "overview": [
-      "Choose which zombies and animals stop spawning. entities.txt lists every vanilla entity that spawns naturally, all commented out. Remove the # in front of a name, then restart.",
-      "A name also removes its tiered versions. zombieScreamer removes the feral, radiated, charged, and infernal screamers. A full name such as zombieScreamerRadiated removes just that one. Names from other mods work too."
-    ],
-    "badges": ["Server only"],
-    "sections": [
-      {
-        "id": "list",
-        "label": "The list",
-        "features": [
-          {
-            "title": "Where it applies",
-            "body": "Every spawn group: biomes, POI sleepers, wandering and blood moon hordes, and screamer scouts, as the game loads entity groups. Twitch spawn actions too. Creatures already in the world stay. An admin can still spawnentity anything."
-          },
-          {
-            "title": "What fills the gap",
-            "body": "The remaining chances are rescaled, so the rest of a group spawns in the removed entities' place. A group left with nothing real gets a random pick from Replacement (10 basic zombies by default). Its original chance of nothing is kept, so rare spawns stay rare."
-          }
-        ]
-      },
-      {
-        "id": "console",
-        "label": "Console",
-        "features": [
-          {
-            "title": "rae",
-            "body": "Shows what is removed, how many groups changed, and typos in entities.txt."
-          },
-          {
-            "title": "rae group",
-            "body": "Shows what a spawn group can spawn now, with chances. A partial name is suggested when it does not match."
-          }
-        ]
-      }
-    ],
-    "notes": [
-      "Server only. Players install nothing. In single player it goes in your own Mods folder.",
-      "Challenges that need a removed creature, such as Kill 50 coyotes, cannot be completed.",
-      "Formerly Remove Zombie Dogs, later Remove Entities. Same Nexus page.",
-      "Coming from Remove Zombie Dogs or Remove Entities: delete the old RemoveZombieDogs folder first, since this version has its own mod id. The old rement list does not carry over. Uncomment the same names in entities.txt; animalZombieDog, animalCoyote, animalDireWolf, and zombieScreamer match the old defaults."
-    ],
-    "worksWith": [],
-    "avoid": [],
-    "compatNotes": [
-      "Don't run it next to the old RemoveZombieDogs folder. Delete that one."
-    ]
-  },
-  "speedometer": {
-    "overview": [
-      "Shows your speed on the HUD, bottom right, above the vehicle gas and health bars. It shows while you are in a vehicle by default.",
-      "Speed is how far you or the vehicle actually moved, smoothed every tenth of a second. It works for drivers, passengers, and on foot, and it ignores teleports."
-    ],
-    "badges": ["Players only"],
-    "sections": [
-      {
-        "id": "hud",
-        "label": "The HUD",
-        "features": [
-          {
-            "title": "Keys",
-            "body": "F5 shows or hides it. F2 switches MPH and KM/H. With the inventory open, clicking the readout switches the unit. Hotkeys are ignored while typing, in menus, or paused. F2 and F5 have no default binding in V3.2, so they do not clash with game controls."
-          },
-          {
-            "title": "speedo",
-            "body": "In the F1 console, speedo shows the settings. speedo off, on, or always is hidden, vehicles only, or on foot too. speedo mph, kmh, or unit picks the unit. speedo key hide and speedo key unit rebind a key. none turns a hotkey off. speedo key reset goes back to F5 and F2."
-          }
-        ]
-      }
-    ],
-    "notes": [
-      "Only players need it. The server does not. Launch without EasyAntiCheat.",
-      "Settings are saved per player in %APPDATA%\\7DaysToDie\\AzraelSpeedometer.txt.",
-      "The speedo command runs on your PC, including on a multiplayer server that does not have the mod."
-    ],
-    "worksWith": [],
-    "avoid": [],
-    "compatNotes": []
-  },
   "upgrade-bench": {
     "overview": [
       "An Upgrade Bench, crafted at a workbench. Put two of the same weapon, armor, tool, or vehicle mod in it, at the same quality, plus the materials in upgrades.txt.",
@@ -733,76 +391,6 @@
     "worksWith": [
       { "name": "Craft From Chests", "note": "That mod can pull the bench's material cost from claim chests. The two mods being combined still have to be in the bench." }
     ],
-    "avoid": [],
-    "compatNotes": []
-  },
-  "biome-cough-sound": {
-    "overview": [
-      "Change the cough you hear in the burnt forest, desert, snow and wasteland when you don't have the weather gear for them. The plain forest has no hazard, so nothing changes there.",
-      "Type /cough in chat to keep the normal cough, mute it, pick any sound the game has loaded, or use your own .ogg, .wav or .mp3 files."
-    ],
-    "badges": [
-      "Players only"
-    ],
-    "sections": [
-      {
-        "id": "install",
-        "label": "Install",
-        "features": [
-          {
-            "title": "On each player's game",
-            "body": "Unzip AzraelBiomeCough into your Mods folder and launch without EasyAntiCheat. Only you hear the change. The server and other players need nothing."
-          }
-        ]
-      },
-      {
-        "id": "menu",
-        "label": "The /cough menu",
-        "features": [
-          {
-            "title": "Normal, mute or your files",
-            "body": "One click switches between the game's own cough, silence, and the sounds in your Sounds folder."
-          },
-          {
-            "title": "Pick a sound from the game",
-            "body": "A searchable list of every sound the game has loaded. ▶ plays it and Use makes it your cough. Looping sounds such as ambience and engines play once and stop."
-          },
-          {
-            "title": "Volume and Test",
-            "body": "Set the volume of the replacement and press Test to hear what you'd hear now."
-          },
-          {
-            "title": "Look",
-            "body": "Dark, Rust, Blue or Contrast theme, plus menu size and background opacity. Everything saves to settings.txt in the mod folder."
-          }
-        ]
-      },
-      {
-        "id": "own-sounds",
-        "label": "Your own sounds",
-        "features": [
-          {
-            "title": "Add files",
-            "body": "Put .ogg, .wav or .mp3 files in Mods/AzraelBiomeCough/Sounds. With several files, one is picked at random each time."
-          },
-          {
-            "title": "Male and female",
-            "body": "Files in Sounds/Male play only for a male character and files in Sounds/Female only for a female one. Files directly in Sounds play for both."
-          },
-          {
-            "title": "Load them",
-            "body": "In game, type /cough, then press Reload my files and Use my files."
-          }
-        ]
-      }
-    ],
-    "notes": [
-      "Short clips (1 to 3 seconds) work best. A new cough waits for the last one to finish.",
-      ".ogg is the most reliable format, and a .wav must be plain PCM.",
-      "/cough never reaches the server or other players' chat. In the F1 console, type the commands without the /.",
-      "Works with or without PROJECT Z."
-    ],
-    "worksWith": [],
     "avoid": [],
     "compatNotes": []
   },
@@ -865,60 +453,6 @@
     "notes": [
       "Server only (XML). Players install nothing and can leave EasyAntiCheat on.",
       "Coming from Craftable Canvas Signs or Craftable Stained Glass: delete AzraelCraftableSigns and AzraelStainedGlass from the server's Mods folder first. Placed signs and glass stay."
-    ],
-    "worksWith": [],
-    "avoid": [],
-    "compatNotes": []
-  },
-  "boss-aura-calm": {
-    "overview": [
-      "For PROJECT Z 3.4 and 3.5. Bosses no longer warp, blur, grey out or darken your screen, and their warning sound plays once instead of over and over.",
-      "Boss damage, fear, radiation and every other boss effect stay as PROJECT Z made them."
-    ],
-    "badges": [
-      "Server",
-      "Needs PROJECT Z"
-    ],
-    "sections": [
-      {
-        "id": "install",
-        "label": "Install",
-        "features": [
-          {
-            "title": "On the server",
-            "body": "Unzip ZZ_AzraelBossAuraCalm into the server's Mods folder and restart. Players install nothing and can leave EasyAntiCheat on."
-          },
-          {
-            "title": "Keep the ZZ_ name",
-            "body": "The folder has to load after PROJECT Z, so leave the ZZ_ at the front of its name."
-          }
-        ]
-      },
-      {
-        "id": "calm",
-        "label": "What changes",
-        "features": [
-          {
-            "title": "No screen warp",
-            "body": "Every boss and mini-boss aura loses its wavy, blur, greyscale and fade-to-black effects. The Shocker's phase attack no longer warps and blurs your screen for 16 seconds, and Hot Harry's phase no longer darkens it."
-          },
-          {
-            "title": "Warning sound once",
-            "body": "The boss sound plays when you first come within 50 m of a boss, then stays quiet until you have been out of range of every boss for 30 seconds. In multiplayer it no longer repeats each time the aura drops and comes back."
-          },
-          {
-            "title": "What stays",
-            "body": "The heat, cold, smoke and radiation overlays stay, and so does everything a boss does to you."
-          },
-          {
-            "title": "New bosses too",
-            "body": "It finds the auras by their name, so newer bosses such as 3.5's Broodmother and Warden are covered without an update."
-          }
-        ]
-      }
-    ],
-    "notes": [
-      "Server only (XML). Built for PROJECT Z 3.4.x and 3.5. Without PROJECT Z it does nothing."
     ],
     "worksWith": [],
     "avoid": [],
@@ -987,146 +521,6 @@
     ],
     "notes": [
       "Server only (XML). Works with or without PROJECT Z 3.4.2; checked against V3.5."
-    ],
-    "worksWith": [],
-    "avoid": [],
-    "compatNotes": []
-  },
-  "big-magic-box": {
-    "overview": [
-      "A storage box that sorts. Drop your loot in and close it, and a second later every item flies into the crate nearby that already holds that item. Anything with no home stays in the box.",
-      "It works inside your land claim or an ally's. Admins set the default range and the cap, and players can pick their own range per box or for all their boxes."
-    ],
-    "badges": [
-      "Server"
-    ],
-    "sections": [
-      {
-        "id": "install",
-        "label": "Install",
-        "features": [
-          {
-            "title": "On the server",
-            "body": "Unzip AzraelBigMagicBox into the server's Mods folder and restart. Players install nothing and can leave EasyAntiCheat on."
-          },
-          {
-            "title": "Swapping from Sorting Box",
-            "body": "It replaces tehAon's Sorting Box. Remove that mod and install this one: boxes already placed keep working, items and all."
-          }
-        ]
-      },
-      {
-        "id": "box",
-        "label": "The box",
-        "features": [
-          {
-            "title": "Craft it",
-            "body": "Known from the start and crafted in your backpack: 5 forged steel, 20 forged iron, 15 mechanical parts and 5 electrical parts. It holds 80 slots and has a padlock and a label."
-          },
-          {
-            "title": "Where it fills",
-            "body": "Only crates in the land claim of the player who closes it, or an ally's. A crate padlocked against that player is never filled, and neither is a crate labelled NoSort or Admin."
-          },
-          {
-            "title": "Busy crates",
-            "body": "A crate someone has open is filled as soon as they close it, for up to 5 minutes."
-          }
-        ]
-      },
-      {
-        "id": "range",
-        "label": "Range",
-        "features": [
-          {
-            "title": "Default",
-            "body": "25 m from the box in every direction, up and down too, with a server cap of 100 m. Only crates in loaded chunks are found."
-          },
-          {
-            "title": "Per box",
-            "body": "Write Range 15 (or Range: 15, Range 15m) anywhere on a box's label. The label wins over your /bmb range."
-          },
-          {
-            "title": "All your boxes",
-            "body": "Type /bmb range 15 in chat. /bmb range off goes back to the default."
-          }
-        ]
-      },
-      {
-        "id": "overhauls",
-        "label": "Overhauls",
-        "features": [
-          {
-            "title": "Same hooks as Sorting Box",
-            "body": "An overhaul that set the sorterRange, sorterSlots or sorterDelay cvars from a perk, book or buff keeps working. Range and delay come from the player who closes the box, slots from its owner."
-          }
-        ]
-      }
-    ],
-    "notes": [
-      "Server only (Harmony code + XML). The settings are in settings.txt in the mod folder; type  bmb reload  in the server console to apply a change.",
-      "Who hears how it went is up to NotifyMode: a private chat line (the default), the toolbelt message, both or off."
-    ],
-    "worksWith": [],
-    "avoid": [],
-    "compatNotes": [
-      "Replaces tehAon's Sorting Box. Don't run both: remove that one, and placed boxes keep their items."
-    ]
-  },
-  "butcher-block": {
-    "overview": [
-      "A Butcher Block for the chickens your chicken coops raise. Put them in, close it, and the server butchers them into raw meat, feathers and bone, the same as a hunting knife would, plus your harvesting perk bonus.",
-      "It costs a lot on purpose: it skips the knife work and still gets your perks."
-    ],
-    "badges": [
-      "Server"
-    ],
-    "sections": [
-      {
-        "id": "install",
-        "label": "Install",
-        "features": [
-          {
-            "title": "On the server",
-            "body": "Unzip AzraelButcherBlock into the server's Mods folder and restart. Players install nothing and can leave EasyAntiCheat on."
-          }
-        ]
-      },
-      {
-        "id": "block",
-        "label": "The block",
-        "features": [
-          {
-            "title": "Craft it",
-            "body": "At a workbench: 1500 forged steel, 200 mechanical parts, 500 wood and a hunting knife. It is a lockable crate with a label."
-          },
-          {
-            "title": "Using it",
-            "body": "Put coop chickens in and close it. It works through them one by one, 2 seconds each. Leave room in the box for the meat, feathers and bone, and note that opening the box pauses it."
-          },
-          {
-            "title": "What one chicken gives",
-            "body": "Whatever cutting it up by hand gives: in vanilla 10 raw meat, 23 feathers and 5 bone. It reads the numbers from the game, so an overhaul's chicken yield is used."
-          }
-        ]
-      },
-      {
-        "id": "yield",
-        "label": "Perks and yield",
-        "features": [
-          {
-            "title": "Your perks count",
-            "body": "The harvesting bonus of the player who closes the box is added: The Huntsman, buffs and armor. Their held item never counts, so the base is always a hunting knife's."
-          },
-          {
-            "title": "Server balance",
-            "body": "YieldMultiplier scales everything on top, and the world's harvest output setting applies too (both can be changed in settings.txt)."
-          }
-        ]
-      }
-    ],
-    "notes": [
-      "Server only (Harmony code + XML). The settings are in settings.txt in the mod folder; type  butcher reload  in the server console and a change takes effect right away.",
-      "Animals in settings.txt lists which items it butchers, so other coop animals can be added."
     ],
     "worksWith": [],
     "avoid": [],
@@ -1207,29 +601,493 @@
     "avoid": [],
     "compatNotes": []
   },
-  "no-fog": {
+  "server-fixes": {
     "overview": [
-      "Turns the fog off for you every time you join a game, the same as typing gfx pp fog in the F1 console, so you never have to type it again. The game never saves that setting, which is why the fog comes back on every join.",
-      "It checks once a second, so the fog also stays off after you die and respawn. /fog on brings it back whenever you want it."
+      "Honk Door Fix: honking near the top of the world no longer makes the server throw the same error every tick.",
+      "Quest Disconnect Fix: quest POI unlocks and unloaded robotic drones no longer break player logouts (ghost players) and party joins and leaves."
+    ],
+    "badges": [
+      "Server only"
+    ],
+    "updating": {
+      "title": "Updating from the old mods",
+      "replaces": "Honk Door Fix and Quest Disconnect Fix",
+      "intro": "Delete the old mod folders listed below from Mods before you install the new one. Running an old mod next to the new one applies the same patches twice. Copy your settings files over first if you changed them.",
+      "folders": [
+        "HonkDoorFix",
+        "AzraelQuestDisconnectFix"
+      ],
+      "steps": [
+        "There are no settings to move."
+      ]
+    },
+    "sections": [
+      {
+        "id": "setup",
+        "label": "Install and switches",
+        "features": [
+          {
+            "title": "Who installs it",
+            "body": "Server only. Players install nothing and can leave EasyAntiCheat on. In single player, put it in your own Mods folder."
+          },
+          {
+            "title": "Install",
+            "body": "Unzip AzraelServerFixes into the server's Mods folder and restart the server."
+          },
+          {
+            "title": "Turn a part off",
+            "body": "Open Mods/AzraelServerFixes/features.txt and set the part to false (HonkDoorFix=true, QuestDisconnectFix=true, one line per part), then restart. A part that is off loads nothing: its console commands only answer that it is turned off in features.txt."
+          }
+        ]
+      },
+      {
+        "id": "honk",
+        "label": "Honk Door Fix",
+        "features": [
+          {
+            "title": "What breaks",
+            "body": "A honk scans blocks around the vehicle. The scan skips anything below y 0 and never checks the top of the world, so a honk at the top reads past the chunk and the event never finishes."
+          },
+          {
+            "title": "What this does",
+            "body": "The scan is trimmed to the world height before it runs. A block-scan event that still reads out of range is ended. That covers every block-scan game event, not only the honk."
+          },
+          {
+            "title": "Traders",
+            "body": "Honking at a trader still opens the doors, the same as vanilla."
+          }
+        ]
+      },
+      {
+        "id": "quest",
+        "label": "Quest Disconnect Fix",
+        "features": [
+          {
+            "title": "Ghost players",
+            "body": "On logout the game unlocks each in-progress quest POI. A saved position that matches no POI throws, the disconnect stops halfway, and the player stays in the world. The server keeps pinging them, and a rejoin hits a duplicate player id."
+          },
+          {
+            "title": "What this does",
+            "body": "It skips the unlock when there is no POI at that position, and logs a skipped-unlock warning. Any other exception in that quest cleanup is caught so the logout still finishes."
+          },
+          {
+            "title": "Broken parties",
+            "body": "A robotic drone listens to its owner's party. When it unloads without finding its owner, the next join or leave throws and stops halfway, so nobody can join or leave that party until a restart. The fix skips a drone whose list is gone, stops it listening to that party, and logs a skipped-drone warning. A live drone works as before."
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Server only (Harmony code). Players install nothing and can leave EasyAntiCheat on.",
+      "1.0.0 merges Honk Door Fix 1.0.0 and Quest Disconnect Fix 1.1.0 with no change to what they do."
+    ],
+    "worksWith": [],
+    "avoid": [],
+    "compatNotes": []
+  },
+  "spawn-control": {
+    "overview": [
+      "Remove Any Entity: choose which zombies and animals stop spawning, everywhere or per biome, or swap one for another, in RemoveAnyEntity/entities.txt or with the rae console command.",
+      "Spawn Tuner: change spawn rates, max zombies, the blood moon count and wandering hordes from the console with spawns, no restart, with presets and day-by-day ramps."
+    ],
+    "badges": [
+      "Server only"
+    ],
+    "updating": {
+      "title": "Updating from the old mods",
+      "replaces": "Remove Any Entity and Spawn Tuner",
+      "intro": "Delete the old mod folders listed below from Mods before you install the new one. Running an old mod next to the new one applies the same patches twice. Copy your settings files over first if you changed them.",
+      "folders": [
+        "AzraelRemoveAnyEntity",
+        "AzraelSpawnTuner"
+      ],
+      "steps": [
+        "Move entities.txt to AzraelSpawnControl/RemoveAnyEntity/entities.txt.",
+        "Move spawns.txt and the presets/ folder to AzraelSpawnControl/SpawnTuner/.",
+        "The rae and spawns commands work as before."
+      ]
+    },
+    "sections": [
+      {
+        "id": "setup",
+        "label": "Install and switches",
+        "features": [
+          {
+            "title": "Who installs it",
+            "body": "Server only. Spawning is decided by the server, so players install nothing. In single player it goes in your own Mods folder."
+          },
+          {
+            "title": "Install",
+            "body": "Unzip AzraelSpawnControl into the server's Mods folder and restart the server."
+          },
+          {
+            "title": "Turn a part off",
+            "body": "Open Mods/AzraelSpawnControl/features.txt and set the part to false (RemoveAnyEntity=true, SpawnTuner=true, one line per part), then restart. A part that is off loads nothing: its console commands only answer that it is turned off in features.txt."
+          }
+        ]
+      },
+      {
+        "id": "rae",
+        "label": "Remove Any Entity",
+        "features": [
+          {
+            "title": "entities.txt",
+            "body": "Choose which zombies and animals stop spawning. RemoveAnyEntity/entities.txt lists every vanilla entity that spawns naturally, all commented out. Remove the # in front of a name, then restart."
+          },
+          {
+            "title": "Tiered versions",
+            "body": "A name also removes its tiered versions. zombieScreamer removes the feral, radiated, charged, and infernal screamers. A full name such as zombieScreamerRadiated removes just that one. Names from other mods work too."
+          },
+          {
+            "title": "Where it applies",
+            "body": "Every spawn group: biomes, POI sleepers, wandering and blood moon hordes, and screamer scouts, as the game loads entity groups. Twitch spawn actions too. Creatures already in the world stay. An admin can still spawnentity anything."
+          },
+          {
+            "title": "What fills the gap",
+            "body": "The remaining chances are rescaled, so the rest of a group spawns in the removed entities' place. A group left with nothing real gets a random pick from Replacement (10 basic zombies by default). Its original chance of nothing is kept, so rare spawns stay rare."
+          },
+          {
+            "title": "rae",
+            "body": "Shows what is removed, how many groups changed, and typos in entities.txt."
+          },
+          {
+            "title": "rae group",
+            "body": "Shows what a spawn group can spawn now, with chances. A partial name is suggested when it does not match."
+          }
+        ]
+      },
+      {
+        "id": "tuner",
+        "label": "Spawn Tuner",
+        "features": [
+          {
+            "title": "Live, no restart",
+            "body": "Type spawns commands in the server console (F1 in single player). Each change is saved to SpawnTuner/spawns.txt, so it is still there after a restart. A setting you never change keeps the world's own value."
+          },
+          {
+            "title": "Density and respawn",
+            "body": "DayDensity and NightDensity (none, default or 1 to 100; the game's sandbox range is 1 to 5) are the zombies each spawn spot can hold. DayRespawn and NightRespawn (default, veryslow, slow, normal, fast, veryfast) set how fast a cleared area fills up. The Animal versions do the same for animals."
+          },
+          {
+            "title": "Caps and blood moons",
+            "body": "MaxZombies and MaxAnimals (0 to 1000) are the most alive in the world at once and apply straight away; MaxZombies is the cap that protects the server. BloodMoonCount (0 to 1000, the game offers 4 to 64) is zombies per player from the next blood moon."
+          },
+          {
+            "title": "Wandering hordes",
+            "body": "HordeFrequency and HordeSize are percentages of vanilla: 100% is one horde every 12 to 24 game hours, 200% twice as often, 0% none. They apply from the next wandering horde."
+          },
+          {
+            "title": "spawns refresh",
+            "body": "Each 80x80 area keeps its own spawn timer, which can run for a few game days. spawns refresh restarts the timers around players so they fill up with the new settings within seconds."
+          },
+          {
+            "title": "Ramps",
+            "body": "spawns ramp NightDensity +1 every 7 max 8 adds 1 on day 8, 2 on day 15 and so on, never past 8. Use a minus to go down; spawns ramp <setting> off stops it. Density and respawn need a number to start from."
+          },
+          {
+            "title": "Presets",
+            "body": "spawns save <name> saves the current changes, spawns load <name> switches to one (everything not in it goes back to the world's value), spawns presets lists them. chill and hard come with the mod, in SpawnTuner/presets."
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Server only (Harmony code). Players install nothing.",
+      "Remove Any Entity: challenges that need a removed creature, such as Kill 50 coyotes, cannot be completed.",
+      "Remove Any Entity was formerly Remove Zombie Dogs, later Remove Entities. Coming from one of those: delete the old RemoveZombieDogs folder too. The old rement list does not carry over: uncomment the same names in entities.txt (animalZombieDog, animalCoyote, animalDireWolf and zombieScreamer match the old defaults).",
+      "Spawn Tuner: high numbers cost server performance, and density can't push past MaxZombies. Edited spawns.txt by hand? Type spawns reload.",
+      "1.0.0 merges Remove Any Entity 2.2.0 and Spawn Tuner 1.1.0 with no change to what they do."
+    ],
+    "worksWith": [],
+    "avoid": [],
+    "compatNotes": [
+      "Don't run it next to the old RemoveZombieDogs, AzraelRemoveAnyEntity or AzraelSpawnTuner folders. Delete those."
+    ]
+  },
+  "block-guard": {
+    "overview": [
+      "Turret Claim Guard: a player's turrets do no block damage inside their land claim or an ally's. Zombies still take full damage.",
+      "Gyro Safe: gyrocopters do no block or terrain damage when they hit something."
+    ],
+    "badges": [
+      "Server",
+      "Gyro pilots too"
+    ],
+    "updating": {
+      "title": "Updating from the old mods",
+      "replaces": "Turret Claim Guard and Gyro Safe",
+      "intro": "Delete the old mod folders listed below from Mods before you install the new one. Running an old mod next to the new one applies the same patches twice. Copy your settings files over first if you changed them.",
+      "folders": [
+        "AzraelTurretClaimGuard",
+        "AzraelGyroSafe"
+      ],
+      "steps": [
+        "Move Turret Claim Guard's settings.txt to AzraelBlockGuard/TurretClaimGuard/settings.txt.",
+        "Players who had Gyro Safe swap it for Azrael Block Guard."
+      ]
+    },
+    "sections": [
+      {
+        "id": "setup",
+        "label": "Install and switches",
+        "features": [
+          {
+            "title": "Who installs it",
+            "body": "The server, and the players who fly gyrocopters (for the gyro part only, EasyAntiCheat off). The turret part is server only: without the mod on a player's PC only the gyro part is missing for that player."
+          },
+          {
+            "title": "Install",
+            "body": "Unzip AzraelBlockGuard into the server's Mods folder and restart the server. Players who fly gyros unzip it into their own Mods folder too."
+          },
+          {
+            "title": "Turn a part off",
+            "body": "Open Mods/AzraelBlockGuard/features.txt and set the part to false (TurretClaimGuard=true, GyroSafe=true, one line per part), then restart. A part that is off loads nothing: its console commands only answer that it is turned off in features.txt."
+          }
+        ]
+      },
+      {
+        "id": "turrets",
+        "label": "Turret Claim Guard",
+        "features": [
+          {
+            "title": "Why",
+            "body": "Your own turrets no longer chip away at your base. In vanilla every turret shot that hits a block damages it, so misses and shotgun spread slowly wear down the walls zombies stand against."
+          },
+          {
+            "title": "Which turrets",
+            "body": "The placed auto turret, shotgun turret and M60 turret, plus the robotics junk turret and junk sledge. In vanilla the auto, shotgun and M60 turrets do 1 block damage per hit (x2 on wood), the junk turret 1 and the junk sledge 17 and up."
+          },
+          {
+            "title": "Protect",
+            "body": "Which land claims stop a turret from damaging blocks: own (the turret owner's claim), allies (the owner's claim plus their allies', the default), any (every active claim) or off (vanilla everywhere)."
+          },
+          {
+            "title": "BlockTurrets",
+            "body": "on or off, default on. Covers the auto, shotgun and M60 turrets."
+          },
+          {
+            "title": "JunkTurrets",
+            "body": "on or off, default on. Covers the junk turret and junk sledge."
+          },
+          {
+            "title": "LogBlocked",
+            "body": "on or off, default off. Writes a server log line for every blocked hit, for testing."
+          }
+        ]
+      },
+      {
+        "id": "gyro",
+        "label": "Gyro Safe",
+        "features": [
+          {
+            "title": "Where the damage happens",
+            "body": "Block damage from a vehicle is worked out on the machine running its physics (the pilot's game, or the host) and then sent to the server. So the players who fly need the mod: it stops the damage at the source."
+          },
+          {
+            "title": "On the server",
+            "body": "As a safety net the server drops block changes sent by a player riding a gyro. A pilot without the mod may see a block damaged on their screen that everyone else still sees intact, until the chunk refreshes."
+          },
+          {
+            "title": "Side effect",
+            "body": "The gyro may take less collision damage than before, since the hit is skipped."
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Turret Claim Guard: the settings are in TurretClaimGuard/settings.txt. Type  tcg reload  in the server console and a change takes effect right away.",
+      "Turret Claim Guard: A claim only counts while it's active, under the vanilla expiry rules. Allies are the game's allies (friends list), the same ones a land claim already trusts.",
+      "Turret Claim Guard: Turrets can't set off explosive barrels inside a protected claim, since shooting the barrel is a block hit.",
+      "Turret Claim Guard: A placed turret that a player steers by hand fires from that player's game, so those manual shots aren't covered. Automatic fire always is.",
+      "If a patch fails after a game update, the log shows [GyroSafe] BROKEN: ...",
+      "1.0.0 merges Turret Claim Guard 1.0.0 and Gyro Safe 1.0.0 with no change to what they do."
+    ],
+    "worksWith": [],
+    "avoid": [],
+    "compatNotes": []
+  },
+  "honk-sounds": {
+    "overview": [
+      "K9 Death Sound: wolves, dire wolves, coyotes and zombie dogs honk a bicycle horn when they die and make a silly noise when hurt.",
+      "No Ding Sound: a bicycle horn instead of the ding when your tool hits a block that cannot be broken."
+    ],
+    "badges": [
+      "Server",
+      "Optional for players"
+    ],
+    "updating": {
+      "title": "Updating from the old mods",
+      "replaces": "K9 Death Sound and No Ding Sound",
+      "intro": "Delete the old mod folders listed below from Mods before you install the new one. Running an old mod next to the new one applies the same patches twice. Copy your settings files over first if you changed them.",
+      "folders": [
+        "AzraelK9DeathSound",
+        "AzraelNoDingSound"
+      ],
+      "steps": [
+        "Move K9's settings.txt, and your own k9death.ogg / .wav / .mp3 if you had one, to AzraelHonkSounds/K9DeathSound/."
+      ]
+    },
+    "sections": [
+      {
+        "id": "setup",
+        "label": "Install and switches",
+        "features": [
+          {
+            "title": "Who installs it",
+            "body": "The server, and everyone hears it. Players install nothing and can leave EasyAntiCheat on. Players who want their own K9 death clip install it too, with EasyAntiCheat off."
+          },
+          {
+            "title": "Install",
+            "body": "Unzip AzraelHonkSounds into the server's Mods folder and restart the server."
+          },
+          {
+            "title": "Turn a part off",
+            "body": "Open Mods/AzraelHonkSounds/features.txt and set the part to false (K9DeathSound=true, one line per part), then restart. A part that is off loads nothing: its console commands only answer that it is turned off in features.txt."
+          },
+          {
+            "title": "Turn an XML part off",
+            "body": "No Ding Sound and the K9 sounds are XML. To turn one off, put its include line in a comment in Config/sounds.xml (and, for K9, Config/entityclasses.xml), then restart. K9DeathSound=false in features.txt only turns off the own-clip code."
+          }
+        ]
+      },
+      {
+        "id": "k9",
+        "label": "K9 Death Sound",
+        "features": [
+          {
+            "title": "Death",
+            "body": "A bicycle horn for wolves, dire wolves, coyotes and zombie dogs. Change bicycle_horn in Config/entityclasses.xml to use any other sound from the game."
+          },
+          {
+            "title": "Hurt",
+            "body": "A random pick from about 20 of the game's own silly clips: silly horns and gunshots, a silly explosion and chicken noises. Add or remove AudioClip lines in Config/sounds.xml to change the pool."
+          },
+          {
+            "title": "Your own clip",
+            "body": "settings.txt on your PC sets Volume (0.0 to 1.0) and MaxDistance in blocks (default 50). Restart the game after changing it."
+          },
+          {
+            "title": "On your own game (optional)",
+            "body": "Install it on your PC too, launch without EasyAntiCheat, and drop k9death.ogg, k9death.wav or k9death.mp3 into Mods/AzraelHonkSounds/K9DeathSound/. You hear your clip instead of the horn. Other players still hear the horn unless they add their own."
+          }
+        ]
+      },
+      {
+        "id": "ding",
+        "label": "No Ding Sound",
+        "features": [
+          {
+            "title": "What changes",
+            "body": "The ding you hear when your tool hits a block that can't be broken (bedrock, the map edge) becomes a bicycle horn. It changes the game's keystone_impact_overlay sound."
+          },
+          {
+            "title": "Server only",
+            "body": "The server sends sound settings to players, so only the server needs it."
+          },
+          {
+            "title": "Another sound",
+            "body": "Edit the ClipName in Config/NoDingSound/sounds.xml to any clip path from the game's Data/Config/sounds.xml."
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "The server alone is enough: every player already has the horn and the silly clips in their game.",
+      "Your own K9 clip only plays on your PC and is never sent to other players. Its settings.txt sets Volume (0.0 to 1.0) and MaxDistance in blocks (default 50).",
+      "1.0.0 merges K9 Death Sound 1.1.0 and No Ding Sound 1.0.0 with no change to what they do."
+    ],
+    "worksWith": [],
+    "avoid": [],
+    "compatNotes": []
+  },
+  "client-tweaks": {
+    "overview": [
+      "Drag Spread: hold a stack and drag over slots to spread it (left splits evenly, right puts 1 per slot).",
+      "No Fog: fog off on every join and respawn, /fog to change it.",
+      "Speedometer: your speed on the HUD while driving (F5 show/hide, F2 MPH/KM/H, speedo in the console).",
+      "Biome Cough: swap or mute the biome hazard cough with /cough."
     ],
     "badges": [
       "Players only"
     ],
+    "updating": {
+      "title": "Updating from the old mods",
+      "replaces": "Drag Spread, No Fog, Speedometer and Biome Cough Sound",
+      "intro": "Delete the old mod folders listed below from Mods before you install the new one. Running an old mod next to the new one applies the same patches twice. Copy your settings files over first if you changed them.",
+      "folders": [
+        "AzraelDragSpread",
+        "AzraelNoFog",
+        "AzraelSpeedometer",
+        "AzraelBiomeCough"
+      ],
+      "steps": [
+        "Move No Fog's settings.txt to AzraelClientTweaks/NoFog/.",
+        "Move Biome Cough's settings.txt and Sounds/ folder to AzraelClientTweaks/BiomeCough/.",
+        "Speedometer keeps its settings in the game's own user data folder, so there is nothing to move.",
+        "/fog, /cough and speedo work as before."
+      ]
+    },
     "sections": [
       {
-        "id": "install",
-        "label": "Install",
+        "id": "setup",
+        "label": "Install and switches",
         "features": [
           {
-            "title": "On each player's game",
-            "body": "Unzip AzraelNoFog into your Mods folder and launch without EasyAntiCheat. Only your view changes. The server and other players need nothing."
+            "title": "Who installs it",
+            "body": "Players only. Each player who wants it installs it and launches without EasyAntiCheat. The server needs nothing, and players without it are not affected."
+          },
+          {
+            "title": "Install",
+            "body": "Unzip AzraelClientTweaks into your Mods folder and restart the game."
+          },
+          {
+            "title": "Turn a part off",
+            "body": "Open Mods/AzraelClientTweaks/features.txt and set the part to false (DragSpread=true, NoFog=true, Speedometer=true, BiomeCough=true, one line per part), then restart. A part that is off loads nothing: its console commands only answer that it is turned off in features.txt."
+          }
+        ]
+      },
+      {
+        "id": "drag",
+        "label": "Drag Spread",
+        "features": [
+          {
+            "title": "How",
+            "body": "Spread a stack across inventory slots in one sweep. Pick up a stack, hold a mouse button and drag over the slots you want, then let go. Left-drag splits the stack evenly. Right-drag places 1 item in each slot and keeps the rest on the cursor."
+          },
+          {
+            "title": "Left button",
+            "body": "The stack is split evenly over the slots you swept. Odd items go one each to the first slots, so the whole stack is placed unless the slots run out of room."
+          },
+          {
+            "title": "Right button",
+            "body": "1 item goes into each slot. The rest stays on the cursor."
+          },
+          {
+            "title": "Which slots",
+            "body": "Empty slots fill, and stacks of the same item are topped up to the stack limit. Slots that will get items show a highlighted border while you sweep."
+          },
+          {
+            "title": "Every window",
+            "body": "Backpack, toolbelt, storage boxes, loot, vehicles and workstation slots (fuel, tools and inputs only take what they allow). One drag can cross from your backpack into a storage box."
+          },
+          {
+            "title": "Vanilla clicks",
+            "body": "A plain click and Shift-click work exactly as before. Locked slots and quest items in containers are skipped, the same as a normal click."
           }
         ]
       },
       {
         "id": "fog",
-        "label": "The /fog command",
+        "label": "No Fog",
         "features": [
+          {
+            "title": "Fog off every join",
+            "body": "Turns the fog off for you every time you join a game, the same as typing gfx pp fog in the F1 console, so you never have to type it again. The game never saves that setting, which is why the fog comes back on every join."
+          },
+          {
+            "title": "After respawn",
+            "body": "It checks once a second, so the fog also stays off after you die and respawn. /fog on brings it back whenever you want it."
+          },
           {
             "title": "Fog on or off",
             "body": "/fog off turns the fog off and keeps it off, /fog on brings it back. /fog on its own shows what is on and off."
@@ -1240,17 +1098,672 @@
           },
           {
             "title": "Saved for you",
-            "body": "Your choices are saved in settings.txt in the mod folder, so they come back every time you play."
+            "body": "Your choices are saved in NoFog/settings.txt, so they come back every time you play."
+          }
+        ]
+      },
+      {
+        "id": "speedo",
+        "label": "Speedometer",
+        "features": [
+          {
+            "title": "Where it shows",
+            "body": "Shows your speed on the HUD, bottom right, above the vehicle gas and health bars. It shows while you are in a vehicle by default."
+          },
+          {
+            "title": "What it measures",
+            "body": "Speed is how far you or the vehicle actually moved, smoothed every tenth of a second. It works for drivers, passengers, and on foot, and it ignores teleports."
+          },
+          {
+            "title": "Keys",
+            "body": "F5 shows or hides it. F2 switches MPH and KM/H. With the inventory open, clicking the readout switches the unit. Hotkeys are ignored while typing, in menus, or paused. F2 and F5 have no default binding in V3.2, so they do not clash with game controls."
+          },
+          {
+            "title": "speedo",
+            "body": "In the F1 console, speedo shows the settings. speedo off, on, or always is hidden, vehicles only, or on foot too. speedo mph, kmh, or unit picks the unit. speedo key hide and speedo key unit rebind a key. none turns a hotkey off. speedo key reset goes back to F5 and F2."
+          }
+        ]
+      },
+      {
+        "id": "cough",
+        "label": "Biome Cough",
+        "features": [
+          {
+            "title": "Which cough",
+            "body": "Change the cough you hear in the burnt forest, desert, snow and wasteland when you don't have the weather gear for them. The plain forest has no hazard, so nothing changes there."
+          },
+          {
+            "title": "Normal, mute or your files",
+            "body": "One click switches between the game's own cough, silence, and the sounds in your Sounds folder."
+          },
+          {
+            "title": "Pick a sound from the game",
+            "body": "A searchable list of every sound the game has loaded. ▶ plays it and Use makes it your cough. Looping sounds such as ambience and engines play once and stop."
+          },
+          {
+            "title": "Volume and Test",
+            "body": "Set the volume of the replacement and press Test to hear what you'd hear now."
+          },
+          {
+            "title": "Look",
+            "body": "Dark, Rust, Blue or Contrast theme, plus menu size and background opacity. Everything saves to BiomeCough/settings.txt."
+          },
+          {
+            "title": "Add files",
+            "body": "Put .ogg, .wav or .mp3 files in Mods/AzraelClientTweaks/BiomeCough/Sounds. With several files, one is picked at random each time."
+          },
+          {
+            "title": "Male and female",
+            "body": "Files in Sounds/Male play only for a male character and files in Sounds/Female only for a female one. Files directly in Sounds play for both."
+          },
+          {
+            "title": "Load them",
+            "body": "In game, type /cough, then press Reload my files and Use my files."
           }
         ]
       }
     ],
     "notes": [
-      "/fog never reaches the server or other players' chat. In the F1 console, type the commands without the /.",
-      "If post-processing is turned off in your graphics options, the mod leaves it off.",
-      "Works with or without PROJECT Z."
+      "Players only (UI code). Each player who wants it needs EasyAntiCheat off. The server needs nothing.",
+      "Drag Spread: items placed in a container go through the game's normal container sync, so it works on servers without the mod. It hasn't been tested in game yet; please report anything that doesn't work.",
+      "No Fog: if post-processing is turned off in your graphics options, the mod leaves it off.",
+      "Speedometer: settings are saved per player in %APPDATA%\\7DaysToDie\\AzraelSpeedometer.txt. speedo runs on your PC, including on a multiplayer server that does not have the mod.",
+      "Biome Cough: short clips (1 to 3 seconds) work best, and a new cough waits for the last one to finish. .ogg is the most reliable format, and a .wav must be plain PCM.",
+      "/fog and /cough never reach the server or other players' chat. In the F1 console, type the commands without the /.",
+      "Works with or without PROJECT Z.",
+      "1.0.0 merges Drag Spread 1.0.0, No Fog 1.0.0, Speedometer 1.1.1 and Biome Cough Sound 1.0.1 with no change to what they do."
     ],
     "worksWith": [],
+    "avoid": [],
+    "compatNotes": []
+  },
+  "smart-boxes": {
+    "overview": [
+      "Big Magic Box: drop loot in and close it, and every item flies to the nearby crate that already holds it. Drop-in compatible with Sorting Box saves.",
+      "Butcher Block: put coop chickens in and the server butchers them into meat, feathers and bone with your Huntsman bonus."
+    ],
+    "badges": [
+      "Server only"
+    ],
+    "updating": {
+      "title": "Updating from the old mods",
+      "replaces": "Big Magic Box and Butcher Block",
+      "intro": "Delete the old mod folders listed below from Mods before you install the new one. Running an old mod next to the new one applies the same patches twice. Copy your settings files over first if you changed them.",
+      "folders": [
+        "AzraelBigMagicBox",
+        "AzraelButcherBlock"
+      ],
+      "steps": [
+        "Move each box's settings.txt to AzraelSmartBoxes/BigMagicBox/ or AzraelSmartBoxes/ButcherBlock/.",
+        "Block names are unchanged, so boxes already placed keep working and saved Big Magic Box ranges carry over."
+      ]
+    },
+    "sections": [
+      {
+        "id": "setup",
+        "label": "Install and switches",
+        "features": [
+          {
+            "title": "Who installs it",
+            "body": "Server only. Players install nothing and can leave EasyAntiCheat on."
+          },
+          {
+            "title": "Install",
+            "body": "Unzip AzraelSmartBoxes into the server's Mods folder and restart the server."
+          },
+          {
+            "title": "Turn a part off",
+            "body": "Open Mods/AzraelSmartBoxes/features.txt and set the part to false (BigMagicBox=true, ButcherBlock=true, one line per part), then restart. A part that is off loads nothing: its console commands only answer that it is turned off in features.txt."
+          },
+          {
+            "title": "Turn an XML part off",
+            "body": "Each box's block and recipe are XML. To take one out of the game, put its include line in a comment in Config/blocks.xml, Config/recipes.xml and Config/loot.xml, then restart. Its own files are in Config/BigMagicBox/ and Config/ButcherBlock/."
+          }
+        ]
+      },
+      {
+        "id": "bmb",
+        "label": "Big Magic Box",
+        "features": [
+          {
+            "title": "A box that sorts",
+            "body": "A storage box that sorts. Drop your loot in and close it, and a second later every item flies into the crate nearby that already holds that item. Anything with no home stays in the box."
+          },
+          {
+            "title": "Swapping from Sorting Box",
+            "body": "It replaces tehAon's Sorting Box. Remove that mod and install this one: boxes already placed keep working, items and all."
+          },
+          {
+            "title": "Craft it",
+            "body": "Known from the start and crafted in your backpack: 5 forged steel, 20 forged iron, 15 mechanical parts and 5 electrical parts. It holds 80 slots and has a padlock and a label."
+          },
+          {
+            "title": "Where it fills",
+            "body": "Only crates in the land claim of the player who closes it, or an ally's. A crate padlocked against that player is never filled, and neither is a crate labelled NoSort or Admin."
+          },
+          {
+            "title": "Busy crates",
+            "body": "A crate someone has open is filled as soon as they close it, for up to 5 minutes."
+          },
+          {
+            "title": "Default",
+            "body": "25 m from the box in every direction, up and down too, with a server cap of 100 m. Only crates in loaded chunks are found."
+          },
+          {
+            "title": "Per box",
+            "body": "Write Range 15 (or Range: 15, Range 15m) anywhere on a box's label. The label wins over your /bmb range."
+          },
+          {
+            "title": "All your boxes",
+            "body": "Type /bmb range 15 in chat. /bmb range off goes back to the default."
+          },
+          {
+            "title": "Same hooks as Sorting Box",
+            "body": "An overhaul that set the sorterRange, sorterSlots or sorterDelay cvars from a perk, book or buff keeps working. Range and delay come from the player who closes the box, slots from its owner."
+          }
+        ]
+      },
+      {
+        "id": "butcher",
+        "label": "Butcher Block",
+        "features": [
+          {
+            "title": "Why it costs so much",
+            "body": "It costs a lot on purpose: it skips the knife work and still gets your perks."
+          },
+          {
+            "title": "Craft it",
+            "body": "At a workbench: 1500 forged steel, 200 mechanical parts, 500 wood and a hunting knife. It is a lockable crate with a label."
+          },
+          {
+            "title": "Using it",
+            "body": "Put coop chickens in and close it. It works through them one by one, 2 seconds each. Leave room in the box for the meat, feathers and bone, and note that opening the box pauses it."
+          },
+          {
+            "title": "What one chicken gives",
+            "body": "Whatever cutting it up by hand gives: in vanilla 10 raw meat, 23 feathers and 5 bone. It reads the numbers from the game, so an overhaul's chicken yield is used."
+          },
+          {
+            "title": "Your perks count",
+            "body": "The harvesting bonus of the player who closes the box is added: The Huntsman, buffs and armor. Their held item never counts, so the base is always a hunting knife's."
+          },
+          {
+            "title": "Server balance",
+            "body": "YieldMultiplier scales everything on top, and the world's harvest output setting applies too (both can be changed in settings.txt)."
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Server only (Harmony code + XML).",
+      "Big Magic Box: the settings are in BigMagicBox/settings.txt; type  bmb reload  in the server console to apply a change. Who hears how it went is up to NotifyMode: a private chat line (the default), the toolbelt message, both or off.",
+      "Butcher Block: the settings are in ButcherBlock/settings.txt; type  butcher reload  in the server console and a change takes effect right away. Animals lists which items it butchers, so other coop animals can be added.",
+      "1.0.0 merges Big Magic Box and Butcher Block with no change to what they do."
+    ],
+    "worksWith": [],
+    "avoid": [],
+    "compatNotes": [
+      "Replaces tehAon's Sorting Box. Don't run both: remove that one, and placed boxes keep their items."
+    ]
+  },
+  "project-z-fixes": {
+    "overview": [
+      "Stress Dysentery Fix: Moderate and Severe Stress no longer give you dysentery every few seconds in a fight.",
+      "Boss Aura Calm: no wavy, blur, grey or dark screen effects near bosses, and the boss sound plays once."
+    ],
+    "badges": [
+      "Server only",
+      "Needs PROJECT Z"
+    ],
+    "updating": {
+      "title": "Updating from the old mods",
+      "replaces": "Stress Dysentery Fix and Boss Aura Calm",
+      "intro": "Delete the old mod folders listed below from Mods before you install the new one. Running an old mod next to the new one applies the same patches twice. Copy your settings files over first if you changed them.",
+      "folders": [
+        "ZZ_AzraelStressDysenteryFix",
+        "ZZ_AzraelBossAuraCalm"
+      ],
+      "steps": [
+        "There are no settings to move.",
+        "Keep the ZZ_ folder name so it loads after PROJECT Z."
+      ]
+    },
+    "sections": [
+      {
+        "id": "setup",
+        "label": "Install and switches",
+        "features": [
+          {
+            "title": "Who installs it",
+            "body": "Server only, for PROJECT Z 3.4 and 3.5. Players install nothing and can leave EasyAntiCheat on."
+          },
+          {
+            "title": "Install",
+            "body": "Unzip ZZ_AzraelProjectZFixes into the server's Mods folder and restart the server."
+          },
+          {
+            "title": "Keep the ZZ_ name",
+            "body": "The folder has to load after PROJECT Z, so leave the ZZ_ at the front of its name."
+          },
+          {
+            "title": "Turn a part off",
+            "body": "Both parts are XML. Put the part's include line in Config/buffs.xml inside a comment, then restart the server. Each part's own file is in Config/StressDysenteryFix/ or Config/BossAuraCalm/."
+          }
+        ]
+      },
+      {
+        "id": "stress",
+        "label": "Stress Dysentery Fix",
+        "features": [
+          {
+            "title": "Why it looked like bleeding",
+            "body": "Getting hit by zombies and animals raises stress, so it looked like bleeding gave dysentery. Dysentery from food and dirty water, and every other stress effect, are unchanged."
+          },
+          {
+            "title": "The bug",
+            "body": "PROJECT Z gives Moderate Stress a 1% chance per second, and Severe Stress 2% per second, to give you dysentery. In a long fight that adds up fast."
+          },
+          {
+            "title": "The fix",
+            "body": "Only those two rolls are removed. Stress still does everything else PROJECT Z gives it."
+          },
+          {
+            "title": "Without PROJECT Z",
+            "body": "It changes nothing and does no harm. There's no need to install it."
+          }
+        ]
+      },
+      {
+        "id": "boss",
+        "label": "Boss Aura Calm",
+        "features": [
+          {
+            "title": "What stays",
+            "body": "Boss damage, fear, radiation and every other boss effect stay as PROJECT Z made them."
+          },
+          {
+            "title": "No screen warp",
+            "body": "Every boss and mini-boss aura loses its wavy, blur, greyscale and fade-to-black effects. The Shocker's phase attack no longer warps and blurs your screen for 16 seconds, and Hot Harry's phase no longer darkens it."
+          },
+          {
+            "title": "Warning sound once",
+            "body": "The boss sound plays when you first come within 50 m of a boss, then stays quiet until you have been out of range of every boss for 30 seconds. In multiplayer it no longer repeats each time the aura drops and comes back."
+          },
+          {
+            "title": "New bosses too",
+            "body": "It finds the auras by their name, so newer bosses such as 3.5's Broodmother and Warden are covered without an update."
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Server only (XML). Built for PROJECT Z 3.4.x and 3.5. Without PROJECT Z it does nothing and does no harm.",
+      "Boss Aura Calm: the heat, cold, smoke and radiation overlays stay, and so does everything a boss does to you.",
+      "1.0.0 merges Stress Dysentery Fix 1.0.0 and Boss Aura Calm 1.0.0 with no change to what they do."
+    ],
+    "worksWith": [],
+    "avoid": [],
+    "compatNotes": []
+  },
+  "azrael-paints": {
+    "overview": [
+      "Adds a Stained Glass paint to the paint brush. Paint any block with the same stained glass picture the game's church windows use.",
+      "The block stays an ordinary solid block: it keeps its strength and still blocks light. Use it when you want the look without a window."
+    ],
+    "badges": [
+      "Server only"
+    ],
+    "sections": [
+      {
+        "id": "use",
+        "label": "Using it",
+        "features": [
+          {
+            "title": "Where to find it",
+            "body": "Pick up the paint brush and open its paint list. Stained Glass is on the Decorations tab."
+          },
+          {
+            "title": "What it does",
+            "body": "The painted side shows stained glass, but the block itself doesn't change. It isn't see-through, it doesn't let light in, and its HP stays the same."
+          },
+          {
+            "title": "Cost",
+            "body": "One paint per side, like most vanilla paints."
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Install on the server only. The server sends the paint list to players when they join, so they can leave EasyAntiCheat on.",
+      "The paint uses a picture the game already has, so there is no new texture to download.",
+      "Paint ids go from 1 to 255 and vanilla uses up to 183. Stained Glass is id 230. If another paint mod already uses 230, change the id in Config/painting.xml. Blocks you already painted keep their look; only the brush menu entry moves."
+    ],
+    "worksWith": [
+      {
+        "name": "Azrael Craftables",
+        "note": "Craftables gives you the real see-through stained glass blocks. Paints gives solid walls the same look."
+      }
+    ],
+    "avoid": [],
+    "compatNotes": []
+  },
+  "zombie-and-animal-bait": {
+    "overview": [
+      "A throwable bait that pulls zombies and animals in to eat. Throw it like a rock: everything within 40 blocks comes to it for 45 seconds and stops to eat.",
+      "Keep feeding a creature and it becomes your thrall. Thralls follow you, fight for you, level up and never hurt players."
+    ],
+    "badges": [
+      "Server only",
+      "Works with PROJECT Z"
+    ],
+    "sections": [
+      {
+        "id": "bait",
+        "label": "The bait",
+        "features": [
+          {
+            "title": "Crafting",
+            "body": "2 rotting flesh and 1 plant fiber make 2 Zombie and Animal Bait. Bait stacks to 100. Rich Bait, Feast Bait and Lure Bait (zombies only) are stronger kinds."
+          },
+          {
+            "title": "Throwing it",
+            "body": "Throw it like a rock. Once it lands, every zombie and animal within 40 blocks goes for it and eats until it is used up, about 20 seconds for one animal."
+          },
+          {
+            "title": "Baited creatures are safe",
+            "body": "A creature going for or eating your bait can only be hurt by you. Turrets stop aiming at it, and traps, fire and other monsters do nothing to it. Once the bait is gone it is a normal target again."
+          },
+          {
+            "title": "Bait left over",
+            "body": "Bait nobody ate comes back to the player who threw it."
+          }
+        ]
+      },
+      {
+        "id": "taming",
+        "label": "Taming",
+        "features": [
+          {
+            "title": "How many meals",
+            "body": "A walker needs 4 meals. Ferals need 2 more, radiated 4 more, charged and infernal 6 more. Higher-level zombies need a few extra. Animals take 3 meals, rabbits 1."
+          },
+          {
+            "title": "Elites and bosses",
+            "body": "Elite and boss creatures (like PROJECT Z's) need 6 and 10 extra meals. Bosses and Alphas only count Feast Bait."
+          },
+          {
+            "title": "Daily bonus",
+            "body": "Until you finish your first tame of the game day, your meals count double."
+          },
+          {
+            "title": "Limits",
+            "body": "Up to 27 thralls each, 4 out at once by default. Admins can change both."
+          }
+        ]
+      },
+      {
+        "id": "thralls",
+        "label": "Your thralls",
+        "features": [
+          {
+            "title": "Following and fighting",
+            "body": "Thralls follow you and fight other zombies. Set each one to aggressive, defensive or passive. They walk behind you instead of onto you, and step aside when you come their way."
+          },
+          {
+            "title": "Levels and perks",
+            "body": "A thrall gains a level every 8 kills. Bosses, mini-bosses and elites they helped fight count for more. Perks open at levels 10, 25 and 50, and at level 100 a thrall can prestige for a star."
+          },
+          {
+            "title": "Health and revive",
+            "body": "Thralls heal slowly out of combat, and 1 bait heals 40%. A fallen thrall comes back after 5 minutes, or straight away for bait. Turn on auto-revive and it uses your bait for you."
+          },
+          {
+            "title": "Safe for your base",
+            "body": "Thralls never hurt players and never damage blocks, even PROJECT Z's hard-hitting zombies. Traps and bleeding don't kill them, and they shrug off debuffs."
+          },
+          {
+            "title": "Daycare and guards",
+            "body": "Tether thralls to a pen so they stay while you are offline, set guard posts and patrol routes, or send animals out to fetch loot."
+          },
+          {
+            "title": "Pack animals",
+            "body": "Each animal thrall following you adds 4 bag slots, up to 48."
+          },
+          {
+            "title": "Give or lend",
+            "body": "Give a thrall to another player for good, or lend it and take it back later. Both of you need to be within 20 blocks."
+          },
+          {
+            "title": "Tamed bosses announce themselves",
+            "body": "A tamed elite, mini-boss or boss plays its own alert sound once when it loads in near a player.",
+            "tag": "New in 1.19"
+          }
+        ]
+      },
+      {
+        "id": "admin",
+        "label": "For admins",
+        "features": [
+          {
+            "title": "Settings",
+            "body": "Every setting lives in AzraelBait.cfg. Admins change any of them live with /thrall config <name> <value>, or pick a preset: casual, default or hardcore."
+          },
+          {
+            "title": "Admin commands",
+            "body": "See who owns what, release or move thralls between players, set per-player limits, run taming events, and back up or restore rosters."
+          },
+          {
+            "title": "Discord posts",
+            "body": "Optional posts for rare tames, level milestones, evolutions and Alphas. Build webhook.txt with the builder on this page."
+          },
+          {
+            "title": "Wild zombie levels",
+            "body": "Wild zombies spawn with a level from the game day that makes them tougher. Turn it off with ZombieLevels=false."
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Install on the server only. Players get everything from the server and can leave EasyAntiCheat on. Messages show as the game's own toasts.",
+      "Players who want a roster window, name tags and HP bars can add Bait UI on their own game.",
+      "This adds bait-chasing to every animal on the server, but only bait pulls them. Vanilla rocks and snowballs still only distract zombies.",
+      "A tamed zombie from a POI or infestation counts as killed for that POI, so your thralls don't hold up quests or respawns."
+    ],
+    "worksWith": [
+      {
+        "name": "Bait UI",
+        "note": "Optional player add-on: roster window, name tags, HP bars, bestiary and buttons for every command."
+      },
+      {
+        "name": "Azrael Tame Rabbits",
+        "note": "Carried tamed rabbits don't stress, and put-down rabbits swap back into your thrall."
+      },
+      {
+        "name": "PROJECT Z",
+        "note": "Its elites and bosses can be tamed, and their auras, screams and block damage are turned off for thralls."
+      }
+    ],
+    "avoid": [],
+    "compatNotes": []
+  },
+  "zombie-and-animal-bait-ui": {
+    "overview": [
+      "An optional add-on for Zombie and Animal Bait that players install on their own game. It adds a roster window, name tags with HP bars over your thralls, and buttons for every /thrall command.",
+      "The server doesn't need it, and players without it lose nothing."
+    ],
+    "badges": [
+      "Players only",
+      "Needs Bait on the server"
+    ],
+    "sections": [
+      {
+        "id": "roster",
+        "label": "Roster window",
+        "features": [
+          {
+            "title": "Open it",
+            "body": "Press Home, or type baitui open in the F1 console. Drag it by the title bar; the spot is saved."
+          },
+          {
+            "title": "Thralls tab",
+            "body": "One row per thrall with call/stow, stay/follow, mode, heal, revive and track. Filter, sort, search by name and drag rows to reorder."
+          },
+          {
+            "title": "Thrall page",
+            "body": "One thrall's level, kills, perks and evolution, with every action for it: rename, perks, guard post, patrol, give, lend and more."
+          },
+          {
+            "title": "Groups, Display, Keys, Tools",
+            "body": "Whole-roster buttons and teams, every HUD option, your hotkeys and the quick-actions wheel, plus the bestiary, session summary and leaderboard."
+          },
+          {
+            "title": "Command bar",
+            "body": "Type any /thrall command without the /thrall under any tab, with hints as you type."
+          }
+        ]
+      },
+      {
+        "id": "hud",
+        "label": "On your screen",
+        "features": [
+          {
+            "title": "Name tags",
+            "body": "Level, name and an HP bar over your thralls within 45 m, a gold glow on level up and a red flash at low HP."
+          },
+          {
+            "title": "Party list or HP strip",
+            "body": "Your active thralls down the left side, or small bars in the bottom-right corner."
+          },
+          {
+            "title": "Taming helper",
+            "body": "While you hold bait, the creature you aim at shows how many meals it still needs, or why it can't be tamed."
+          },
+          {
+            "title": "Fights",
+            "body": "Damage numbers, target lines, a boss bar, a downed panel with Revive buttons, a kill feed and a blood moon panel."
+          },
+          {
+            "title": "Turn parts off",
+            "body": "Every HUD part can be switched off on the Display tab. Colour-blind HP bars and Dark, Light and High contrast themes are there too."
+          }
+        ]
+      },
+      {
+        "id": "admin",
+        "label": "For admins",
+        "features": [
+          {
+            "title": "Admin window",
+            "body": "Admins get tabs for every Bait setting with - / + buttons and presets, feed rates per animal, the cannot-be-tamed list, and a player browser. The server still checks admin rights."
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Players install it: unzip AzraelBaitUI into your Mods folder and launch without EasyAntiCheat.",
+      "It needs Zombie and Animal Bait on the server. Newer buttons need a newer Bait; until the server has it, they stay blank or say which version they need.",
+      "Your settings are saved on your own PC in %APPDATA%\\7DaysToDie\\AzraelBaitUI.txt.",
+      "Labels follow the game language for German, Spanish, French and Portuguese."
+    ],
+    "worksWith": [
+      {
+        "name": "Zombie and Animal Bait",
+        "note": "Required on the server."
+      }
+    ],
+    "avoid": [],
+    "compatNotes": []
+  },
+  "drone-loot-filter": {
+    "overview": [
+      "An add-on for tehAon's Drone Automation. Each player picks the items their Auto-Loot drone leaves alone, in loot bags, containers and on the ground.",
+      "It also tells you when your drone's storage is filling up, so you know when to empty it."
+    ],
+    "badges": [
+      "Server",
+      "Optional for players",
+      "Needs Drone Automation"
+    ],
+    "sections": [
+      {
+        "id": "filter",
+        "label": "Ignore list",
+        "features": [
+          {
+            "title": "Pick what to skip",
+            "body": "Type /dai last to see what your drone just took, then /dai skip <n> to ignore that kind from now on. Or /dai add <name>, with * as a wildcard, or /dai add held for what you are holding."
+          },
+          {
+            "title": "Just for you",
+            "body": "Each player has their own list, saved with the world. Everything not on it is looted as before."
+          },
+          {
+            "title": "Skipped containers",
+            "body": "A bag or container holding only ignored items is left alone completely, so the drone doesn't keep opening it."
+          },
+          {
+            "title": "Locked containers",
+            "body": "The drone leaves locked containers alone, even ones you can open. Admins can change that with SkipLocked=false."
+          }
+        ]
+      },
+      {
+        "id": "alerts",
+        "label": "Storage alerts",
+        "features": [
+          {
+            "title": "When it fills up",
+            "body": "A toast at 75% and 90%, and a toast with a sound and a chat line when the drone is full. /dai storage shows how full it is."
+          },
+          {
+            "title": "Only Auto-Loot drones",
+            "body": "Only drones with the Auto-Loot module fitted send alerts, and the same alert repeats at most every 5 minutes.",
+            "tag": "1.3.1"
+          },
+          {
+            "title": "Turn them off",
+            "body": "/dai alerts off stops your alerts. Admins set the levels and sound in DroneLootFilter.cfg."
+          }
+        ]
+      },
+      {
+        "id": "client",
+        "label": "Optional player UI",
+        "features": [
+          {
+            "title": "Storage light",
+            "body": "One dot per drone next to your toolbelt with its percentage, green, yellow, then red, blinking when full."
+          },
+          {
+            "title": "Label over the drone",
+            "body": "32/48 and a bar over your drone while it is on screen (off by default)."
+          },
+          {
+            "title": "Drone window",
+            "body": "Press End or type /dai ui: Storage, Ignore list, Recently taken (one click to ignore) and Settings."
+          },
+          {
+            "title": "Who gets it",
+            "body": "Players who also put the mod in their own Mods folder and launch without EasyAntiCheat. Everyone else gets the toasts only."
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Install on the server, next to Drone Automation. Players need nothing unless they want the light and the Drone window.",
+      "If a Drone Automation update breaks a hook, the server log says so with a [DroneLootFilter] BROKEN line, and players who use /dai see a warning in chat.",
+      "Optional DroneLootFilter.cfg in the mod folder: change the /dai prefix or set items everyone ignores (DefaultIgnore)."
+    ],
+    "worksWith": [
+      {
+        "name": "Drone Automation (tehAon)",
+        "note": "Required."
+      },
+      {
+        "name": "Storage Backpack",
+        "note": "Auto-Loot drones already leave both backpack items alone."
+      }
+    ],
     "avoid": [],
     "compatNotes": []
   }

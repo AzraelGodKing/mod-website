@@ -311,6 +311,27 @@ const storeLinks = [
         </header>
         <div class="rw-wrap">
           {
+            guide?.updating && (
+              <section class="rw-section zd-updating" id="updating" aria-labelledby="updating-title">
+                <h2 id="updating-title">{guide.updating.title}</h2>
+                <p class="rw-intro">
+                  {mod.name} replaces {guide.updating.replaces}. {guide.updating.intro}
+                </p>
+                <p class="zd-updating-folders">
+                  <span>Delete from Mods:</span>
+                  {guide.updating.folders.map((folder) => (
+                    <code>{folder}</code>
+                  ))}
+                </p>
+                <ul class="rw-notes">
+                  {guide.updating.steps.map((step) => (
+                    <li>{step}</li>
+                  ))}
+                </ul>
+              </section>
+            )
+          }
+          {
             preview && (
               <figure class="rw-poster">
                 <img

@@ -148,58 +148,6 @@
       }
     ]
   },
-  "big-magic-box": {
-    "intro": "Players type these in game chat; /magicbox works in place of /bmb. Admins use bmb in the server console.",
-    "groups": [
-      {
-        "title": "Game chat",
-        "aliases": "/magicbox",
-        "rows": [
-          { "cmd": "/bmb", "does": "How the box works and your current range." },
-          { "cmd": "/bmb range <metres>", "does": "Your own range for every box you close, capped at the server's MaxRange. A box with Range on its label still uses its label." },
-          { "cmd": "/bmb range off", "does": "Back to the server's default range." }
-        ]
-      },
-      {
-        "title": "Server: console",
-        "aliases": "bigmagicbox",
-        "rows": [
-          { "cmd": "bmb", "does": "Show the settings, the sorting boxes and how many are sorting right now.", "admin": true },
-          { "cmd": "bmb reload", "does": "Re-read settings.txt. Takes effect on the next close.", "admin": true }
-        ]
-      }
-    ]
-  },
-  "butcher-block": {
-    "intro": "Server console commands. butcherblock works in place of butcher.",
-    "groups": [
-      {
-        "title": "Server: console",
-        "aliases": "butcherblock",
-        "rows": [
-          { "cmd": "butcher", "does": "Show the settings and what one chicken gives.", "admin": true },
-          { "cmd": "butcher reload", "does": "Re-read settings.txt. Takes effect right away.", "admin": true }
-        ]
-      }
-    ]
-  },
-  "no-fog": {
-    "intro": "Type these in game chat. In the F1 console, type them without the /. Only you see the answer, and /fog is never sent to the server.",
-    "groups": [
-      {
-        "title": "Game chat",
-        "rows": [
-          { "cmd": "/fog", "does": "Show what is on and off." },
-          { "cmd": "/fog off", "does": "Turn the fog off and keep it off." },
-          { "cmd": "/fog on", "does": "Bring the fog back." },
-          { "cmd": "/fog <effect> off|on|game", "does": "motionblur, grain, ca, vignette, dof or bloom. game leaves it to the game's own options." },
-          { "cmd": "/fog effects off", "does": "Fog and every other effect off." },
-          { "cmd": "/fog reset", "does": "Fog off, every other effect back to the game's options." },
-          { "cmd": "/fog help", "does": "List the commands." }
-        ]
-      }
-    ]
-  },
   "tame-rabbits": {
     "intro": "Server console commands for the Rabbit Hutch (1.1.0 and newer).",
     "groups": [
@@ -267,78 +215,6 @@
       }
     ]
   },
-  "remove-any-entity": {
-    "intro": "Server console commands. Creatures already in the world stay unless you cull them.",
-    "groups": [
-      {
-        "title": "Server: console",
-        "aliases": "removeanyentity",
-        "rows": [
-          { "cmd": "rae", "does": "Removed entities, and what changed when the world loaded.", "admin": true },
-          { "cmd": "rae group <name>", "does": "What a spawn group can spawn now, with chances.", "admin": true },
-          { "cmd": "rae remove <name>", "does": "Stop it (and its tiers) spawning, saved and applied now.", "admin": true },
-          { "cmd": "rae remove <name> in <biome>[,<biome>]", "does": "Stop it spawning in the open world of those biomes only: pine_forest, burnt_forest, desert, snow, wasteland.", "admin": true },
-          { "cmd": "rae replace <name> <other>", "does": "Spawn <other> wherever <name> would have spawned.", "admin": true },
-          { "cmd": "rae keep <name>", "does": "Let it spawn again. Undoes remove, remove-in and replace.", "admin": true },
-          { "cmd": "rae cull [name]", "does": "Despawn creatures already out that the rules no longer allow. Players and Bait thralls are never touched.", "admin": true },
-          { "cmd": "rae cull count [name]", "does": "Only count what cull would despawn.", "admin": true },
-          { "cmd": "rae reload", "does": "Re-read entities.txt and apply it now.", "admin": true }
-        ]
-      }
-    ]
-  },
-  "spawn-tuner": {
-    "intro": "Server console commands. Settings: DayDensity, NightDensity, AnimalDayDensity, AnimalNightDensity (none, default or 1 to 100); DayRespawn, NightRespawn, AnimalDayRespawn, AnimalNightRespawn (default, veryslow, slow, normal, fast, veryfast); BloodMoonCount, MaxZombies, MaxAnimals; HordeFrequency and HordeSize (percent, 100 is vanilla).",
-    "groups": [
-      {
-        "title": "Server: console",
-        "aliases": "spawntuner",
-        "rows": [
-          { "cmd": "spawns", "does": "Every setting, now and the world's value.", "admin": true },
-          { "cmd": "spawns <setting> <value>", "does": "Change one, apply it now, save it to spawns.txt.", "admin": true },
-          { "cmd": "spawns <setting> world", "does": "Back to the world's own value.", "admin": true },
-          { "cmd": "spawns ramp <setting> +1 every 7 [max 6]", "does": "Raise (or lower) a setting as the game days pass.", "admin": true },
-          { "cmd": "spawns ramp <setting> off", "does": "Stop ramping it.", "admin": true },
-          { "cmd": "spawns save <name>", "does": "Save every change as a preset.", "admin": true },
-          { "cmd": "spawns load <name>", "does": "Switch to a preset. Replaces every change.", "admin": true },
-          { "cmd": "spawns presets", "does": "List the presets.", "admin": true },
-          { "cmd": "spawns refresh", "does": "Restart respawn timers in loaded areas so changes show now.", "admin": true },
-          { "cmd": "spawns reload", "does": "Re-read spawns.txt.", "admin": true }
-        ]
-      }
-    ]
-  },
-  "speedometer": {
-    "intro": "Type these in the F1 console. You can also click the speedometer with your inventory open to switch units.",
-    "groups": [
-      {
-        "title": "Console",
-        "aliases": "speedometer",
-        "rows": [
-          { "cmd": "speedo", "does": "Current settings." },
-          { "cmd": "speedo off|on|always", "does": "Hide it, show it in vehicles (default), or show it on foot too." },
-          { "cmd": "speedo mph|kmh", "does": "Pick the unit." },
-          { "cmd": "speedo unit", "does": "Switch between MPH and KM/H." },
-          { "cmd": "speedo key hide <key|none>", "does": "Show/hide hotkey (default F5)." },
-          { "cmd": "speedo key unit <key|none>", "does": "Unit hotkey (default F2)." },
-          { "cmd": "speedo key reset", "does": "Hotkeys back to F5 and F2." }
-        ]
-      }
-    ]
-  },
-  "turret-claim-guard": {
-    "intro": "Server console commands. turretguard works in place of tcg.",
-    "groups": [
-      {
-        "title": "Server: console",
-        "aliases": "turretguard",
-        "rows": [
-          { "cmd": "tcg", "does": "Show the settings: which claims and which turrets are protected.", "admin": true },
-          { "cmd": "tcg reload", "does": "Re-read settings.txt. Takes effect right away.", "admin": true }
-        ]
-      }
-    ]
-  },
   "repair-pad": {
     "intro": "Server console commands. repairpad works in place of rpad.",
     "groups": [
@@ -352,11 +228,216 @@
       }
     ]
   },
-  "biome-cough-sound": {
-    "intro": "Type these in game chat. In the F1 console, type them without the /. Only you see the answer, and /cough is never sent to the server.",
+  "spawn-control": {
+    "intro": "Server console commands, the same as in Remove Any Entity and Spawn Tuner. A part that is turned off in features.txt answers its console commands with that and nothing else.",
     "groups": [
       {
-        "title": "Game chat",
+        "title": "Remove Any Entity: server: console",
+        "note": "Server console commands. Creatures already in the world stay unless you cull them.",
+        "aliases": "removeanyentity",
+        "rows": [
+          {
+            "cmd": "rae",
+            "does": "Removed entities, and what changed when the world loaded.",
+            "admin": true
+          },
+          {
+            "cmd": "rae group <name>",
+            "does": "What a spawn group can spawn now, with chances.",
+            "admin": true
+          },
+          {
+            "cmd": "rae remove <name>",
+            "does": "Stop it (and its tiers) spawning, saved and applied now.",
+            "admin": true
+          },
+          {
+            "cmd": "rae remove <name> in <biome>[,<biome>]",
+            "does": "Stop it spawning in the open world of those biomes only: pine_forest, burnt_forest, desert, snow, wasteland.",
+            "admin": true
+          },
+          {
+            "cmd": "rae replace <name> <other>",
+            "does": "Spawn <other> wherever <name> would have spawned.",
+            "admin": true
+          },
+          {
+            "cmd": "rae keep <name>",
+            "does": "Let it spawn again. Undoes remove, remove-in and replace.",
+            "admin": true
+          },
+          {
+            "cmd": "rae cull [name]",
+            "does": "Despawn creatures already out that the rules no longer allow. Players and Bait thralls are never touched.",
+            "admin": true
+          },
+          {
+            "cmd": "rae cull count [name]",
+            "does": "Only count what cull would despawn.",
+            "admin": true
+          },
+          {
+            "cmd": "rae reload",
+            "does": "Re-read entities.txt and apply it now.",
+            "admin": true
+          }
+        ]
+      },
+      {
+        "title": "Spawn Tuner: server: console",
+        "note": "Server console commands. Settings: DayDensity, NightDensity, AnimalDayDensity, AnimalNightDensity (none, default or 1 to 100); DayRespawn, NightRespawn, AnimalDayRespawn, AnimalNightRespawn (default, veryslow, slow, normal, fast, veryfast); BloodMoonCount, MaxZombies, MaxAnimals; HordeFrequency and HordeSize (percent, 100 is vanilla).",
+        "aliases": "spawntuner",
+        "rows": [
+          {
+            "cmd": "spawns",
+            "does": "Every setting, now and the world's value.",
+            "admin": true
+          },
+          {
+            "cmd": "spawns <setting> <value>",
+            "does": "Change one, apply it now, save it to spawns.txt.",
+            "admin": true
+          },
+          {
+            "cmd": "spawns <setting> world",
+            "does": "Back to the world's own value.",
+            "admin": true
+          },
+          {
+            "cmd": "spawns ramp <setting> +1 every 7 [max 6]",
+            "does": "Raise (or lower) a setting as the game days pass.",
+            "admin": true
+          },
+          {
+            "cmd": "spawns ramp <setting> off",
+            "does": "Stop ramping it.",
+            "admin": true
+          },
+          {
+            "cmd": "spawns save <name>",
+            "does": "Save every change as a preset.",
+            "admin": true
+          },
+          {
+            "cmd": "spawns load <name>",
+            "does": "Switch to a preset. Replaces every change.",
+            "admin": true
+          },
+          {
+            "cmd": "spawns presets",
+            "does": "List the presets.",
+            "admin": true
+          },
+          {
+            "cmd": "spawns refresh",
+            "does": "Restart respawn timers in loaded areas so changes show now.",
+            "admin": true
+          },
+          {
+            "cmd": "spawns reload",
+            "does": "Re-read spawns.txt.",
+            "admin": true
+          }
+        ]
+      }
+    ]
+  },
+  "block-guard": {
+    "intro": "Server console commands, the same as in Turret Claim Guard. turretguard works in place of tcg. A part that is turned off in features.txt answers its console commands with that and nothing else.",
+    "groups": [
+      {
+        "title": "Turret Claim Guard: server: console",
+        "aliases": "turretguard",
+        "rows": [
+          {
+            "cmd": "tcg",
+            "does": "Show the settings: which claims and which turrets are protected.",
+            "admin": true
+          },
+          {
+            "cmd": "tcg reload",
+            "does": "Re-read settings.txt. Takes effect right away.",
+            "admin": true
+          }
+        ]
+      }
+    ]
+  },
+  "client-tweaks": {
+    "intro": "The same commands as in No Fog, Speedometer and Biome Cough Sound. Chat commands work in the F1 console without the /. A part that is turned off in features.txt answers its console commands with that and nothing else.",
+    "groups": [
+      {
+        "title": "No Fog: game chat",
+        "note": "Type these in game chat. In the F1 console, type them without the /. Only you see the answer, and /fog is never sent to the server.",
+        "rows": [
+          {
+            "cmd": "/fog",
+            "does": "Show what is on and off."
+          },
+          {
+            "cmd": "/fog off",
+            "does": "Turn the fog off and keep it off."
+          },
+          {
+            "cmd": "/fog on",
+            "does": "Bring the fog back."
+          },
+          {
+            "cmd": "/fog <effect> off|on|game",
+            "does": "motionblur, grain, ca, vignette, dof or bloom. game leaves it to the game's own options."
+          },
+          {
+            "cmd": "/fog effects off",
+            "does": "Fog and every other effect off."
+          },
+          {
+            "cmd": "/fog reset",
+            "does": "Fog off, every other effect back to the game's options."
+          },
+          {
+            "cmd": "/fog help",
+            "does": "List the commands."
+          }
+        ]
+      },
+      {
+        "title": "Speedometer: console",
+        "note": "Type these in the F1 console. You can also click the speedometer with your inventory open to switch units.",
+        "aliases": "speedometer",
+        "rows": [
+          {
+            "cmd": "speedo",
+            "does": "Current settings."
+          },
+          {
+            "cmd": "speedo off|on|always",
+            "does": "Hide it, show it in vehicles (default), or show it on foot too."
+          },
+          {
+            "cmd": "speedo mph|kmh",
+            "does": "Pick the unit."
+          },
+          {
+            "cmd": "speedo unit",
+            "does": "Switch between MPH and KM/H."
+          },
+          {
+            "cmd": "speedo key hide <key|none>",
+            "does": "Show/hide hotkey (default F5)."
+          },
+          {
+            "cmd": "speedo key unit <key|none>",
+            "does": "Unit hotkey (default F2)."
+          },
+          {
+            "cmd": "speedo key reset",
+            "does": "Hotkeys back to F5 and F2."
+          }
+        ]
+      },
+      {
+        "title": "Biome Cough: game chat",
+        "note": "Type these in game chat. In the F1 console, type them without the /. Only you see the answer, and /cough is never sent to the server.",
         "rows": [
           {
             "cmd": "/cough",
@@ -393,6 +474,63 @@
           {
             "cmd": "/cough help",
             "does": "List the commands."
+          }
+        ]
+      }
+    ]
+  },
+  "smart-boxes": {
+    "intro": "The same commands as in Big Magic Box and Butcher Block. A part that is turned off in features.txt answers its console commands with that and nothing else.",
+    "groups": [
+      {
+        "title": "Big Magic Box: game chat",
+        "note": "Players type these in game chat; /magicbox works in place of /bmb. Admins use bmb in the server console.",
+        "aliases": "/magicbox",
+        "rows": [
+          {
+            "cmd": "/bmb",
+            "does": "How the box works and your current range."
+          },
+          {
+            "cmd": "/bmb range <metres>",
+            "does": "Your own range for every box you close, capped at the server's MaxRange. A box with Range on its label still uses its label."
+          },
+          {
+            "cmd": "/bmb range off",
+            "does": "Back to the server's default range."
+          }
+        ]
+      },
+      {
+        "title": "Big Magic Box: server: console",
+        "aliases": "bigmagicbox",
+        "rows": [
+          {
+            "cmd": "bmb",
+            "does": "Show the settings, the sorting boxes and how many are sorting right now.",
+            "admin": true
+          },
+          {
+            "cmd": "bmb reload",
+            "does": "Re-read settings.txt. Takes effect on the next close.",
+            "admin": true
+          }
+        ]
+      },
+      {
+        "title": "Butcher Block: server: console",
+        "note": "Server console commands. butcherblock works in place of butcher.",
+        "aliases": "butcherblock",
+        "rows": [
+          {
+            "cmd": "butcher",
+            "does": "Show the settings and what one chicken gives.",
+            "admin": true
+          },
+          {
+            "cmd": "butcher reload",
+            "does": "Re-read settings.txt. Takes effect right away.",
+            "admin": true
           }
         ]
       }

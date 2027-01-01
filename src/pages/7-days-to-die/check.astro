@@ -1,12 +1,15 @@
 ---
 import Base from "../../layouts/Base.astro";
 import { isNotReady, modsForGame } from "../../data/mods";
+import catalog from "../../data/catalog.json";
 
 // Azrael's 7 Days mods, with the folder each one unpacks to.
 const checked = modsForGame("7-days-to-die")
   .filter((mod) => !isNotReady(mod))
   .map((mod) => ({ slug: mod.slug, name: mod.name, folder: mod.folder, version: mod.version }));
 const data = JSON.stringify(checked).replace(/</g, "\\u003c");
+// Old mods merged into a new one (or no longer needed), so an old folder gets "delete this" instead of being skipped.
+const retired = JSON.stringify((catalog as { retired?: unknown[] }).retired ?? []).replace(/</g, "\\u003c");
 ---
 
 <Base
@@ -43,12 +46,14 @@ const data = JSON.stringify(checked).replace(/</g, "\\u003c");
     <p class="zd-back"><a href="/7-days-to-die">← Back to all 7 Days to Die mods</a></p>
   </div>
   <script type="application/json" id="uc-data" set:html={data} />
+  <script type="application/json" id="uc-retired" set:html={retired} />
 </Base>
 
 <script>
   import { checkUpdates, parseInstalled, parseModInfo } from "../../data/update-check.mjs";
 
   const mods = JSON.parse(document.querySelector("#uc-data")!.textContent ?? "[]");
+  const retired = JSON.parse(document.querySelector("#uc-retired")?.textContent ?? "[]");
   const input = document.querySelector<HTMLTextAreaElement>("#uc-input")!;
   const out = document.querySelector<HTMLElement>("#uc-results")!;
   // The newest versions, read live so a release since the last site build still counts.
@@ -76,27 +81,38 @@ const data = JSON.stringify(checked).replace(/</g, "\\u003c");
       out.append(el("p", "Pick your Mods folder or paste a list first.", "lo-note"));
       return;
     }
-    const { results, others } = checkUpdates(installed, mods, latest);
+    const { results, others } = checkUpdates(installed, mods, latest, retired);
     if (results.length === 0) {
       out.append(el("p", `None of Azrael's mods are among these ${installed.length} mods.`, "lo-note"));
       return;
     }
     const behind = results.filter((result) => result.state === "behind");
+    const old = results.filter((result) => result.state === "replaced" || result.state === "retired").length;
     const unknown = results.filter((result) => result.state === "unknown").length;
     const summary =
-      behind.length > 0
+      old > 0
+        ? `${old} old ${old === 1 ? "mod" : "mods"} to remove${behind.length ? `, and ${behind.length} ${behind.length === 1 ? "mod has" : "mods have"} a newer version` : ""}.`
+        : behind.length > 0
         ? `${behind.length} of ${results.length} ${results.length === 1 ? "mod has" : "mods have"} a newer version.`
         : unknown > 0
           ? `Found ${results.length} of Azrael's mods. ${unknown} had no version to compare.`
           : `All ${results.length} of Azrael's mods here are up to date.`;
-    out.append(el("p", summary, behind.length ? "lo-summary is-warn" : unknown ? "lo-summary" : "lo-summary is-good"));
+    out.append(el("p", summary, behind.length || old ? "lo-summary is-warn" : unknown ? "lo-summary" : "lo-summary is-good"));
     const list = el("ul", undefined, "lo-list");
     for (const result of results) {
       const item = el("li");
-      const head = el("a", result.name, "lo-mod") as HTMLAnchorElement;
-      head.href = `/7-days-to-die/${result.slug}`;
+      const head = el(result.state === "retired" ? "span" : "a", result.name, "lo-mod") as HTMLAnchorElement;
+      if (result.state !== "retired") head.href = `/7-days-to-die/${result.state === "replaced" ? result.by.slug : result.slug}`;
       item.append(head);
-      if (result.state === "behind") {
+      if (result.state === "replaced") {
+        const line = el("p", `Merged into ${result.by.name}. Delete the ${result.folder} folder from Mods, then install `, "lo-warn");
+        const page = el("a", result.by.name) as HTMLAnchorElement;
+        page.href = `/7-days-to-die/${result.by.slug}#updating`;
+        line.append(page, " (its page says which settings files to move).");
+        item.append(line);
+      } else if (result.state === "retired") {
+        item.append(el("p", `No longer needed, and no longer offered. Delete the ${result.folder} folder from Mods.`, "lo-warn"));
+      } else if (result.state === "behind") {
         const line = el("p", `You have v${result.have}. The newest is v${result.latest}. `, "lo-warn");
         const get = el("a", `Download v${result.latest}`) as HTMLAnchorElement;
         get.href = `/download/7-days-to-die/${result.slug}`;

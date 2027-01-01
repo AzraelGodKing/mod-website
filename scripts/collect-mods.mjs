@@ -91,6 +91,28 @@ export function deprecatedRedirects(root, listed) {
   return redirects;
 }
 
+/**
+ * The 7 Days mods that were merged away or retired, with the Mods folder they used, so the update
+ * checker can tell a player which folder to delete: [{ slug, name, folder, by }], by = new slug or null.
+ * A replacement that is not on the site counts as none.
+ * @param {string} root
+ * @param {Set<string>} listed "game/slug" keys of the catalog
+ */
+export function retiredSevenDaysMods(root, listed) {
+  const files = [];
+  walk(root, files);
+  const out = [];
+  for (const file of files) {
+    const mod = parseModJson(readFileSync(file, "utf8"));
+    if (!mod || mod.game !== "7-days-to-die" || !isDeprecatedMod(mod)) continue;
+    const replacement = replacementFor(mod);
+    const by = replacement && listed.has(replacement.to) ? mod.replacedBy : null;
+    const name = String(mod.name ?? mod.slug).replace(/\s*\(deprecated\)\s*$/i, "");
+    out.push({ slug: mod.slug, name, folder: installFolder(path.dirname(file)), by });
+  }
+  return out.sort((a, b) => a.slug.localeCompare(b.slug));
+}
+
 export function guideFromSiteMod(mod) {
   if (!mod || (!Array.isArray(mod.overview) && !Array.isArray(mod.featureTabs))) return null;
   const faq = mod.stationFaq?.title
@@ -348,7 +370,10 @@ export function attachConfig(mod, modDir, configs) {
     // A file from before the mod grew its key = value form (Bait's webhook.txt was only a URL until 1.13.0)
     // gets the entry's older builder until that version is on main.
     const used = fallback && rest.webhook && !hasSetting(text, rest.webhook) ? { ...rest, ...fallback } : rest;
-    return [{ id: "config", ...used, name: entry.output ?? path.basename(entry.file), folder, text }];
+    // A file in a part's own folder (Client Tweaks' NoFog/settings.txt) goes in that folder inside the mod.
+    const sub = path.relative(path.join(modDir, "mod"), path.dirname(file)).split(path.sep).join("/");
+    const where = sub && !sub.startsWith("..") ? `${folder}/${sub}` : folder;
+    return [{ id: "config", ...used, name: entry.output ?? path.basename(entry.file), folder: where, text }];
   });
   return found.length ? { ...mod, configs: found } : mod;
 }
@@ -457,7 +482,8 @@ async function main() {
   writeFileSync(path.join(siteRoot, "public", "_redirects"), pageRedirectLines(redirects).map((line) => `${line}\n`).join(""));
   for (const [from, to] of Object.entries(redirects)) console.log(`Redirect ${from} -> ${to}`);
   const out = path.join(siteRoot, "src", "data", "catalog.json");
-  const text = `${JSON.stringify({ mods: hosted, redirects }, null, 2)}\n`;
+  const retired = roots.filter((root) => existsSync(root)).flatMap((root) => retiredSevenDaysMods(root, listed));
+  const text = `${JSON.stringify({ mods: hosted, redirects, retired }, null, 2)}\n`;
   writeFileSync(out, text);
   // Scheduled builds compare this with the live copy to decide whether to deploy.
   writeFileSync(path.join(siteRoot, "public", "catalog-version.txt"), `${catalogFingerprint(text)}\n`);

@@ -25,7 +25,7 @@ import {
   verifyPasskey,
 } from "./admin/passkeys";
 import { collectStats, rosterFromCatalog, type Snapshot } from "./stats/collect.mjs";
-import { NOT_READY, compareVersions, isPrivateMod, fetchManifestFiles, latestDownloads, parseDownloadPath, releaseStatus, zipFor } from "./downloads/latest.mjs";
+import { NOT_READY, RETIRED_PAGES, compareVersions, isPrivateMod, fetchManifestFiles, latestDownloads, parseDownloadPath, releaseStatus, zipFor } from "./downloads/latest.mjs";
 import { TOOLS, fetchGithubDownloads, fetchLatestRelease, parseToolPath, releasesPage, siteVersions, toolCounts } from "./downloads/tools.mjs";
 import { belongsOn, bundleReadme, mergeZips, packReadme, pickedSlugs } from "./downloads/bundle.mjs";
 import { indexInfo, installLabels } from "./data/sevendays-index";
@@ -472,6 +472,7 @@ async function handleDownloadRedirect(request: Request, env: SiteEnv, ctx: Execu
   // (a pinned old version too: the old mod's zips are no longer offered).
   const replacement = modRedirects[key];
   if (replacement) return Response.redirect(new URL(`/download/${replacement}`, request.url).href, 301);
+  if (RETIRED_PAGES.has(key)) return Response.redirect(new URL(`/${key}/`, request.url).href, 301);
   if (NOT_READY.has(key)) return Response.redirect(new URL("/not-ready", request.url).href, 302);
   const latest = (await currentDownloads())[key];
   if (!latest) return new Response("Not found", { status: 404 });

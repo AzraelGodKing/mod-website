@@ -1,0 +1,27 @@
+---
+import Base from "../../layouts/Base.astro";
+
+// Slot Lock Fix is deprecated with no replacement (7d2d_mods SlotLockFix/mod.json), so the mod page
+// is gone and this short note stands in its place. Its download link comes here too (src/worker.ts).
+---
+
+<Base
+  title="Slot Lock Fix · 7 Days to Die"
+  description="Slot Lock Fix is no longer needed: 7 Days to Die V3.5 fixed this bug. Only V3.4 servers ever needed it."
+  game="7-days-to-die"
+>
+  <section class="plain-page">
+    <p class="rw-kicker"><a href="/7-days-to-die">← All 7 Days to Die mods</a></p>
+    <h1>Slot Lock Fix</h1>
+    <p><strong>No longer needed: 7 Days to Die V3.5 fixed this bug. Only V3.4 servers ever needed it.</strong></p>
+    <p>
+      In V3.4, locking backpack and storage slots did nothing: Sort and Move ignored the locks, and they were gone when you reopened
+      the window. V3.5 saves slot locks itself, so the mod is no longer built or offered for download.
+    </p>
+    <p>If you still have it, delete the <code>AzraelSlotLockFix</code> folder from your <code>Mods</code> folder.</p>
+    <ul class="plain-links">
+      <li><a href="/7-days-to-die">7 Days to Die mods</a></li>
+      <li><a href="/7-days-to-die/check/">Check your Mods folder for other old mods</a></li>
+    </ul>
+  </section>
+</Base>
